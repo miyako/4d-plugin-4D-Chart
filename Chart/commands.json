@@ -15,7 +15,7 @@
    }
   ],
   "returns": null,
-  "inferredSignature": true
+  "source": "https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14518.HTM"
  },
  {
   "name": "CT MENU STATUS",
@@ -673,13 +673,13 @@
     "dir": "in"
    },
    {
-    "name": "refnum",
+    "name": "refNum",
     "type": "Longint",
     "dir": "in"
    }
   ],
   "returns": null,
-  "inferredSignature": true
+  "source": "https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14566.HTM"
  },
  {
   "name": "CT GET BOUNDARY",
@@ -1371,7 +1371,7 @@
    }
   ],
   "returns": null,
-  "inferredSignature": true
+  "source": "https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14503.HTM"
  },
  {
   "name": "CT OPEN DOCUMENT",
@@ -2102,10 +2102,16 @@
     "name": "format",
     "type": "String",
     "dir": "out"
+   },
+   {
+    "name": "frequency",
+    "type": "Integer",
+    "dir": "out",
+    "optional": true
    }
   ],
   "returns": null,
-  "inferredSignature": true
+  "source": "https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14529.HTM"
  },
  {
   "name": "CT SET LABEL ATTRIBUTES",
@@ -2140,10 +2146,16 @@
     "name": "format",
     "type": "String",
     "dir": "in"
+   },
+   {
+    "name": "frequency",
+    "type": "Integer",
+    "dir": "in",
+    "optional": true
    }
   ],
   "returns": null,
-  "inferredSignature": true
+  "source": "https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14530.HTM"
  },
  {
   "name": "CT GET TITLE ATTRIBUTES",

@@ -434,6 +434,7 @@ Value axisJ(const AxisSpec& a) {
     o.set("titlePosition", num(a.titlePosition)); o.set("titleOrientation", num(a.titleOrientation));
     o.set("title", Value(a.title));
     o.set("labelPosition", num(a.labelPosition)); o.set("labelOrientation", num(a.labelOrientation));
+    o.set("labelFrequency", num(a.labelFrequency));
     o.set("labelFormat", Value(a.labelFormat));
     Value s = Value::object();
     s.set("minAuto", Value(a.scale.minAuto)); s.set("maxAuto", Value(a.scale.maxAuto));
@@ -464,6 +465,7 @@ AxisSpec axisF(const Value& v) {
     a.title = v["title"].asString();
     a.labelPosition = v["labelPosition"].asInt(a.labelPosition);
     a.labelOrientation = v["labelOrientation"].asInt(); a.labelFormat = v["labelFormat"].asString();
+    a.labelFrequency = v["labelFrequency"].asInt(1);
     const Value& s = v["scale"];
     a.scale = {s["minAuto"].asBool(true), s["maxAuto"].asBool(true), s["majorAuto"].asBool(true),
                s["minorAuto"].asBool(true), s["min"].asNumber(0), s["max"].asNumber(100),

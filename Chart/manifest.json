@@ -369,12 +369,12 @@
     },
     {
       "theme": "4D Chart: Chart",
-      "syntax": "CT GET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "syntax": "CT GET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T;&L)",
       "threadSafe": true
     },
     {
       "theme": "4D Chart: Chart",
-      "syntax": "CT SET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "syntax": "CT SET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T;&L)",
       "threadSafe": true
     },
     {

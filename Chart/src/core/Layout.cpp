@@ -412,6 +412,10 @@ void tickMark(Ctx& x, Point p, bool horizontalAxis, int kind, double len, const 
     else x.scene.add(lineOp({p.x - out, p.y}, {p.x + in, p.y}, ls, x.id, kPartAxis, axis));
 }
 
+void axisLabel(Ctx& x, const std::string& text, const AxisSpec& s, bool axisHorizontal, double edge, double along,
+               int index, double slot, int axis);
+double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal);
+
 // Value (numeric) axis along the plot edge. `vertical` means the axis runs vertically.
 void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double crossAt, bool grid = true) {
     const auto& spec = x.c.axes[size_t(axisIndex)];
@@ -434,13 +438,18 @@ void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double c
             Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
             tickMark(x, pt, !vertical, spec.minorTick, 2.5, spec.line, axisIndex);
         }
+    // Room along the axis between two labels (for Wrap around).
+    double slot = a.major > 0 ? std::fabs(vertical ? a.map(a.min + a.major, p.b, p.t) - a.map(a.min, p.b, p.t)
+                                                   : a.map(a.min + a.major, p.l, p.r) - a.map(a.min, p.l, p.r))
+                              : 0;
+    double edge = labelEdge(p, spec, !vertical);
+    int index = 0;
     for (double v : ticks(a, a.major)) {
         Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
         tickMark(x, pt, !vertical, spec.majorTick, 4, spec.line, axisIndex);
         if (spec.labelPosition == 0) continue;
         std::string label = a.isDate ? formatDate(v, spec.labelFormat) : formatNumber(v, spec.labelFormat);
-        if (vertical) orientedText(x, label, spec.labelText, {p.l - 6, pt.y}, spec.labelOrientation, kPartLabel, axisIndex, 2, 1);
-        else orientedText(x, label, spec.labelText, {pt.x, p.b + 4}, spec.labelOrientation, kPartLabel, axisIndex, 1, 0);
+        axisLabel(x, label, spec, !vertical, edge, vertical ? pt.y : pt.x, index++, slot, axisIndex);
     }
 }
 
@@ -455,6 +464,106 @@ std::vector<std::string> valueTickLabels(const Axis& a, const AxisSpec& spec) {
     for (double v : ticks(a, a.major))
         out.push_back(a.isDate ? formatDate(v, spec.labelFormat) : formatNumber(v, spec.labelFormat));
     return out;
+}
+
+// --------------------------------------------------------------------------------------------
+// Axis labels (CT SET LABEL ATTRIBUTES): side, orientation and display frequency
+
+constexpr int kLabelStaggered = 4, kLabelWrap = 5;
+
+// Top and Bottom apply to a horizontal axis, Left and Right to a vertical one (the legacy Axis
+// dialog disables the other pair); otherwise labels keep the default side, below or left.
+bool labelsFar(const AxisSpec& s, bool axisHorizontal) {
+    return axisHorizontal ? s.labelPosition == 1 : s.labelPosition == 4;
+}
+
+// Staggered and Wrap around lay labels out along a horizontal axis; elsewhere they draw Normal.
+int labelOrientation(const AxisSpec& s, bool axisHorizontal) {
+    int o = s.labelOrientation;
+    if (o < 0 || o > kLabelWrap) return 0;
+    if ((o == kLabelStaggered || o == kLabelWrap) && !axisHorizontal) return 0;
+    return o;
+}
+
+std::vector<std::string> labelLines(Ctx& x, const std::string& text, const AxisSpec& s, double slot) {
+    return wrapText(text, std::max(8.0, slot - 4), s.labelText, x.m);
+}
+
+// The room labels take across their axis: height below or above a horizontal axis, width beside
+// a vertical one. `slot` is the room along the axis for one label (Wrap around).
+double labelDepth(Ctx& x, const std::vector<std::string>& labels, const AxisSpec& s, bool axisHorizontal, double slot) {
+    if (labels.empty()) return 0;
+    int o = labelOrientation(s, axisHorizontal);
+    double lh = x.m.lineHeight(s.labelText);
+    if (o == kLabelStaggered) return lh * (labels.size() > 1 ? 2 : 1);
+    if (o == kLabelWrap) {
+        size_t lines = 1;
+        for (const auto& t : labels) lines = std::max(lines, labelLines(x, t, s, slot).size());
+        return lh * double(lines);
+    }
+    return maxLabelExtent(x, labels, s.labelText, o, axisHorizontal);
+}
+
+// Category and series axes show one label in `labelFrequency` (1-255; 0 means 1). -1 picks the
+// smallest step at which the labels along the axis do not overlap.
+int labelStep(Ctx& x, const std::vector<std::string>& labels, const AxisSpec& s, bool axisHorizontal, double slot) {
+    int f = s.labelFrequency;
+    if (f >= 1) return std::min(f, 255);
+    if (f != -1 || slot <= 0) return 1;
+    int o = labelOrientation(s, axisHorizontal);
+    double lh = x.m.lineHeight(s.labelText), need = 0;
+    for (const auto& t : labels) {
+        double along;
+        if (o == kLabelWrap) along = slot;
+        else if (axisHorizontal) along = (o == 1 || o == 2 || o == 3) ? lh : x.m.width(t, s.labelText);
+        else along = (o == 2 || o == 3) ? x.m.width(t, s.labelText) : lh * (o == 1 ? double(utf8Length(t)) : 1.0);
+        need = std::max(need, along + 4);
+    }
+    if (o == kLabelStaggered) need /= 2;  // neighbours alternate rows
+    return std::clamp(int(std::ceil(need / slot)), 1, 255);
+}
+
+// The last label is always shown.
+bool showLabel(int i, int count, int step) { return step <= 1 || i % step == 0 || i == count - 1; }
+
+// Draws label `index` of an axis at `along` (x for a horizontal axis, y for a vertical one),
+// against the plot edge `edge` on the labels' side.
+void axisLabel(Ctx& x, const std::string& text, const AxisSpec& s, bool axisHorizontal, double edge, double along,
+               int index, double slot, int axis) {
+    bool far = labelsFar(s, axisHorizontal);
+    int o = labelOrientation(s, axisHorizontal);
+    if (!axisHorizontal) {
+        orientedText(x, text, s.labelText, {far ? edge + 6 : edge - 6, along}, o, kPartLabel, axis, far ? 0 : 2, 1);
+        return;
+    }
+    double lh = x.m.lineHeight(s.labelText);
+    double y = far ? edge - 4 : edge + 4, dir = far ? -1 : 1;
+    int va = far ? 2 : 0;
+    if (o == kLabelStaggered) {
+        orientedText(x, text, s.labelText, {along, y + dir * lh * double(index % 2)}, 0, kPartLabel, axis, 1, va);
+    } else if (o == kLabelWrap) {
+        auto lines = labelLines(x, text, s, slot);
+        // Lines read top to bottom on either side; above the axis the last line is nearest it.
+        for (size_t k = 0; k < lines.size(); ++k) {
+            double row = far ? -double(lines.size() - 1 - k) : double(k);
+            orientedText(x, lines[k], s.labelText, {along, y + row * lh}, 0, kPartLabel, axis, 1, va);
+        }
+    } else {
+        orientedText(x, text, s.labelText, {along, y}, o, kPartLabel, axis, 1, va);
+    }
+}
+
+// Space reserved on the label side of the plot.
+void reserveLabels(Rect& plot, const AxisSpec& s, bool axisHorizontal, double depth) {
+    if (depth <= 0) return;
+    bool far = labelsFar(s, axisHorizontal);
+    if (axisHorizontal) (far ? plot.t += depth : plot.b -= depth);
+    else (far ? plot.r -= depth : plot.l += depth);
+}
+
+double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal) {
+    bool far = labelsFar(s, axisHorizontal);
+    return axisHorizontal ? (far ? plot.t : plot.b) : (far ? plot.r : plot.l);
 }
 
 // --------------------------------------------------------------------------------------------
@@ -529,17 +638,17 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
     std::vector<std::string> catLabels;
     for (int i = 0; i < x.nc; ++i) catLabels.push_back(categoryName(c, i));
     auto valLabels = valueTickLabels(va, valSpec);
-    double catExtent = catSpec.labelPosition ? maxLabelExtent(x, catLabels, catSpec.labelText, catSpec.labelOrientation, horizontal) + 6 : 0;
-    double valExtent = valSpec.labelPosition ? maxLabelExtent(x, valLabels, valSpec.labelText, valSpec.labelOrientation, !horizontal) + 8 : 0;
+    // The category axis runs horizontally unless the chart is horizontal; values run across it.
+    bool catAlongX = !horizontal, valAlongX = horizontal;
+    int n0 = std::max(1, x.nc);
+    double catSlotEstimate = (catAlongX ? avail.width() : avail.height()) / n0;
+    double valSlotEstimate = (valAlongX ? avail.width() : avail.height()) / std::max<size_t>(1, valLabels.size());
+    double catExtent = catSpec.labelPosition ? labelDepth(x, catLabels, catSpec, catAlongX, catSlotEstimate) + 6 : 0;
+    double valExtent = valSpec.labelPosition ? labelDepth(x, valLabels, valSpec, valAlongX, valSlotEstimate) + 8 : 0;
     double depthH = c.depthH, depthV = c.depthV;
     Rect plot = avail;
-    if (horizontal) {
-        plot.l += catExtent;
-        plot.b -= valExtent;
-    } else {
-        plot.l += valExtent;
-        plot.b -= catExtent;
-    }
+    reserveLabels(plot, catSpec, catAlongX, catExtent);
+    reserveLabels(plot, valSpec, valAlongX, valExtent);
     plot.r -= std::max(0.0, depthH);
     plot.t += std::max(0.0, depthV);
     plot.r = std::max(plot.r, plot.l + 10);
@@ -575,15 +684,15 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
         }
     if (horizontal) x.scene.add(lineOp({catLine, plot.t}, {catLine, plot.b}, catSpec.line, x.id, kPartAxis, 0));
     else x.scene.add(lineOp({plot.l, catLine}, {plot.r, catLine}, catSpec.line, x.id, kPartAxis, 0));
+    int catStep = labelStep(x, catLabels, catSpec, catAlongX, slot);
+    double catEdge = labelEdge(plot, catSpec, catAlongX);
     for (int i = 0; i < n; ++i) {
         double s0 = slotStart(i);
-        double mid = horizontal ? s0 + slot / 2 : s0 + slot / 2;
+        double mid = s0 + slot / 2;
         Point tick = horizontal ? Point{catLine, s0} : Point{s0, catLine};
         tickMark(x, tick, !horizontal, catSpec.majorTick, 4, catSpec.line, 0);
-        if (catSpec.labelPosition && i < x.nc) {
-            if (horizontal) orientedText(x, catLabels[size_t(i)], catSpec.labelText, {plot.l - 6, mid}, catSpec.labelOrientation, kPartLabel, 0, 2, 1);
-            else orientedText(x, catLabels[size_t(i)], catSpec.labelText, {mid, plot.b + 4}, catSpec.labelOrientation, kPartLabel, 0, 1, 0);
-        }
+        if (catSpec.labelPosition && i < x.nc && showLabel(i, x.nc, catStep))
+            axisLabel(x, catLabels[size_t(i)], catSpec, catAlongX, catEdge, mid, i / catStep, slot, 0);
     }
 
     auto valPos = [&](double v) { return horizontal ? va.map(v, plot.l, plot.r) : va.map(v, plot.b, plot.t); };
@@ -731,11 +840,14 @@ void layoutXY(Ctx& x, Rect avail) {
     Axis ya = valueAxis(c, 0, false);
     const auto& xs = c.axes[0];
     const auto& ys = c.axes[2];
-    double valExtent = ys.labelPosition ? maxLabelExtent(x, valueTickLabels(ya, ys), ys.labelText, ys.labelOrientation, false) + 8 : 0;
-    double catExtent = xs.labelPosition ? x.m.lineHeight(xs.labelText) + 8 : 0;
+    auto yLabels = valueTickLabels(ya, ys), xLabels = valueTickLabels(xa, xs);
+    double ySlot = avail.height() / std::max<size_t>(1, yLabels.size());
+    double xSlot = avail.width() / std::max<size_t>(1, xLabels.size());
+    double valExtent = ys.labelPosition ? labelDepth(x, yLabels, ys, false, ySlot) + 8 : 0;
+    double catExtent = xs.labelPosition ? labelDepth(x, xLabels, xs, true, xSlot) + 8 : 0;
     Rect plot = avail;
-    plot.l += valExtent;
-    plot.b -= catExtent;
+    reserveLabels(plot, ys, false, valExtent);
+    reserveLabels(plot, xs, true, catExtent);
     plot.r -= 8;
     if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
     x.plot = plot;
@@ -1023,13 +1135,28 @@ void layout3D(Ctx& x, Rect avail) {
             x.scene.add(textOp(formatNumber(v, vs.labelFormat), vs.labelText, {p.x - 4, p.y}, 2, 1, 0, x.id, kPartLabel, 2));
         }
     }
-    if (cs.labelPosition)
+    // 3D axes use the label frequency; the projected spacing stands in for the slot.
+    if (cs.labelPosition) {
+        std::vector<std::string> names;
+        for (int i = 0; i < x.nc; ++i) names.push_back(categoryName(c, i));
+        Point a = pr({0.5, 0, 0}), b = pr({1.5, 0, 0});
+        int step = labelStep(x, names, cs, true, std::hypot(b.x - a.x, b.y - a.y));
         for (int i = 0; i < x.nc; ++i) {
+            if (!showLabel(i, x.nc, step)) continue;
             Point p = pr({i + 0.5, 0, 0});
-            x.scene.add(textOp(categoryName(c, i), cs.labelText, {p.x, p.y + 3}, 1, 0, 0, x.id, kPartLabel, 0));
+            x.scene.add(textOp(names[size_t(i)], cs.labelText, {p.x, p.y + 3}, 1, 0, 0, x.id, kPartLabel, 0));
         }
+    }
+    int seriesStep = 1;
+    if (ss.labelPosition) {
+        std::vector<std::string> names;
+        for (int s = 0; s < x.ns; ++s) names.push_back(seriesName(c, s));
+        Point a = pr({W, 0, 0.5 * zScale}), b = pr({W, 0, 1.5 * zScale});
+        seriesStep = labelStep(x, names, ss, false, std::hypot(b.x - a.x, b.y - a.y));
+    }
     if (ss.labelPosition)
         for (int s = 0; s < x.ns; ++s) {
+            if (!showLabel(s, x.ns, seriesStep)) continue;
             Point p = pr({W, 0, (s + 0.5) * zScale});
             x.scene.add(textOp(seriesName(c, s), ss.labelText, {p.x + 4, p.y}, 0, 1, 0, x.id, kPartLabel, 1));
         }
