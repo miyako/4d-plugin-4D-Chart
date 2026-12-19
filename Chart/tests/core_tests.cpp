@@ -350,3 +350,82 @@ TEST(page_setup) {
     CHECK(api::menuStatus(area, api::kCommandPageSetup).available);
     CHECK_EQ(api::menuStatus(area, api::kCommandPageSetup).name, std::string("Page Setup"));
 }
+
+namespace {
+struct LabelOp { std::string text; Point anchor; int32_t axis; };
+std::vector<LabelOp> axisLabels(const Document& doc) {
+    EstimatingMeasurer m;
+    Scene s;
+    buildDocumentScene(doc, s, m);
+    std::vector<LabelOp> out;
+    for (const auto& op : s.ops)
+        if (op.kind == DrawOp::Kind::Text && op.partType == kPartLabel) out.push_back({op.text, op.anchor, op.partSpecifics});
+    return out;
+}
+}  // namespace
+
+TEST(axis_label_attributes) {
+    Document d;
+    ObjectId id;
+    ChartData data;
+    data.categories = {"Alpha", "Beta", "Gamma", "Delta", "Epsilon"};
+    data.series = {"S"};
+    data.values = {1500000, 2500000, 1800000, 900000, 2100000};
+    CHECK_EQ(api::chartFromData(d, kColumn, 1, data, {}, id), kOK);
+    Object* o = nullptr;
+    CHECK_EQ(api::chartObject(d, id, o), kOK);
+    EstimatingMeasurer m;
+    // Value labels (right-aligned at their anchor) stay inside the chart: the space beside a
+    // vertical axis is the labels' width.
+    for (const auto& l : axisLabels(d))
+        if (l.axis == 2) CHECK(l.anchor.x - m.width(l.text, o->chart->axes[2].labelText) >= o->bounds.l - 0.5);
+    Rect plot = chartPlotRect(*o, m);
+    auto categories = [&] {
+        std::vector<LabelOp> out;
+        for (const auto& l : axisLabels(d))
+            if (l.axis == 0) out.push_back(l);
+        return out;
+    };
+    // Default: below the plot, every label.
+    auto below = categories();
+    CHECK_EQ(below.size(), size_t(5));
+    CHECK(below[0].anchor.y > plot.b);
+    // Position 1 (Top): above the plot.
+    o->chart->axes[0].labelPosition = 1;
+    Rect plotTop = chartPlotRect(*o, m);
+    for (const auto& l : categories()) CHECK(l.anchor.y < plotTop.t);
+    o->chart->axes[0].labelPosition = 3;
+    // Value labels on the right (4).
+    o->chart->axes[2].labelPosition = 4;
+    Rect plotRight = chartPlotRect(*o, m);
+    for (const auto& l : axisLabels(d))
+        if (l.axis == 2) CHECK(l.anchor.x > plotRight.r);
+    o->chart->axes[2].labelPosition = 2;
+    // Frequency 2: labels 1, 3 and 5 (the last label always shows).
+    o->chart->axes[0].labelFrequency = 2;
+    auto every2 = categories();
+    CHECK_EQ(every2.size(), size_t(3));
+    CHECK_EQ(every2[1].text, std::string("Gamma"));
+    CHECK_EQ(every2[2].text, std::string("Epsilon"));
+    o->chart->axes[0].labelFrequency = 1;
+    // Staggered (4): neighbours alternate between two rows.
+    o->chart->axes[0].labelOrientation = 4;
+    auto staggered = categories();
+    CHECK_EQ(staggered.size(), size_t(5));
+    CHECK(staggered[1].anchor.y > staggered[0].anchor.y);
+    CHECK_EQ(staggered[2].anchor.y, staggered[0].anchor.y);
+    // Wrap around (5): a long label breaks into lines within its slot.
+    d.objects[0].chart->data.categories[0] = "A rather long category name that cannot fit";
+    o = &d.objects[0];
+    o->chart->axes[0].labelOrientation = 5;
+    size_t lines = 0;
+    for (const auto& l : categories())
+        if (l.anchor.x == categories()[0].anchor.x) ++lines;
+    CHECK(lines > 1);
+    // Saved with the document.
+    o->chart->axes[0].labelFrequency = -1;
+    Document back;
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK_EQ(back.objects[0].chart->axes[0].labelFrequency, -1);
+    CHECK_EQ(back.objects[0].chart->axes[0].labelOrientation, 5);
+}

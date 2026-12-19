@@ -21,7 +21,7 @@ export format, so on-screen and exported output come from one drawing path.
 
 | # | Phase | Status | Evidence |
 |---|---|---|---|
-| 1 | Audit original API and SDK | Done | `Chart/commands.json`: all 115 commands extracted from the 2004 Language Reference. 6 signatures are inferred because their pages are missing from the PDF itself (its own index shows "???"). SDK area events, drawing context and picture APIs audited against the pinned SDK headers. |
+| 1 | Audit original API and SDK | Done | `Chart/commands.json`: all 115 commands extracted from the 2004 Language Reference. The PDF lacks the pages of 5 commands (its own index shows "???"): `CT DO COMMAND`, `CT NEW DOCUMENT`, `CT SET REFNUM` and `CT GET/SET LABEL ATTRIBUTES` follow the 4D v11 documentation pages instead (linked in [compatibility.md](compatibility.md)), which added the optional label `frequency`. SDK area events, drawing context and picture APIs audited against the pinned SDK headers. |
 | 2 | Minimal plugin external area | Done on macOS | `%Chart` area: init (`eAE_InitAdvancedProperties`, which 4D sends for form areas, or `eAE_InitArea`), update, mouse, key, wheel, focus, edit commands, idle redraw. Exercised in a real 4D 21.3 form by `form_test` (see below); Windows form check open (G1). |
 | 3 | Chart document model | Done | Native tests `objects_and_scopes`, `groups_and_arrangement`, `area_to_area`. |
 | 4 | Core chart layout | Done | All 14 chart types; `layout_every_chart_type`, `render_every_type_to_png`. |
