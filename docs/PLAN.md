@@ -55,7 +55,7 @@ export format, so on-screen and exported output come from one drawing path.
 | G3 | macOS done: `form_test_ime` (with `CT_IME_SELFTEST=1`) sends real key events through the input view, then an input-method composition and commit, in a 4D form. Still to check by hand: typing with the Japanese IME on macOS, and the Windows IMM32 path (Microsoft IME) at 100%/150%. DESIGN §5.2 names TSF; IMM32 messages are what TSF delivers to windows without their own TSF support. |
 | G4 | Done: `test_compiled` (see POC 5), on macOS and Windows CI. |
 | G5 | Production signing. macOS needs the `release-signing` environment and Apple secrets. Windows Artifact Signing needs this repository enrolled in the central signing policy. The signed **Build** workflow is dispatched only with explicit authorization. |
-| G6 | Done: `CT PRINT`, File > Print, live references and `CT PRINT MERGE` (one page per record). Tested in tool4d through a PDF file destination, which 4D accepts on macOS only; on Windows the print checks are skipped and real printers are checked by hand only. `test_records` runs in a second tool4d with a data file (the runner is dataless). Open: Page Setup; printing a form that contains the area (in a first try, `Print form` of `chart_form` to a PDF destination in 4D 21.3 sent the area init/deinit but no print or update event, and the PDF came out empty, so the area-side print path, `eAE_PrintBand`, could not be exercised yet); legacy binary document import (needs sample files). |
+| G6 | Done: `CT PRINT`, File > Print, live references and `CT PRINT MERGE` (one page per record). Tested in tool4d through a PDF file destination, which 4D accepts on macOS only; on Windows the print checks are skipped and real printers are checked by hand only. `test_records` runs in a second tool4d with a data file (the runner is dataless). Printing a form that contains the area is done on macOS: 4D gives the printed form a new area instance (`fPrintingMode` set in its init properties), whose document the form method fills, for instance in On Printing Detail; the area answers `eAE_GetPrintSize` with its height and draws the document (no toolbar) at 300 dpi or more on `eAE_PrintBand`. `print_form_test` prints `chart_print` to a PDF file and checks the result (the first, empty attempt had a form without markers, so its detail band was 0 pt tall). On Windows the print DC is mapped from points to the printer's dpi; not yet checked in 4D. Open: Page Setup; legacy binary document import (needs sample files). |
 
 ## Checking the area in a real 4D form
 
@@ -68,6 +68,11 @@ to the 4D Logs folder (in dataless mode, `~/Library/Application Support/4D/Chart
 ```bash
 open -W -n -a "/Applications/4D 21.3 LTS (100719)/4D.app" --args --project "$PWD/Chart/Chart-test/Project/Chart.4DProject" --opening-mode interpreted --dataless --user-param form_test
 ```
+
+For form printing, run the same with `--user-param print_form_test` (no posted events, so focus does
+not matter): it writes `print_form.pdf` and `print_form_result.json`. The init event's properties
+must be read directly: `PA_GetPluginProperties` marks the init event handled, and 4D then sends the
+area no mouse events.
 
 For the native text input path, run the same with `--env CT_IME_SELFTEST=1` and
 `--user-param form_test_ime`: the plugin then posts real key events and makes an input-method
@@ -84,5 +89,5 @@ the system reports the button released.
 
 See the Notes column of [compatibility.md](compatibility.md). The main ones: the color longint is
 `0x00RRGGBB`; the index palette is the classic Macintosh 256-color palette; pictures are PNG
-(not PICT) with the document embedded; text styles apply per text object; field and expression
-references are inserted as static text; areas are never shown as a button.
+(not PICT) with the document embedded; text styles apply per text object; areas are never shown as
+a button.

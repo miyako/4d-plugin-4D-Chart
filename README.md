@@ -19,8 +19,9 @@ QuickDraw and PICT with Skia rendering and PNG, JPEG, PDF and SVG output.
   part selection. Light and dark appearance, high-resolution displays.
 - **Unicode** throughout, with font fallback for CJK and emoji. Integer parameters are 32-bit.
 
-Status: version 0.1, not yet released. The interactive area has not been qualified inside a 4D
-form yet; see the [development plan](docs/PLAN.md) for the verified scope and open gates.
+Status: version 0.1, not yet released. The interactive area and form printing are tested in real
+4D forms on macOS; on Windows they are built but not yet checked in a 4D form. See the
+[development plan](docs/PLAN.md) for the verified scope and open gates.
 
 ## Example
 
