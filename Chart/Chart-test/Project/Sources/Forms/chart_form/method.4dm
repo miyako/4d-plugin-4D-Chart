@@ -2,6 +2,8 @@
 var $area; $chart : Integer
 var $l; $t; $r; $b : Real
 var $picture : Picture
+var $doc : Object
+var $objects : Collection
 var $x; $y; $ol; $ot; $or; $ob; $error : Integer
 
 Case of
@@ -53,8 +55,38 @@ Case of
 				Form.lastEvent:=CT Last event($area)
 				FORM SCREENSHOT($picture)
 				WRITE PICTURE FILE(Form.out+"form_2_selected.png"; $picture; ".png")
+				POST KEY(Backspace; 0; Current process)
 				
-			: (Form.step>=(6+Num(Form.hold)))
+			: (Form.step=8)
+				Form.countAfterDelete:=CT Count($area; -1)
+				// A tall text box: the click lands in it whatever the toolbar height is.
+				Form.text:=CT Draw text($area; 100; 60; 500; 300; "Hello")
+				
+			: (Form.step=10)
+				CT GET BOUNDARY($area; Form.text; $l; $t; $r; $b)
+				OBJECT GET COORDINATES(*; "chartArea"; $ol; $ot; $or; $ob)
+				$x:=$ol+Int(($l+$r)/2)
+				$y:=$ot+Int(($t+$b)/2)
+				POST CLICK($x; $y; Current process)
+				POST CLICK($x; $y; Current process)
+				
+			: (Form.step=12)
+				For each ($x; [Character code(" "); Character code("世"); Character code("界"); Character code("!")])
+					POST KEY($x; 0; Current process)
+				End for each 
+				
+			: (Form.step=14)
+				FORM SCREENSHOT($picture)
+				WRITE PICTURE FILE(Form.out+"form_3_text.png"; $picture; ".png")
+				POST KEY(Escape; 0; Current process)
+				
+			: (Form.step=16)
+				CT SAVE DOCUMENT($area; Form.out+"form_doc.json"; ""; -1)
+				$doc:=JSON Parse(Document to text(Form.out+"form_doc.json"; "UTF-8"))
+				$objects:=$doc.objects.query("id = :1"; Form.text)
+				Form.textContent:=($objects.length=1) ? String($objects[0].content) : ""
+				
+			: (Form.step>=(17+Num(Form.hold)))
 				CANCEL
 		End case 
 End case 

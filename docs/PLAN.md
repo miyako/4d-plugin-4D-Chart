@@ -50,7 +50,7 @@ export format, so on-screen and exported output come from one drawing path.
 
 | Gate | What is needed |
 |---|---|
-| G1 | macOS (Retina) done by `form_test`: drawing position and orientation, clipping, scale, a posted mouse click selecting the chart, `CT ON EVENT`. Still to check by hand: macOS non-Retina, keyboard and the Edit menu in a form, drags with a real mouse, and all of it on Windows (100%/150%). |
+| G1 | macOS (Retina) done by `form_test`: drawing position and orientation, clipping, scale, a posted click selecting the chart, Backspace deleting it, a double-click opening a text object and typed characters (including CJK) inserted, `CT ON EVENT`. Still to check by hand: macOS non-Retina, the Edit menu in a form, drags with a real mouse, and all of it on Windows (100%/150%). |
 | G2 | Done: **Build and Test** on PR #1 builds with ClangCL, passes the native tests, the link-closure check, the tool4d suites and Windows staging. |
 | G3 | IME: native `NSTextInputClient` (macOS) and TSF (Windows) adapters, as DESIGN §5.2 requires; the SDK exposes no marked-text events. |
 | G4 | Done: `test_compiled` (see POC 5), on macOS and Windows CI. |
@@ -60,8 +60,9 @@ export format, so on-screen and exported output come from one drawing path.
 ## Checking the area in a real 4D form
 
 tool4d has no forms, so `form_test` runs in the 4D application. It opens `chart_form`, draws a
-chart in the `%Chart` area, takes `FORM SCREENSHOT`s, posts a mouse click on the chart and checks
-that it is selected and that `CT ON EVENT` fired, then writes `form_result.json` and the screenshots
+chart in the `%Chart` area, takes `FORM SCREENSHOT`s, posts a click that selects the chart, Backspace
+that deletes it, a double-click into a text object and typed text, checks each result and the
+`CT ON EVENT` callbacks, then writes `form_result.json` and the screenshots
 to the 4D Logs folder (in dataless mode, `~/Library/Application Support/4D/Chart/Logs`).
 
 ```bash
