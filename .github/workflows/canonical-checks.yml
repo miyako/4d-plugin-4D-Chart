@@ -32,7 +32,13 @@ jobs:
           python-version: '3.11'
       - run: python3 -m pip install -r requirements-dev.txt
       - name: Hermetic canonical regressions
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+        run: python3 tools/run_pipeline_tests.py
+      - name: Generated pipeline and command tables are current
+        run: |
+          set -euo pipefail
+          python3 scripts/generate_plugin_pipeline.py --config .github/plugin-pipeline.json --output . --check
+          python3 scripts/check_pipeline.py
+          python3 tools/gen_plugin_tables.py --check
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
@@ -45,3 +51,4 @@ jobs:
           python3 scripts/generate_plugin_pipeline.py --config templates/plugin-pipeline/example.json --output "$output" --check
           python3 "$output/scripts/check_pipeline.py"
           actionlint -shellcheck= "$output"/.github/workflows/*.yml
+          actionlint -shellcheck= .github/workflows/*.yml

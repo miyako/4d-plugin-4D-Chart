@@ -1,0 +1,144 @@
+//%attributes = {"invisible":true}
+var $area; $copy; $text : Integer
+var $w; $h : Real
+var $offset : Integer
+
+$area:=CT New offscreen area
+CT SET DOCUMENT SIZE($area; 800; 600)
+CT GET DOCUMENT SIZE($area; $w; $h)
+ASSERT($w=800)
+ASSERT($h=600)
+
+ARRAY TEXT($cat; 3)
+ARRAY TEXT($ser; 1)
+ARRAY REAL($val; 3)
+$cat{1}:="A"
+$cat{2}:="B"
+$cat{3}:="C"
+$ser{1}:="Sales"
+$val{1}:=1
+$val{2}:=3
+$val{3}:=2
+var $chart : Integer
+$chart:=CT Chart arrays($area; 4; 1; $cat; $ser; $val)
+$text:=CT Draw text($area; 10; 520; 300; 560; "Report")
+
+// Picture round trip keeps the native document
+var $picture : Picture
+var $pw; $ph : Integer
+$picture:=CT Area to picture($area; -2)
+PICTURE PROPERTIES($picture; $pw; $ph)
+ASSERT($pw>0)
+ARRAY TEXT($codecs; 0)
+GET PICTURE FORMATS($picture; $codecs)
+ASSERT(Find in array($codecs; ".png")>0)
+$copy:=CT New offscreen area
+CT PICTURE TO AREA($copy; $picture)
+ASSERT(CT Error=0)
+ASSERT(CT Count($copy; -1)=2)
+ASSERT(CT Get chart type($copy; CT Get ID($copy; -1; 1))=4)
+
+// Area to area appends objects
+CT AREA TO AREA($area; $copy; 2)
+ASSERT(CT Count($copy; -1)=4)
+CT NEW DOCUMENT($copy)
+ASSERT(CT Count($copy; -1)=0)
+
+// Documents on disk: native, PNG, JPEG, PDF, SVG
+var $folder; $path : Text
+$folder:=Temporary folder
+$path:=$folder+"ct_test.4dct"
+CT SAVE DOCUMENT($area; $path; ""; -2)
+ASSERT(CT Error=0)
+ASSERT(Test path name($path)=Is a document)
+CT OPEN DOCUMENT($copy; $path; 0)
+ASSERT(CT Error=0)
+ASSERT(CT Count($copy; -1)=2)
+CT OPEN DOCUMENT($copy; $path; 1)
+ASSERT(CT Count($copy; -1)=4)
+var $format : Text
+For each ($format; ["PNG"; "JPEG"; "PDF"; "SVG"])
+	$path:=$folder+"ct_test."+Lowercase($format)
+	CT SAVE DOCUMENT($area; $path; $format; -1)
+	ASSERT(CT Error=0)
+	ASSERT(Test path name($path)=Is a document)
+	ASSERT(Get document size($path)>100)
+End for each
+CT OPEN DOCUMENT($copy; $folder+"ct_test.svg"; 0)
+ASSERT(CT Error=0)
+ASSERT(CT Count($copy; -1)=2)
+
+// Display, properties, expert mode, event filter
+ASSERT(CT Get display($area; 1)=1)
+CT SET DISPLAY($area; 1; 0)
+ASSERT(CT Get display($area; 1)=0)
+CT SET DISPLAY($area; 1; 2)
+ASSERT(CT Get display($area; 1)=1)
+var $po; $ca; $ht; $sa : Integer
+CT SET PROPERTIES($area; 1; 0; -1; 0)
+CT GET PROPERTIES($area; $po; $ca; $ht; $sa)
+ASSERT($po=1)
+ASSERT($ca=0)
+ASSERT($sa=0)
+var $mode : Integer
+CT EXPERT COMMAND($area; 2009; 1)
+CT EXPERT MODE($area; 1)
+$mode:=-1
+CT EXPERT MODE($area; $mode)
+ASSERT($mode=1)
+var $checked; $available : Integer
+var $name : Text
+CT MENU STATUS($area; $checked; 2009; $available; $name)
+ASSERT($available=0)
+ASSERT($name="Select All")
+CT DO COMMAND($area; 2009)
+ASSERT(CT Error=4)
+CT EXPERT MODE($area; 0)
+CT DO COMMAND($area; 2009)
+ASSERT(CT Error=0)
+ASSERT(CT Count($area; 0)=2)
+CT EVENT FILTER($area; 64+2048)
+ASSERT(CT Last event($area)=0)
+
+var $l; $t; $r; $b : Real
+CT GET AREA BOUNDARY($area; 0; $l; $t; $r; $b)
+ASSERT($r=800)
+ASSERT($b=600)
+
+// Printing honors 4D's print destination; a PDF file destination writes the page there.
+var $destination : Integer
+var $previous; $pdf : Text
+GET PRINT OPTION(Destination option; $destination; $previous)
+$pdf:=$folder+"ct_print.pdf"
+If (Test path name($pdf)=Is a document)
+	DELETE DOCUMENT($pdf)
+End if 
+SET PRINT OPTION(Destination option; 3; $pdf)
+// Only when 4D accepts a PDF file destination here; otherwise CT PRINT would use a real printer.
+var $check : Integer
+var $checkPath : Text
+GET PRINT OPTION(Destination option; $check; $checkPath)
+If ($check=3)
+	CT PRINT($area; 0; 0)
+	ASSERT(CT Error=0)
+	ASSERT(Test path name($pdf)=Is a document)
+	ASSERT(Get document size($pdf)>500)
+	var $head : Blob
+	DOCUMENT TO BLOB($pdf; $head)
+	ASSERT(BLOB to text($head; UTF8 text without length; $offset; 5)="%PDF-")
+	// File > Print through CT DO COMMAND uses the same destination
+	DELETE DOCUMENT($pdf)
+	CT MENU STATUS($area; $checked; 1009; $available; $name)
+	ASSERT($available=1)
+	ASSERT($name="Print")
+	CT DO COMMAND($area; 1009)
+	ASSERT(CT Error=0)
+	ASSERT(Test path name($pdf)=Is a document)
+Else 
+	LOG EVENT(Into system standard outputs; "CT PRINT to PDF skipped: PDF file destination not available"+Char(Line feed); Information message)
+End if 
+SET PRINT OPTION(Destination option; $destination; $previous)
+
+CT DELETE OFFSCREEN AREA($copy)
+CT DELETE OFFSCREEN AREA($area)
+ASSERT(CT Error=0)

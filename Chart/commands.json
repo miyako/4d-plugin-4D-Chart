@@ -1,0 +1,3580 @@
+[
+ {
+  "name": "CT DO COMMAND",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "command",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": true
+ },
+ {
+  "name": "CT MENU STATUS",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "checked",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "command",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "available",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT ON ERROR",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "method",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT ON EVENT",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "method",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT ON MENU",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "method",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Error",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "message",
+    "type": "String",
+    "dir": "out"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT EVENT FILTER",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "filter",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT EXPERT COMMAND",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "command",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "status",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT EXPERT MODE",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "mode",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Last event",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET ENTERABLE",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "mode",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "buttonMode",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get display",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "item",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET DISPLAY",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "item",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "displayCode",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET DOCUMENT SIZE",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "width",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "height",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET DOCUMENT SIZE",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "width",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "height",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET PROPERTIES",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "printOrder",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "changeAlert",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "hotlinkType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "saveAlert",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET PROPERTIES",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "printOrder",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "changeAlert",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "hotlinkType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "saveAlert",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET AREA PROPERTY",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "property",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "value",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET AREA PROPERTY",
+  "theme": "Area Control",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "property",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "value",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Draw text",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "text",
+    "type": "Text",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Draw line",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "arrowhead",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Draw rectangle",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "round",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Draw oval",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Array to polygon",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "arrayH",
+    "type": "Real array",
+    "dir": "in"
+   },
+   {
+    "name": "arrayV",
+    "type": "Real array",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Place picture",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "picture",
+    "type": "Picture",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get ID",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "index",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get object type",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get refnum",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET REFNUM",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "refnum",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": true
+ },
+ {
+  "name": "CT GET BOUNDARY",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET TEXT ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "fontID",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "fontSize",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "style",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "justification",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET TEXT ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "fontID",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "fontSize",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "style",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "justification",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET LINE ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "lineWidth",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET LINE ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "lineWidth",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET FILL ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET FILL ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SELECT",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "action",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT MOVE",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "newLeft",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "newTop",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SIZE",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "width",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "height",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Count",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT ALIGN",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "horizontal",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "vertical",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET HIGHLIGHT",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "first",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "last",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET HIGHLIGHT",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "first",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "last",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT INSERT FIELD",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "first",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "last",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "field",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "format",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT INSERT EXPRESSION",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "first",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "last",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "expression",
+    "type": "String",
+    "dir": "in"
+   },
+   {
+    "name": "format",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET LINES ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "objects",
+    "type": "Longint array",
+    "dir": "in"
+   },
+   {
+    "name": "patterns",
+    "type": "Integer array",
+    "dir": "in"
+   },
+   {
+    "name": "colors",
+    "type": "Longint array",
+    "dir": "in"
+   },
+   {
+    "name": "lineWidths",
+    "type": "Real array",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET FILLS ATTRIBUTES",
+  "theme": "Objects",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "objects",
+    "type": "Longint array",
+    "dir": "in"
+   },
+   {
+    "name": "patterns",
+    "type": "Integer array",
+    "dir": "in"
+   },
+   {
+    "name": "colors",
+    "type": "Longint array",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT AREA TO AREA",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "source",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "destination",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "copyCode",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT AREA TO FIELD",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "field",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "saveOption",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT FIELD TO AREA",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "field",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Area to picture",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Picture",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT PICTURE TO AREA",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "picture",
+    "type": "Picture",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT NEW DOCUMENT",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": true
+ },
+ {
+  "name": "CT OPEN DOCUMENT",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "document",
+    "type": "String",
+    "dir": "in"
+   },
+   {
+    "name": "mode",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SAVE DOCUMENT",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "document",
+    "type": "Text",
+    "dir": "in"
+   },
+   {
+    "name": "type",
+    "type": "String",
+    "dir": "in"
+   },
+   {
+    "name": "scope",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT New offscreen area",
+  "theme": "Area",
+  "params": [],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT DELETE OFFSCREEN AREA",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET AREA BOUNDARY",
+  "theme": "Area",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "boundaryCode",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "top",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "right",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "bottom",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Chart arrays",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "type",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "size",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "categoryArray",
+    "type": "Array",
+    "dir": "in"
+   },
+   {
+    "name": "seriesArray",
+    "type": "Array",
+    "dir": "in"
+   },
+   {
+    "name": "valuesArray",
+    "type": "Array",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Chart selection",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "type",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "size",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "groupCategory",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "categoryField",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "valuesFields",
+    "type": "Integer array",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Chart data",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "type",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "size",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "groupCategory",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "groupSeries",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "categoryField",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "seriesField",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "valuesField",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART FILL ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART FILL ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART TEXT ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "fontID",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "fontSize",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "style",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART TEXT ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "fontID",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "fontSize",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "style",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART LINE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "lineWidth",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART LINE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "pattern",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "lineWidth",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET VALUE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "display",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "format",
+    "type": "Alpha",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET VALUE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "display",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "format",
+    "type": "Alpha",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SHOW GRID LINES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "grid",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "visible",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET AXIS ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minorTick",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majorTick",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "location",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "reverse",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET AXIS ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minorTick",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majorTick",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "location",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "reverse",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET LABEL ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "format",
+    "type": "String",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": true
+ },
+ {
+  "name": "CT SET LABEL ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "format",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": true
+ },
+ {
+  "name": "CT GET TITLE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "title",
+    "type": "String",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET TITLE ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "position",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "title",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET LEGEND ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "display",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "reverseOrder",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "reverseKey",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "location",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "horizOffset",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "vertOffset",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET LEGEND ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "display",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "orientation",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "reverseOrder",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "reverseKey",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "location",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "horizOffset",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "vertOffset",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get legend text",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "legendItem",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "Text",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET LEGEND TEXT",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "legendItem",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "legendtext",
+    "type": "Text",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET REAL SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minimum",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "maximum",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET REAL SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minimum",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "maximum",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET X REAL SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minimum",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "maximum",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET X REAL SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minimum",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "maximum",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET DATE SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minimum",
+    "type": "Date",
+    "dir": "out"
+   },
+   {
+    "name": "maximum",
+    "type": "Date",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncr",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncr",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET DATE SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minimum",
+    "type": "Date",
+    "dir": "in"
+   },
+   {
+    "name": "maximum",
+    "type": "Date",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET X DATE SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minimum",
+    "type": "Date",
+    "dir": "out"
+   },
+   {
+    "name": "maximum",
+    "type": "Date",
+    "dir": "out"
+   },
+   {
+    "name": "majIncrType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "majIncr",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minIncrType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET X DATE SCALE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "minAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "maxAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrAuto",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minimum",
+    "type": "Date",
+    "dir": "in"
+   },
+   {
+    "name": "maximum",
+    "type": "Date",
+    "dir": "in"
+   },
+   {
+    "name": "majIncrType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "majorIncr",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minIncrType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "minorIncr",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET DEPTH",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "horizontal",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "vertical",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET DEPTH",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "horizontal",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "vertical",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET 3D VIEW",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "rotation",
+    "type": "Real",
+    "dir": "out"
+   },
+   {
+    "name": "elevation",
+    "type": "Real",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET 3D VIEW",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "rotation",
+    "type": "Real",
+    "dir": "in"
+   },
+   {
+    "name": "elevation",
+    "type": "Real",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART PART",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART OPTIONS",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "options",
+    "type": "Integer array",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART OPTIONS",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "options",
+    "type": "Integer array",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get chart type",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART TYPE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "type",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT UPDATE CHART",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "displayAlert",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Get chart picture",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Picture",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART PICTURE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "partType",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "partSpecifics",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "picture",
+    "type": "Picture",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT EXPLODE PIE",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "category",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "percentage",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET TIPS ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "toolbar",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "status",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "contents",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "format",
+    "type": "Alpha",
+    "dir": "out"
+   },
+   {
+    "name": "formatX",
+    "type": "Alpha",
+    "dir": "out"
+   },
+   {
+    "name": "method",
+    "type": "Alpha",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET TIPS ATTRIBUTES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "axis",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "toolBar",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "status",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "contents",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "format",
+    "type": "Alpha",
+    "dir": "in"
+   },
+   {
+    "name": "formatX",
+    "type": "Alpha",
+    "dir": "in"
+   },
+   {
+    "name": "method",
+    "type": "Alpha",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT GET CHART COORDINATES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "top",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "right",
+    "type": "Integer",
+    "dir": "out"
+   },
+   {
+    "name": "bottom",
+    "type": "Integer",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT SET CHART COORDINATES",
+  "theme": "Chart",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "object",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "left",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "top",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "right",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "bottom",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT PRINT",
+  "theme": "Printing",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "cancellable",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "printDialog",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT PRINT MERGE",
+  "theme": "Printing",
+  "params": [
+   {
+    "name": "area",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "table",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "cancellable",
+    "type": "Integer",
+    "dir": "in"
+   },
+   {
+    "name": "printDialog",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT RGB to color",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "red",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "green",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "blue",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT COLOR TO RGB",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   },
+   {
+    "name": "red",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "green",
+    "type": "Longint",
+    "dir": "out"
+   },
+   {
+    "name": "blue",
+    "type": "Longint",
+    "dir": "out"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Index to color",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "index",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "Longint",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Color to index",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "color",
+    "type": "Longint",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Font name",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "fontNumber",
+    "type": "Integer",
+    "dir": "in"
+   }
+  ],
+  "returns": "String",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Font number",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "fontName",
+    "type": "String",
+    "dir": "in"
+   }
+  ],
+  "returns": "Integer",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT Clipboard to picture",
+  "theme": "Utilities",
+  "params": [],
+  "returns": "Picture",
+  "inferredSignature": false
+ },
+ {
+  "name": "CT PICTURE TO CLIPBOARD",
+  "theme": "Utilities",
+  "params": [
+   {
+    "name": "picture",
+    "type": "Picture",
+    "dir": "in"
+   }
+  ],
+  "returns": null,
+  "inferredSignature": false
+ }
+]

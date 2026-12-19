@@ -1,0 +1,88 @@
+# 4D Chart development plan and status
+
+This plan maps [DESIGN.md](../DESIGN.md) to the implementation. It records what is done, what
+evidence supports it, and which gates remain open. "Done" means implemented and tested at the
+level named in the Evidence column, not more.
+
+## Architecture as built
+
+| Layer (DESIGN §3) | Location | Depends on |
+|---|---|---|
+| B. SDK adapter | `Chart/src/plugin/` (`Chart-4dplugin.cpp`, `Commands.cpp`, `PluginArea.cpp`, `Plugin.cpp`, `Host*.{cpp,mm}`) | 4D Plugin SDK, layers C–E |
+| C. Interactive presentation | `Chart/src/ui/` (`Editor`, `ImGuiSkia`) | Dear ImGui 1.93.1, Skia |
+| D. Chart core | `Chart/src/core/` (`Document`, `Api`, `Layout`, `Scene`, `Format`, `Json`, `Color`) | C++20 standard library only |
+| E. Rendering and export | `Chart/src/render/SkiaRenderer` | Skia m144 (skia-pack, pinned by SHA-256) |
+
+The core never includes SDK, ImGui or Skia headers; it builds and is tested without 4D.
+Layout produces a renderer-independent `Scene`; Skia consumes it for the screen and for every
+export format, so on-screen and exported output come from one drawing path.
+
+## Phases (DESIGN §15)
+
+| # | Phase | Status | Evidence |
+|---|---|---|---|
+| 1 | Audit original API and SDK | Done | `Chart/commands.json`: all 115 commands extracted from the 2004 Language Reference. 6 signatures are inferred because their pages are missing from the PDF itself (its own index shows "???"). SDK area events, drawing context and picture APIs audited against the pinned SDK headers. |
+| 2 | Minimal plugin external area | Done on macOS | `%Chart` area: init (`eAE_InitAdvancedProperties`, which 4D sends for form areas, or `eAE_InitArea`), update, mouse, key, wheel, focus, edit commands, idle redraw. Exercised in a real 4D 21.3 form by `form_test` (see below); Windows form check open (G1). |
+| 3 | Chart document model | Done | Native tests `objects_and_scopes`, `groups_and_arrangement`, `area_to_area`. |
+| 4 | Core chart layout | Done | All 14 chart types; `layout_every_chart_type`, `render_every_type_to_png`. |
+| 5 | Integrate Skia | Done | Universal static link; system-only imports; `export_all_formats`. |
+| 6 | Integrate Dear ImGui | Done on macOS | Menu bar, chart and object toolbars, tooltips, rendered through Skia with the ImGui 1.92+ texture protocol. Shown in a 4D form by `form_test`; Windows open (G1). |
+| 7 | Native text input adapters | Done on macOS; Windows untested | While a text object is edited, macOS routes keys through an `NSTextInputClient` view (composition inline and underlined, candidate window at the caret); Windows subclasses the focused 4D window for IMM32 `WM_IME_COMPOSITION`. The composition never enters the document or undo history (`editor_tests`). |
+| 8 | Editing and undo/redo | Done | Snapshot undo/redo in the core; `serialization_roundtrip_and_undo`, tool4d `test_objects`. |
+| 9 | Legacy command compatibility | Done | All 115 commands implemented, including live field and expression references (Show Values, 6006) and `CT PRINT MERGE`. Matrix: [compatibility.md](compatibility.md). tool4d tests cover every command family. |
+| 10 | Document persistence | Done | Versioned JSON (`com.4d.chart`, version 1); embedded in PNG `tEXt` and SVG `<metadata>` for picture round trips. |
+| 11 | Image and document export | Done | PNG, JPEG, PDF, SVG via `CT SAVE DOCUMENT`, `CT Area to picture`, `CT Get chart picture`. |
+| 12 | Remaining chart types and 3D | Done | 2.5D projection with rotation/elevation, walls, painter's ordering; 3D column, line, area, surface, triangle, spike. |
+| 13 | Compatibility and performance testing | Ongoing | 19 native tests, link-closure check, 6 tool4d suites, compiled preemptive test (4 workers), concurrency test (8 threads), real-form check on macOS. No legacy sample documents were available (DESIGN §11.2). |
+
+## Proof-of-concept gates (DESIGN §14)
+
+| POC | Status |
+|---|---|
+| 1 SDK external-area lifecycle | Done on macOS (4D 21.3 form); Windows open (G1). |
+| 2 Skia rendering inside 4D | Done on macOS: 4D hands the area a flipped CGContext (top-left origin) at the Retina backing scale, for window updates and `FORM SCREENSHOT` alike; `present` reads the context transform and handles either orientation. Windows HDC path open (G1). |
+| 3 Dear ImGui integration | Done on macOS, one ImGui context per area; Windows open (G1). |
+| 4 Native Unicode text input | Done on macOS (`form_test_ime`); Windows IMM32 path built but not yet run with an IME (G3). |
+| 5 Thread-safe offscreen rendering | Done: per-area mutex, no global mutable chart state, `concurrent_offscreen_rendering` test. Commands are declared `threadSafe` except record, field, clipboard, file-dialog, printing and callback commands. `test_compiled` (part of `test_all`) compiles the project, so the 4D compiler checks every preemptive method against the manifest's thread-safety flags, then runs `test_preemptive` in a second tool4d opened in compiled mode: 4 preemptive workers create, export and re-import charts concurrently. |
+| 6 Export parity | Done: one `Scene` feeds raster and vector backends. |
+
+## Open gates
+
+| Gate | What is needed |
+|---|---|
+| G1 | macOS (Retina) done by `form_test`: drawing position and orientation, clipping, scale, a posted click selecting the chart, Backspace deleting it, a double-click opening a text object and typed characters (including CJK) inserted, `CT ON EVENT`. Still to check by hand: macOS non-Retina, the Edit menu in a form, drags with a real mouse, and all of it on Windows (100%/150%). |
+| G2 | Done: **Build and Test** on PR #1 builds with ClangCL, passes the native tests, the link-closure check, the tool4d suites and Windows staging. |
+| G3 | macOS done: `form_test_ime` (with `CT_IME_SELFTEST=1`) sends real key events through the input view, then an input-method composition and commit, in a 4D form. Still to check by hand: typing with the Japanese IME on macOS, and the Windows IMM32 path (Microsoft IME) at 100%/150%. DESIGN §5.2 names TSF; IMM32 messages are what TSF delivers to windows without their own TSF support. |
+| G4 | Done: `test_compiled` (see POC 5), on macOS and Windows CI. |
+| G5 | Production signing. macOS needs the `release-signing` environment and Apple secrets. Windows Artifact Signing needs this repository enrolled in the central signing policy. The signed **Build** workflow is dispatched only with explicit authorization. |
+| G6 | Done: `CT PRINT`, File > Print, live references and `CT PRINT MERGE` (one page per record). Tested in tool4d through a PDF file destination, which 4D accepts on macOS only; on Windows the print checks are skipped and real printers are checked by hand only. `test_records` runs in a second tool4d with a data file (the runner is dataless). Open: Page Setup; printing a form that contains the area (in a first try, `Print form` of `chart_form` to a PDF destination in 4D 21.3 sent the area init/deinit but no print or update event, and the PDF came out empty, so the area-side print path, `eAE_PrintBand`, could not be exercised yet); legacy binary document import (needs sample files). |
+
+## Checking the area in a real 4D form
+
+tool4d has no forms, so `form_test` runs in the 4D application. It opens `chart_form`, draws a
+chart in the `%Chart` area, takes `FORM SCREENSHOT`s, posts a click that selects the chart, Backspace
+that deletes it, a double-click into a text object and typed text, checks each result and the
+`CT ON EVENT` callbacks, then writes `form_result.json` and the screenshots
+to the 4D Logs folder (in dataless mode, `~/Library/Application Support/4D/Chart/Logs`).
+
+```bash
+open -W -n -a "/Applications/4D 21.3 LTS (100719)/4D.app" --args --project "$PWD/Chart/Chart-test/Project/Chart.4DProject" --opening-mode interpreted --dataless --user-param form_test
+```
+
+For the native text input path, run the same with `--env CT_IME_SELFTEST=1` and
+`--user-param form_test_ime`: the plugin then posts real key events and makes an input-method
+composition (にほん) and commit (日本) once editing starts; the result must read `Helloab日本`.
+
+`open` makes 4D the active application, which `POST CLICK` and `POST KEY` need: keep other windows
+from taking the focus while it runs. Set `CT_TRACE=1` in the
+environment (`open --env CT_TRACE=1 --stderr <file>`) to log area events and drawing to stderr.
+Findings from the first run: form areas are initialized with `eAE_InitAdvancedProperties`, not
+`eAE_InitArea`; the context is flipped; 4D may not send `eAE_MouseUp`, so the area ends a press when
+the system reports the button released.
+
+## Deliberate deviations
+
+See the Notes column of [compatibility.md](compatibility.md). The main ones: the color longint is
+`0x00RRGGBB`; the index palette is the classic Macintosh 256-color palette; pictures are PNG
+(not PICT) with the document embedded; text styles apply per text object; field and expression
+references are inserted as static text; areas are never shown as a button.

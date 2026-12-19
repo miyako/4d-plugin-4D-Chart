@@ -1,0 +1,102 @@
+// Renderer-independent drawing representation produced by the layout engine.
+// Renderers (Skia raster, PDF, SVG) consume a Scene; they never see the document model.
+#pragma once
+
+#include "Document.h"
+#include "Geometry.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ct {
+
+struct PathCommand {
+    enum Verb : uint8_t { Move, Line, Close } verb;
+    Point p;
+};
+
+struct DrawOp {
+    enum class Kind : uint8_t { Path, Rect, RoundRect, Oval, Text, Image, Line };
+    Kind kind = Kind::Path;
+    std::vector<PathCommand> path;  // Kind::Path
+    Rect rect;                      // Rect/RoundRect/Oval/Image/Text box
+    double radius = 0;              // RoundRect
+    Point a, b;                     // Kind::Line
+    int32_t arrow = 0;              // Kind::Line arrowheads (bit 1 start, 2 end)
+
+    bool hasFill = false;
+    FillStyle fill;
+    bool hasStroke = false;
+    LineStyle stroke;
+    double opacity = 1.0;
+
+    // Text
+    std::string text;
+    TextStyle textStyle;
+    Point anchor;           // when !boxed: anchor point
+    int32_t hAlign = 0;     // 0 left, 1 center, 2 right (relative to anchor)
+    int32_t vAlign = 1;     // 0 top, 1 middle, 2 bottom, 3 baseline
+    double rotation = 0;    // degrees, counter-clockwise
+    bool boxed = false;     // wrap within rect (text objects)
+
+    // Image (encoded bytes, shared)
+    std::shared_ptr<const std::vector<uint8_t>> image;
+    int32_t imageMode = 0;  // 0 stretch, 1 tile
+
+    // Hit testing
+    ObjectId object = 0;
+    int32_t partType = 0, partSpecifics = 0;
+};
+
+struct Scene {
+    double width = 0, height = 0;
+    Color background = kWhite;
+    bool transparentBackground = false;
+    std::vector<DrawOp> ops;
+
+    DrawOp& add(DrawOp op) {
+        ops.push_back(std::move(op));
+        return ops.back();
+    }
+};
+
+// Text measurement abstraction (implemented by the renderer). A fallback estimator is used
+// when no measurer is available, so layout stays deterministic in tests.
+class TextMeasurer {
+public:
+    virtual ~TextMeasurer() = default;
+    virtual double width(const std::string& utf8, const TextStyle& style) = 0;
+    virtual double lineHeight(const TextStyle& style) = 0;
+};
+
+class EstimatingMeasurer : public TextMeasurer {
+public:
+    double width(const std::string& utf8, const TextStyle& style) override;
+    double lineHeight(const TextStyle& style) override { return style.size * 1.25; }
+};
+
+struct RenderOptions {
+    bool drawSelection = false;
+    bool transparent = false;
+};
+
+// Builds the scene for a whole document, or for the objects in the given list.
+void buildDocumentScene(const Document& doc, Scene& scene, TextMeasurer& measurer, const RenderOptions& options = {});
+void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& measurer,
+                       bool showValues = false);
+void appendObject(const Object& object, Scene& scene, TextMeasurer& measurer, bool showValues = false);
+
+// Chart layout
+void layoutChart(const Object& chart, Scene& scene, TextMeasurer& measurer);
+// Returns the plot rectangle (absolute) for a chart object.
+Rect chartPlotRect(const Object& chart, TextMeasurer& measurer);
+// Finds the chart part under a point (absolute coordinates); returns false when none.
+bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t& partType, int32_t& partSpecifics);
+
+// Text helpers
+std::vector<std::string> wrapText(const std::string& utf8, double width, const TextStyle& style, TextMeasurer& m);
+size_t utf8Length(const std::string& s);
+std::string utf8Substr(const std::string& s, size_t start, size_t count);
+
+}  // namespace ct

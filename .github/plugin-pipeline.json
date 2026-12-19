@@ -1,0 +1,114 @@
+{
+  "build_dir": "Chart/build",
+  "bundle_identifier": "com.4d.chart",
+  "consumer_workflows": [
+    "canonical-checks.yml"
+  ],
+  "dependencies": {
+    "allowed_licenses": [
+      "Apache-2.0",
+      "BSD-3-Clause",
+      "IJG",
+      "LicenseRef-Adobe-DNG-SDK",
+      "MIT",
+      "MIT-Modern-Variant",
+      "Zlib",
+      "libpng-2.0"
+    ],
+    "components": {
+      "dear-imgui": {
+        "license": "MIT",
+        "notice": "dear-imgui.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "dng-sdk": {
+        "license": "LicenseRef-Adobe-DNG-SDK",
+        "notice": "dng-sdk.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "expat": {
+        "license": "MIT",
+        "notice": "expat.txt",
+        "platforms": [
+          "windows"
+        ]
+      },
+      "harfbuzz": {
+        "license": "MIT-Modern-Variant",
+        "notice": "harfbuzz.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "libjpeg-turbo": {
+        "license": "IJG AND BSD-3-Clause AND Zlib",
+        "notice": "libjpeg-turbo.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "libpng": {
+        "license": "libpng-2.0",
+        "notice": "libpng.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "libwebp": {
+        "license": "BSD-3-Clause",
+        "notice": "libwebp.txt",
+        "platforms": [
+          "windows"
+        ]
+      },
+      "skia": {
+        "license": "BSD-3-Clause",
+        "notice": "skia.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      },
+      "wuffs": {
+        "license": "Apache-2.0",
+        "notice": "wuffs.txt",
+        "platforms": [
+          "windows"
+        ]
+      },
+      "zlib": {
+        "license": "Zlib",
+        "notice": "zlib.txt",
+        "platforms": [
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    "copyleft_acknowledged": [],
+    "notices_dir": "THIRD-PARTY-NOTICES",
+    "profile": "static",
+    "windows": "none"
+  },
+  "macos_deployment_target": "11.0",
+  "native_tests": true,
+  "product": "Chart",
+  "profile": "macos-universal-windows-x64",
+  "release_branch": "main",
+  "schema": 1,
+  "sdk_dir": "4D-Plugin-SDK",
+  "signing_environment": "release-signing",
+  "signing_policy": "developer-id",
+  "source_dir": "Chart",
+  "startup_method": "test_all",
+  "test_project": "Chart/Chart-test/Project/Chart.4DProject"
+}

@@ -1,0 +1,13 @@
+{
+    "Tests": {
+        "methods": [
+            "test_all",
+            "test_area",
+            "test_chart",
+            "test_errors",
+            "test_objects",
+            "test_utilities"
+        ]
+    },
+    "trash": {}
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<xliff version="1.0" xmlns:d4="http://www.4d.com/d4-ns">
+<header>
+    <note>4D Chart</note>
+</header>
+<group resname="themes">
+    <trans-unit id="ct_chart_types" resname="ct_chart_types" translate="no">
+        <source>4D Chart Types</source>
+    </trans-unit>
+</group>
+<group restype="x-4DK#" d4:groupName="ct_chart_types">
+    <trans-unit d4:value="1" id="ct_area_chart"><source>CT Area chart</source></trans-unit>
+    <trans-unit d4:value="2" id="ct_column_chart"><source>CT Column chart</source></trans-unit>
+    <trans-unit d4:value="3" id="ct_picture_chart"><source>CT Picture chart</source></trans-unit>
+    <trans-unit d4:value="4" id="ct_line_chart"><source>CT Line chart</source></trans-unit>
+    <trans-unit d4:value="5" id="ct_scatter_chart"><source>CT Scatter chart</source></trans-unit>
+    <trans-unit d4:value="6" id="ct_pie_chart"><source>CT Pie chart</source></trans-unit>
+    <trans-unit d4:value="7" id="ct_polar_chart"><source>CT Polar chart</source></trans-unit>
+    <trans-unit d4:value="8" id="ct_xy_chart"><source>CT XY chart</source></trans-unit>
+    <trans-unit d4:value="100" id="ct_3d_column_chart"><source>CT 3D column chart</source></trans-unit>
+    <trans-unit d4:value="101" id="ct_3d_line_chart"><source>CT 3D line chart</source></trans-unit>
+    <trans-unit d4:value="102" id="ct_3d_area_chart"><source>CT 3D area chart</source></trans-unit>
+    <trans-unit d4:value="103" id="ct_3d_surface_chart"><source>CT 3D surface chart</source></trans-unit>
+    <trans-unit d4:value="104" id="ct_3d_triangle_chart"><source>CT 3D triangle chart</source></trans-unit>
+    <trans-unit d4:value="105" id="ct_3d_spike_chart"><source>CT 3D spike chart</source></trans-unit>
+</group>
+</xliff>

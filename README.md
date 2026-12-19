@@ -1,28 +1,107 @@
-# 4D plugin pipeline and development guide
+# 4D Chart
 
 English | [日本語](README.ja.md)
 
-Start with the canonical [agent skill](SKILL.md) and
-[pipeline generation guide](docs/plugin-pipeline.md).
-The historical [example](https://github.com/miyako/4d-plugin-template/tree/example)
-branch is not synchronized with this contract; do not copy its release recipes.
+A modern, cross-platform replacement for the classic **4D Chart** plugin for macOS (universal
+arm64 + x86_64) and Windows (x64). It keeps the original `CT` command language, and replaces
+QuickDraw and PICT with Skia rendering and PNG, JPEG, PDF and SVG output.
 
-Canonical [plugin development guidance](.github/instructions/plugin-dev.instructions.md#required-github-secrets-for-release) includes release-credential setup with the bundled user-run `scripts/set-release-secrets.sh` helper.
+- **All 115 `CT` commands** of the *4D Chart 2004 Language Reference*. See the
+  [compatibility matrix](docs/compatibility.md) for each command's syntax, thread safety and
+  any documented difference.
+- **14 chart types**: area, column, picture, line, scatter, pie, polar, XY and 3D column, line,
+  area, surface, triangle and spike.
+- **Offscreen charts** for reports and servers: `CT New offscreen area`, then `CT Area to picture`
+  or `CT SAVE DOCUMENT` to PNG, JPEG, PDF or SVG. Most commands are thread-safe and can run in
+  preemptive processes.
+- **Interactive charts in forms**: add a plugin area of type **Chart** to a form for a chart
+  editor with menus, chart and object toolbars, selection, move/resize, text editing and chart
+  part selection. Light and dark appearance, high-resolution displays.
+- **Unicode** throughout, with font fallback for CJK and emoji. Integer parameters are 32-bit.
 
-Canonical [native-plugin pipeline generation](docs/plugin-pipeline.md) is owned
-here on `main`: tracked templates, controlled configuration, shared acceptance
-helpers, and deterministic generation checks. The two release-facing actions are
-**Bump version** (source-only) and **Build** (no version/tag input).
-The separate **Build and Test** workflow provides unsigned checks.
-Build preflights the immutable dispatch revision and version availability before
-native work, and publishes `vVERSION` only after package verification.
-The `example` branch remains the runnable scaffold and is updated separately;
-the older `miyako-4d-plugin-tutorial` branch is historical, not a generation source.
+Status: version 0.1, not yet released. The interactive area has not been qualified inside a 4D
+form yet; see the [development plan](docs/PLAN.md) for the verified scope and open gates.
 
-The **Canonical checks** workflow tests/lints this source repository without
-building, signing or publishing plugins.
+## Example
 
-The worked tutorial lives in [4d-plugin-example](https://github.com/miyako/4d-plugin-example)
-and pins this canonical source as a submodule. See the
-[repository compatibility notes](docs/plugin-pipeline.md#repository-identity-and-submodule-compatibility)
-before changing repository names or consumer URLs.
+```4d
+var $area; $chart : Integer
+ARRAY TEXT($categories; 2)
+ARRAY TEXT($series; 3)
+ARRAY REAL($values; 6)  // series-major: n categories × m series
+$categories{1}:="Sunnyoaks"
+$categories{2}:="Valley"
+$series{1}:="1990"
+$series{2}:="1992"
+$series{3}:="1994"
+$values{1}:=1000
+$values{2}:=600
+$values{3}:=1250
+$values{4}:=975
+$values{5}:=800
+$values{6}:=1100
+
+$area:=CT New offscreen area
+$chart:=CT Chart arrays($area; 2; 1; $categories; $series; $values)
+CT SET TITLE ATTRIBUTES($area; $chart; 2; 2; 3; "Students")
+CT SAVE DOCUMENT($area; System folder(Desktop)+"students.pdf"; "PDF"; -1)
+var $picture : Picture
+$picture:=CT Area to picture($area; -2)  // PNG that CT PICTURE TO AREA can turn back into a chart
+CT DELETE OFFSCREEN AREA($area)
+```
+
+## Differences from the original
+
+The main ones (details in the [compatibility matrix](docs/compatibility.md)):
+
+- The color longint is `0x00RRGGBB`. Use `CT RGB to color` and `CT Index to color` as before.
+- Pictures are PNG with the chart document embedded, instead of PICT.
+- Documents use a versioned JSON format. Legacy 4D Chart binary documents cannot be opened.
+- `CT PRINT` and `CT PRINT MERGE` print through the system print dialog, or write a PDF when 4D's
+  print destination is a PDF file (`SET PRINT OPTION(Destination option; 3; path)`).
+- Field and expression references are live: `CT DO COMMAND(area; 6006)` switches between their
+  labels and their values.
+- `CT INSERT FIELD` and `CT INSERT EXPRESSION` insert the current value as static text.
+
+## Building
+
+```bash
+git clone --recurse-submodules https://github.com/miyako/4d-plugin-4D-Chart.git
+```
+
+```bash
+cmake -S Chart -B Chart/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+```
+
+```bash
+cmake --build Chart/build --config Release --parallel
+```
+
+```bash
+ctest --test-dir Chart/build -C Release --output-on-failure
+```
+
+The plugin is written to `Chart/Chart-test/Plugins`. The configure step downloads the pinned
+Skia static libraries ([JetBrains skia-pack](https://github.com/JetBrains/skia-pack) m144) and
+checks their SHA-256. On Windows the Visual Studio **ClangCL** toolset is used.
+
+Architecture: [DESIGN.md](DESIGN.md) (specification) and [docs/PLAN.md](docs/PLAN.md) (status).
+`Chart/commands.json` is the command inventory; regenerate the manifest, the selector table and
+the compatibility matrix with `python3 tools/gen_plugin_tables.py`.
+
+Third-party licenses are in [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES). `ctest` checks that
+the statically linked code matches them.
+
+## Release pipeline
+
+The workflows are generated from the canonical
+[native plugin pipeline](docs/plugin-pipeline.md) sources carried in this repository; read
+[SKILL.md](SKILL.md) before changing them. The release-facing actions are **Bump version**
+(commits `VERSION` only) and **Build** (tests, signs, notarizes and publishes `vVERSION`, with no
+version or tag input). The separate unsigned **Build and Test** workflow runs on every push and
+pull request. The historical [example](https://github.com/miyako/4d-plugin-template/tree/example)
+branch of the template is updated separately and is not a source for these workflows.
+
+## License
+
+MIT for this plugin's code. Third-party components keep their own licenses.
