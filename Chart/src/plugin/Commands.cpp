@@ -1617,6 +1617,37 @@ void printDestination(int32_t& type, std::string& path) {
     for (auto& var : v) PA_ClearVariable(&var);
 }
 
+// 4D's current printer (Get current printer); empty when 4D reports none.
+std::string currentPrinter() {
+    constexpr PA_long32 kGetCurrentPrinter = 788;
+    PA_Variable result = PA_ExecuteCommandByID(kGetCurrentPrinter, nullptr, 0);
+    std::string name;
+    if (PA_GetVariableKind(result) == eVK_Unistring) {
+        PA_Unistring u = PA_GetStringVariable(result);
+        name = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
+    }
+    PA_ClearVariable(&result);
+    return name;
+}
+
+// Applies 4D's print settings to the job. A "PDF file" destination (3, macOS only) is written
+// directly: returns true with the error in `err`. Otherwise the job goes to 4D's current printer;
+// a "file" destination (2) with a path sends the printer's output to that file, which with
+// Microsoft Print to PDF is a PDF (used by Windows only, which then shows no print dialog).
+bool applyPrintSettings(host::PrintJob& job, int32_t& err) {
+    int32_t type = 0;
+    std::string path;
+    printDestination(type, path);
+    constexpr int32_t kFile = 2, kPDFFile = 3;
+    if (type == kPDFFile && !path.empty()) {
+        err = writeFile(path, job.pdf) ? kOK : kErrCanceled;
+        return true;
+    }
+    job.printer = currentPrinter();
+    if (type == kFile && !path.empty()) job.outputPath = host::nativePath(path);
+    return false;
+}
+
 // Page Setup prints each page on that paper at 100%; otherwise the page is the document.
 void setPaper(host::PrintJob& job, const Document& d, const Rect& page) {
     job.pageWidth = page.width();
@@ -1720,11 +1751,7 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
         return renderDocument(*shared, page, ExportFormat::PDF, false, job.pdf);
     });
     if (err) return err;
-    int32_t type = 0;
-    std::string path;
-    printDestination(type, path);
-    constexpr int32_t kPDFFile = 3;
-    if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
+    if (applyPrintSettings(job, err)) return err;
     job.raster = [shared, page](int, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
         Scene scene;
         buildDocumentScene(*shared, scene, sharedMeasurer());
@@ -1779,11 +1806,7 @@ int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, b
 
     job.pageCount = int(scenes->size());
     if (!exportPDFPages(*scenes, pageRect, job.pdf)) return kErrPicture;
-    int32_t type = 0;
-    std::string path;
-    printDestination(type, path);
-    constexpr int32_t kPDFFile = 3;
-    if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
+    if (applyPrintSettings(job, err)) return err;
     job.raster = [scenes, pageRect](int page, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
         if (page < 0 || size_t(page) >= scenes->size()) return false;
         pw = std::max(1, int(std::ceil(pageRect.width() * scale)));

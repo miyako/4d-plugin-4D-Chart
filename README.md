@@ -19,9 +19,14 @@ QuickDraw and PICT with Skia rendering and PNG, JPEG, PDF and SVG output.
   part selection. Light and dark appearance, high-resolution displays.
 - **Unicode** throughout, with font fallback for CJK and emoji. Integer parameters are 32-bit.
 
-Status: version 0.1, not yet released. The interactive area and form printing are tested in real
-4D forms on macOS; on Windows they are built but not yet checked in a 4D form. See the
+Status: version 0.1, not yet released. The interactive area, Japanese text input and printing
+(form printing, `CT PRINT`, Page Setup) are tested in real 4D forms on macOS and Windows; on
+Windows, printing was checked with Microsoft Print to PDF only. See the
 [development plan](docs/PLAN.md) for the verified scope and open gates.
+
+On Windows, 4D prints forms through Direct2D by default, which leaves plugin areas blank. To print
+a form that contains a chart area, turn on the GDI printing layer first:
+`SET PRINT OPTION(Legacy printing layer option; 1)`.
 
 ## Example
 
