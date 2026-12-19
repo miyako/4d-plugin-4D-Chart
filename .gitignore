@@ -24,3 +24,6 @@ Chart/cmake-build*/
 /.release-notes
 __pycache__/
 # END 4D PLUGIN PIPELINE (managed)
+
+# Legacy 4D manuals (copyrighted): local reference only, never committed
+/references/
