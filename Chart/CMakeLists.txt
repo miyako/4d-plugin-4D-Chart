@@ -124,7 +124,11 @@ elseif(WIN32)
             "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
     target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32)
-    target_link_options(${PLUGIN_NAME} PRIVATE "/MAP:${CMAKE_BINARY_DIR}/Chart.map")
+    # Passed through a response file: the Visual Studio generator turns a literal /MAP into
+    # GenerateMapFile/MapFileName project settings, which the ClangCL toolset drops.
+    file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}/Chart.map" CHART_MAP_NATIVE)
+    file(WRITE "${CMAKE_BINARY_DIR}/linkmap.rsp" "/MAP:\"${CHART_MAP_NATIVE}\"\n")
+    target_link_options(${PLUGIN_NAME} PRIVATE "@${CMAKE_BINARY_DIR}/linkmap.rsp")
     add_custom_command(TARGET ${PLUGIN_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND}
             "-DCANDIDATES=${PLUGIN_OUT_DIR}/${PLUGIN_NAME}.map;$<TARGET_FILE_DIR:${PLUGIN_NAME}>/${PLUGIN_NAME}.map"

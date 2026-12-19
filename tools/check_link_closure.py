@@ -36,8 +36,14 @@ MINIMUM_HITS = 3  # ignore incidental matches
 def symbols(path):
     if path.suffix == ".map":
         text = path.read_text(encoding="utf-8", errors="replace")
-        return [line.split()[1] for line in text.splitlines()
-                if re.match(r"^\s*[0-9a-fA-F]{4}:[0-9a-fA-F]{8}\s+\S+", line)]
+        # link.exe: " 0001:00000000       symbol   rva+base   f   lib:object"
+        names = [line.split()[1] for line in text.splitlines()
+                 if re.match(r"^\s*[0-9a-fA-F]{4}:[0-9a-fA-F]{8}\s+\S+", line)]
+        if not names:
+            # lld-link: "Address Size Align Out In Symbol", hex columns then the name
+            names = [line.split(None, 4)[-1].strip() for line in text.splitlines()
+                     if re.match(r"^\s*[0-9a-fA-F]{8,16}\s+[0-9a-fA-F]{8}\s+[0-9a-fA-F]+\s+\S", line)]
+        return names
     out = subprocess.run(["nm", str(path)], check=True, capture_output=True, text=True).stdout
     return [line.split()[-1] for line in out.splitlines() if line.strip()]
 
@@ -63,6 +69,8 @@ def main():
     platform = "windows" if path.suffix == ".map" else "macos"
     declared = {name for name, c in config["dependencies"]["components"].items() if platform in c["platforms"]}
     names = symbols(path)
+    if not names:
+        sys.exit(f"No symbols read from {path}; unrecognized format")
     found = {}
     for component, pattern in PATTERNS.items():
         hits = sum(1 for n in names if pattern.search(n))
