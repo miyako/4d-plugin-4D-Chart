@@ -23,6 +23,9 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
 
 bool isDarkMode();
 
+// Whether the primary mouse button is currently held (4D does not always send eAE_MouseUp).
+bool isMouseButtonDown();
+
 // System clipboard as PNG bytes.
 bool readClipboardPicture(std::vector<uint8_t>& out);
 bool writeClipboardPicture(const std::vector<uint8_t>& png);

@@ -44,8 +44,6 @@ ASSERT(CT Error=43)
 // Display items and printing
 ASSERT(CT Get display($area; 4)=0)
 ASSERT(CT Error=62)
-CT PRINT($area; 0; 0)
-ASSERT(CT Error=59)
 
 CT DELETE OFFSCREEN AREA($area)
 CT DELETE OFFSCREEN AREA($area)

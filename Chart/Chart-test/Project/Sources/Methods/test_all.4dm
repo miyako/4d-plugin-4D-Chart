@@ -6,6 +6,7 @@ If (Application info.headless)
 	test_chart
 	test_area
 	test_errors
+	test_compiled
 	
 	LOG EVENT(Into system standard outputs; "PASS"+Char(Line feed); Information message)
 	

@@ -39,6 +39,11 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
     RestoreDC(dc, saved);
 }
 
+bool isMouseButtonDown() {
+    int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+    return (GetAsyncKeyState(button) & 0x8000) != 0;
+}
+
 bool isDarkMode() {
     DWORD value = 1, size = sizeof(value);
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",

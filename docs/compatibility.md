@@ -7,6 +7,12 @@ Modernization applied to every command: text is Unicode (UTF-16 in 4D, UTF-8 in 
 Integer parameters are declared as Longint (`&L`, 32-bit); Real parameters use `&8`; QuickDraw
 PICT is replaced by PNG/JPEG/PDF/SVG. The error sentinel -32000 is kept in output parameters.
 
+Optional parameters: the plugin manifest cannot mark them optional, so omitting a trailing
+parameter (for example the message of `CT Error`, the format of `CT INSERT FIELD`) compiles
+with the warning "Missing parameter in the plug-in procedure call" and the command receives
+0 or an empty string, its default. Assign a bare `CT Error` to a variable, not directly to an
+object property, which the compiler rejects.
+
 Compatibility: **exact** (same semantics), **adapted** (works, with the documented difference),
 **unsupported** (present for API completeness; returns an error).
 

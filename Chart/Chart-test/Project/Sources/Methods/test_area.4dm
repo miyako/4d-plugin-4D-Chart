@@ -104,6 +104,10 @@ CT GET AREA BOUNDARY($area; 0; $l; $t; $r; $b)
 ASSERT($r=800)
 ASSERT($b=600)
 
+// Printing is not implemented yet (not thread-safe, so not in the preemptive test_errors)
+CT PRINT($area; 0; 0)
+ASSERT(CT Error=59)
+
 CT DELETE OFFSCREEN AREA($copy)
 CT DELETE OFFSCREEN AREA($area)
 ASSERT(CT Error=0)

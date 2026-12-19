@@ -1,5 +1,7 @@
 // External (plugin) area: lifecycle, input translation, redraw scheduling and presentation.
 // Runs on the host's main thread inside SDK callbacks only.
+#include <cstdio>
+#include <cstdlib>
 #include "Commands.h"
 #include "Host.h"
 #include "Plugin.h"
@@ -19,6 +21,13 @@ namespace ct::plugin {
 
 namespace {
 
+// Set CT_TRACE in the environment to log area events and drawing to stderr.
+bool tracing() {
+    static const bool on = std::getenv("CT_TRACE") != nullptr;
+    return on;
+}
+
+
 struct AreaView {
     std::shared_ptr<api::Area> area;
     std::unique_ptr<ui::Editor> editor;
@@ -29,6 +38,8 @@ struct AreaView {
     int clicks = 0;
     bool focused = false;
     bool created = false;
+    bool buttonDown = false;  // a mouse-down was delivered and no mouse-up yet
+    double mouseX = 0, mouseY = 0;
 };
 
 std::mutex gViewsMutex;
@@ -65,6 +76,8 @@ void deliverEvents(AreaView& v) {
         menuMethod = v.area->menuMethod;
     }
     std::string method = eventMethod();
+    if (tracing() && !events.empty())
+        std::fprintf(stderr, "CT deliver %zu events to '%s'\n", events.size(), method.c_str());
     for (int32_t e : events) callMethod(method, {v.area->id, e, -1, 0});
     for (int32_t c : menus) {
         if (!callMethod(menuMethod, {v.area->id, c})) {
@@ -164,8 +177,18 @@ ui::Key keyOf(PA_KeyCode code, PA_Unichar ch) {
 
 void areaEvent(PA_PluginParameters params) {
     PA_AreaEvent event = PA_GetAreaEvent(params);
+    if (tracing() && event != eAE_Idle && event != eAE_Cursor) {
+        short h = 0, vv = 0;
+        PA_GetClick(params, &h, &vv);
+        PA_Rect r = PA_GetAreaRect(params);
+        std::fprintf(stderr, "CT event=%d click=%d,%d rect=%d,%d,%d,%d\n", int(event), h, vv, r.fLeft, r.fTop, r.fRight, r.fBottom);
+    }
     switch (event) {
-        case eAE_InitArea: {
+        case eAE_InitArea:
+        case eAE_InitAdvancedProperties: {
+            // Form areas are initialized with eAE_InitAdvancedProperties; older hosts send
+            // eAE_InitArea. 4D copies the reference into the area's form variable.
+            if (viewFor(params)) return;
             int32_t id = api::Registry::shared().create(false);
             auto view = std::make_unique<AreaView>();
             view->area = api::Registry::shared().get(id);
@@ -246,6 +269,9 @@ void areaEvent(PA_PluginParameters params) {
             v->lastClickY = e.y;
             e.clicks = v->clicks;
             e.modifiers = modifiersOf(ev);
+            v->buttonDown = true;
+            v->mouseX = e.x;
+            v->mouseY = e.y;
             send(*v, e);
             redraw = true;
             break;
@@ -253,6 +279,7 @@ void areaEvent(PA_PluginParameters params) {
         case eAE_MouseUp: {
             ui::InputEvent e{ui::InputEvent::Type::MouseUp};
             local(e.x, e.y);
+            v->buttonDown = false;
             e.modifiers = modifiersOf(ev);
             send(*v, e);
             redraw = true;
@@ -261,6 +288,8 @@ void areaEvent(PA_PluginParameters params) {
         case eAE_Cursor: {
             ui::InputEvent e{ui::InputEvent::Type::MouseMove};
             local(e.x, e.y);
+            v->mouseX = e.x;
+            v->mouseY = e.y;
             e.modifiers = modifiersOf(ev);
             send(*v, e);
             redraw = true;
@@ -349,10 +378,21 @@ void areaEvent(PA_PluginParameters params) {
             break;
         }
         case eAE_Idle:
+        case eAE_EndExecutionCycle:
             break;
         default:
             PA_DontTakeEvent(params);
             return;
+    }
+    // 4D may not send eAE_MouseUp (for instance after a posted click): end the press once
+    // the system reports the button released, so drags and ImGui state do not stick.
+    if (v->buttonDown && event != eAE_MouseDown && !host::isMouseButtonDown()) {
+        v->buttonDown = false;
+        ui::InputEvent up{ui::InputEvent::Type::MouseUp};
+        up.x = v->mouseX;
+        up.y = v->mouseY;
+        send(*v, up);
+        redraw = true;
     }
     // Deliver queued CT ON EVENT / CT ON MENU callbacks outside of drawing.
     if (event != eAE_Update) deliverEvents(*v);

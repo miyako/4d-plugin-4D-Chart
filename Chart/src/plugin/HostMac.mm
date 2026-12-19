@@ -1,9 +1,18 @@
+#include <cstdio>
+#include <cstdlib>
 #include "Host.h"
 
 #import <AppKit/AppKit.h>
 #include <CoreGraphics/CoreGraphics.h>
 
 namespace ct::host {
+
+// Set CT_TRACE in the environment to log area events and drawing to stderr.
+bool tracing() {
+    static const bool on = std::getenv("CT_TRACE") != nullptr;
+    return on;
+}
+
 
 double backingScale(const DrawTarget& target) {
     if (!target.context) return 1.0;
@@ -23,10 +32,23 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
     if (image) {
         CGContextSaveGState(ctx);
         CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
-        // The 4D port is not flipped: convert the top-left area rectangle.
-        CGRect r = CGRectMake(target.left, target.portHeight - target.top - target.height, target.width, target.height);
-        CGContextClipToRect(ctx, r);
-        CGContextDrawImage(ctx, r, image);
+        // 4D hands over either a flipped (top-left origin) or an unflipped context depending on
+        // the caller (window update, FORM SCREENSHOT, printing); a negative y scale means flipped.
+        CGAffineTransform ctm = CGContextGetCTM(ctx);
+        if (tracing())
+            std::fprintf(stderr, "CT present ctm.d=%.2f port=%.0f rect=%.0f,%.0f,%.0fx%.0f px=%dx%d\n", ctm.d,
+                         target.portHeight, target.left, target.top, target.width, target.height, width, height);
+        if (ctm.d < 0) {
+            CGRect r = CGRectMake(target.left, target.top, target.width, target.height);
+            CGContextClipToRect(ctx, r);
+            CGContextTranslateCTM(ctx, 0, target.top + target.height);
+            CGContextScaleCTM(ctx, 1, -1);
+            CGContextDrawImage(ctx, CGRectMake(target.left, 0, target.width, target.height), image);
+        } else {
+            CGRect r = CGRectMake(target.left, target.portHeight - target.top - target.height, target.width, target.height);
+            CGContextClipToRect(ctx, r);
+            CGContextDrawImage(ctx, r, image);
+        }
         CGContextRestoreGState(ctx);
         CGImageRelease(image);
     }
@@ -44,6 +66,8 @@ bool isDarkMode() {
         return false;
     }
 }
+
+bool isMouseButtonDown() { return ([NSEvent pressedMouseButtons] & 1) != 0; }
 
 bool readClipboardPicture(std::vector<uint8_t>& out) {
     @autoreleasepool {

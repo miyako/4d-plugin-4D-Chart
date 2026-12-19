@@ -1,0 +1,22 @@
+//%attributes = {"invisible":true}
+// Opens the chart_form dialog in real 4D (tool4d has no forms) and writes form_result.json
+// to the Logs folder. Run: 4D --project <Chart.4DProject> --dataless --user-param form_test
+var chartArea : Integer  // the chart_form plugin area variable
+var $form : Object
+var $window : Integer
+var $events : 4D.File
+$events:=Folder(fk logs folder).file("form_events.txt")
+If ($events.exists)
+	$events.delete()
+End if 
+// --user-param form_test_hold keeps the window open ~5 s so the screen can be captured.
+var $param : Text
+var $value : Real
+$value:=Get database parameter(User param value; $param)
+$form:=New object("out"; Get 4D folder(Logs folder); "hold"; ($param="form_test_hold") ? 30 : 0)
+$window:=Open form window("chart_form"; Plain form window; 100; 100)
+DIALOG("chart_form"; $form)
+CLOSE WINDOW($window)
+$form.events:=$events.exists ? Split string($events.getText(); "\n"; sk ignore empty strings) : []
+$form.pass:=($form.error=0) & ($form.area>0) & ($form.selectedBefore=0) & ($form.selectedAfter=1) & ($form.events.indexOf("1024")>=0)
+TEXT TO DOCUMENT($form.out+"form_result.json"; JSON Stringify($form; *))
