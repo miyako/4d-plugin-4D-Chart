@@ -56,3 +56,69 @@ TEST(ime_composition_is_drawn_but_not_stored) {
     }
     api::Registry::shared().destroy(id);
 }
+
+TEST(other_size_and_width_panels) {
+    int32_t id = api::Registry::shared().create(false);  // on screen: dialogs are available
+    auto area = api::Registry::shared().get(id);
+    ObjectId rect = 0, text = 0;
+    CHECK(api::drawRectangle(area->doc, Rect{20, 40, 120, 100}, 0, rect) == 0);
+    CHECK(api::drawText(area->doc, Rect{150, 40, 300, 90}, "Hello", text) == 0);
+    {
+        ui::Editor editor(area);
+        editor.setViewport(400, 300, 1);
+        // No selection: not available.
+        CHECK(!editor.openPanel(api::kCommandOtherWidth));
+        area->doc.select(rect, 1);
+        CHECK(ui::Editor::hasPanel(api::kCommandOtherWidth));
+        CHECK(!ui::Editor::hasPanel(2001));
+        auto before = frame(editor);
+        CHECK(editor.openPanel(api::kCommandOtherWidth));
+        CHECK(editor.panelOpen());
+        CHECK(!editor.openPanel(api::kCommandOtherSize));  // one panel at a time
+        CHECK_EQ(editor.panelNumber(), area->doc.find(rect)->line.width);
+        CHECK(editor.wantsFrames());
+        frame(editor);  // an auto-sized ImGui window is measured on its first frame
+        auto shown = frame(editor);
+        CHECK(shown != before);  // the panel is drawn over the area
+        // Out of range: the panel stays open with the error.
+        editor.setPanelNumber(500);
+        CHECK_EQ(editor.closePanel(true), int32_t(kErrNoAttribute));
+        CHECK(editor.panelOpen());
+        editor.setPanelNumber(3.5);
+        CHECK_EQ(editor.closePanel(true), int32_t(kOK));
+        CHECK(!editor.panelOpen());
+        CHECK_EQ(area->doc.find(rect)->line.width, 3.5);
+        CHECK(area->doc.undo());
+        CHECK(area->doc.find(rect)->line.width != 3.5);
+        // While a panel is open, clicks do not reach the document; Cancel changes nothing.
+        area->doc.deselectAll();
+        area->doc.select(text, 1);
+        CHECK(editor.openPanel(api::kCommandOtherSize));
+        int32_t size = area->doc.find(text)->text.size;
+        ui::InputEvent down{ui::InputEvent::Type::MouseDown};
+        down.x = 60;
+        down.y = 70;
+        editor.handle(down);
+        ui::InputEvent up{ui::InputEvent::Type::MouseUp};
+        up.x = 60;
+        up.y = 70;
+        editor.handle(up);
+        CHECK(area->doc.find(text)->selected);
+        CHECK(!area->doc.find(rect)->selected);
+        editor.setPanelNumber(40);
+        editor.closePanel(false);
+        CHECK_EQ(area->doc.find(text)->text.size, size);
+    }
+    // Offscreen areas have no dialogs.
+    int32_t off = api::Registry::shared().create(true);
+    auto offArea = api::Registry::shared().get(off);
+    ObjectId r2 = 0;
+    CHECK(api::drawRectangle(offArea->doc, Rect{0, 0, 10, 10}, 0, r2) == 0);
+    offArea->doc.select(r2, 1);
+    {
+        ui::Editor editor(offArea);
+        CHECK(!editor.openPanel(api::kCommandOtherWidth));
+    }
+    api::Registry::shared().destroy(off);
+    api::Registry::shared().destroy(id);
+}

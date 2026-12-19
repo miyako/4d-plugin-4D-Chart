@@ -1,0 +1,243 @@
+# Plan: user-interface parity and localisation
+
+Scope, as requested: **user-interface dialogs, rulers, alerts, text styles, button mode, and
+localisation (English, Japanese, French, German, Spanish)**. Legacy document import is not
+included: it needs sample files.
+
+Sources:
+- the 4D Chart 2004 Language Reference: the command pages and the "Command Codes" appendix
+  (pp. 230–233);
+- the current code, as of `main` at `c5fbac4`.
+
+The 4D 2003 User Reference, which describes the original dialogs, isn't available. So the content
+of each dialog is derived from the attributes the language can set, and those choices are marked
+"from the API" below.
+
+## Findings that shape the plan
+
+- **Menu command codes.** The appendix lists every code. Today these return error 4 or have no
+  name:
+  - File: Open 1002, Save 1003, Save as 1004, Save as Template 1006, Print Merge 1010,
+    Go to Full Window / Return to Form 1012, Import 1013, Export selection as 1014, Export 1015.
+  - Edit: Properties 2011, Display menu 4016.
+  - Text: the Font, Size, Style, Color and Alignment menus (3001–3005).
+  - Chart: New chart 4002, Axis 4003 / 14001–14003, Grid Lines 4004, Titles 4005 / 16001–16003,
+    Legends 4007, Values 4009, View 4012, Tips 4017, Options 4010.
+  - Object: the menus 5001–5012.
+  - Database: 6001–6004.
+  - Other Size 8010, Display 17001–17005, Other Width 22006.
+  - Align Objects 24006.
+
+  The ImGui menu bar already offers some of these (for example Legend and Values), but not under
+  the legacy codes.
+- **Button mode.** An area smaller than 300 × 150 is shown as a button titled with the area
+  variable's name. Clicking it opens the area in "full-page mode". `CT SET ENTERABLE(area; mode; 1)`
+  turns that off in User mode.
+- **Alerts.** `changeAlert`: confirm, with Continue or Cancel, when the user changes a chart's
+  type. `saveAlert`: when the user closes a document with unsaved changes, offer Save, Don't Save
+  or Cancel. A form area saved into a Picture field is saved automatically. `hotlinkType` is
+  **obsolete**: nothing to do.
+- **Text styles.** `CT SET/GET TEXT ATTRIBUTES` scope -3 means *selected text*. Font, size, style
+  and colour can differ within one text object; justification applies to the whole object.
+  Today a text object has a single `TextStyle`. The renderer already splits text into font
+  fallback runs (`drawTextRuns`, `wrapText`), which is the natural place for styled runs.
+- **Rulers.** Display item 9 / menu 17005. They're stored but never drawn.
+- **Native modal UI is risky inside 4D.** AppKit's page layout panel, run from a plugin command,
+  threw and later crashed 4D. Use 4D's own dialogs (`Select document` 905, `ALERT` 41,
+  `CONFIRM` 162, `PRINT SETTINGS`) through `PA_ExecuteCommandByID` wherever they fit.
+- **Language.** `Get database localization(Current localization)` (command 1009) returns the
+  database's language, for example `ja`.
+- **Fonts.** The ImGui font is SF or Segoe UI only, with no CJK glyphs. Japanese UI needs a merged
+  CJK font: Hiragino Sans on macOS, Yu Gothic UI or Meiryo on Windows. ImGui 1.92's dynamic glyph
+  loading avoids prebuilding a large atlas.
+
+## Design decisions (recommended)
+
+1. **Two dialog hosts.**
+   - **4D's own dialogs** for files and simple questions: Open, Save as, Save as Template, Import
+     and Export use `Select document`; the save alert uses `CONFIRM`, or a three-button ImGui modal
+     if Save / Don't Save / Cancel is needed. These are modal, localised by 4D, and safe.
+   - **ImGui modal panels drawn inside the area** for chart dialogs: Properties, Options, Axis,
+     Titles, Legends, Values, Tips, View, Align, Other Size or Width, Font, Format, and
+     Create Merge Selection. They're cross-platform and use the same localisation as the menus.
+     They're not modal to 4D: `CT DO COMMAND` opens the panel and returns at once.
+     **Deviation:** legacy returned after the dialog closed. Offscreen areas have no UI and still
+     return error 4.
+2. **Full window = a native window owned by the plugin**: an `NSPanel` on macOS, a popup `HWND`
+   on Windows. It hosts a second view of the same document, sharing the area's `api::Area` and
+   editor state. Go to Full Window / Return to Form (1012) and button-mode clicks open it. Panels
+   too large for a small area also open in it. The window is modeless; closing it returns to the
+   form and triggers the save alert where it applies.
+3. **Localisation follows 4D**: the language comes from `Get database localization`, falling back
+   to English, with an extension area property to override it (documented as non-legacy).
+   Strings live in one table per language under `Chart/resources/strings/<lang>.json`, embedded at
+   build time, with no files to deploy. `CT MENU STATUS` returns localised names, as the
+   localised legacy versions did.
+4. **Styled runs in the document model**: a text object becomes content plus a list of runs
+   (`start`, `length`, `TextStyle` without justification). The object-level style remains the
+   default for unstyled text. The format version goes up, and older documents load unchanged.
+
+## Status
+
+- **Phase 1: done.**
+  - A core string table (`Chart/resources/strings/<lang>.json`, embedded by CMake) with
+    `i18n::tr`, and the language from 4D or area property 100.
+  - Localised menus, tools and `CT MENU STATUS` names, and a CJK font merged into the interface
+    font.
+  - The in-area panel framework, with Other Size (8010) and Other Width (22006) as its first two
+    dialogs.
+- **Translations:** all five languages are kept complete as strings are added (a test enforces
+  identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
+  review.
+- **The 4D 2003 User Reference is now available locally** (`references/`, not committed). It
+  describes about 20 original dialogs, so the panels in phases 2–6 follow its layouts.
+
+## Phases
+
+Each phase ends with native tests, tool4d `test_all` and the real-4D form tests passing, its own
+PR, and updates to `docs/compatibility.md` (via `tools/gen_plugin_tables.py`) and `docs/PLAN.md`.
+
+### Phase 1: foundations (localisation and the dialog framework)
+
+- A `ui::Strings` table keyed by stable IDs, with lookup by language and English fallback.
+  English is complete first; the other four languages follow in phase 7.
+- Every UI string in `Editor.cpp`, `menuStatus` names and alert texts goes through it.
+  Number, date and default chart text formats stay as they are.
+- Language selection from `Get database localization`, read at plugin init and on area init, plus
+  the override property.
+- ImGui fonts: merge a CJK font for `ja` (and generally for CJK content in dialogs). Latin
+  accented glyphs for fr, de and es are already in SF and Segoe UI; check them.
+- A dialog framework in the editor: a modal ImGui panel host (one at a time, Enter/Escape, focus,
+  minimum size), driven by the editor's state, so dialogs survive redraws.
+- Tests: a string table completeness check in `editor_tests` (every ID in every language,
+  placeholders matching); a menu name test for `ja`.
+
+### Phase 2: file and simple commands (4D dialogs)
+
+- Open 1002, Save 1003 (Save as when there's no path), Save as 1004, Save as Template 1006,
+  Import 1013 (append), Export 1015 and Export selection as 1014 (PNG / JPEG / PDF / SVG by
+  extension or type), all through `Select document`. Keep the area's document path for Save.
+- New chart 4002: a chart from the selected data, or the gallery panel from phase 3.
+- Display items 17001–17005 and Display menu 4016: toggle the matching `CT SET DISPLAY` items.
+- Text menus 3001–3005 / 7001–7999 / 8001–8010 / 9001–9006 / 10001+ / 11001–11003 and Object
+  menus 5001–5012, 18001+…22006, 23001–23004, as `CT DO COMMAND` codes with names in
+  `CT MENU STATUS`. Most already exist as editor actions; Other Size 8010 and Other Width 22006
+  need a small number panel.
+- Tests: tool4d tests for every code's availability and name, and for the effect of each
+  non-dialog code. Real-4D tests for the dialogs, using a self-test hook like
+  `CT_PAGESETUP_SELFTEST` that answers `Select document` with a temporary path.
+
+### Phase 3: chart and object dialogs (ImGui panels)
+
+Panels, with contents from the API:
+
+- **Properties 2011:** print order, change alert, save alert, document size, and the
+  enterable / button mode the user may change. From `CT SET PROPERTIES` and `CT SET DOCUMENT SIZE`.
+- **Options 4010:** chart type gallery (2D/3D, the 12000/13000 codes) and per-type options. From
+  `CT SET CHART OPTIONS` and similar.
+- **Axis 14001–14003:** scaling (auto, min, max, step), log scale where supported, label format
+  and orientation. From `CT SET CHART AXIS ATTRIBUTES` and `CT SET LABEL ATTRIBUTES`.
+- **Grid lines 15001–15003, Titles 16001–16003, Legends 4007, Values 4009, Tips 4017:** the
+  matching `CT SET CHART …` attributes.
+- **View 4012 (3D):** rotation and elevation.
+- **Align Objects 24006:** align left, centre or right, top, middle or bottom; distribute.
+- **Database:** Paste Field 6001 (table and field picker from the structure), Format 6002,
+  Reference 6003 / Unreference 6004.
+- **Create Merge Selection (Print Merge 1010, `CT PRINT MERGE` table 0):** choose a table. The
+  current selection is used.
+
+Every panel edits the document through the existing core API, so each change is one undo step.
+
+Tests:
+- An `editor_tests` case for each panel: open it, set values through the panel model, apply, and
+  check the document and undo. ImGui is driven headlessly, as the editor tests already do.
+- Real-4D: open each panel from `CT DO COMMAND`, take a screenshot, and close it.
+
+### Phase 4: alerts
+
+- **changeAlert:** before a chart type change from the UI (menus, gallery), a localised
+  Continue / Cancel modal. Not for language commands, as in legacy.
+- **saveAlert:** when the user closes a document with unsaved changes: New 1001 or Open 1002
+  over a dirty document, and closing the full window (phase 6). A Save / Don't Save / Cancel
+  modal. Save uses the document path or Save as. Skipped for an area bound to a Picture field,
+  which saves automatically.
+- Tests: editor tests for both flows (accept and cancel); real-4D with a self-test answer.
+
+### Phase 5: rulers and text styles
+
+- **Rulers:** top and left rulers in the editor, in points, following scroll and zoom, with
+  selection marks. Shown per `CT SET DISPLAY(area; 9; …)` / 17005; hidden in printing and
+  export. Editor tests check the hit-test offsets with rulers shown.
+- **Text styles:**
+  1. The core model: runs with serialization, undo, and run splitting and merging on insert or
+     delete.
+  2. Layout: wrapping across runs, mixed line heights.
+  3. The renderer: per-run font, size, style and colour, merged with the font fallback runs.
+  4. The editor: a selection inside the text being edited, and Text menus applying to the
+     selection.
+  5. The commands: `CT SET/GET TEXT ATTRIBUTES` scope -3 = the selected characters.
+     `CT GET TEXT ATTRIBUTES` returns -1 or "mixed" where legacy did; check the page, and use
+     the first character's value otherwise.
+  6. Copy and paste of styled text inside the plugin.
+
+  Tests: core tests for run editing and serialization; renderer golden images for mixed runs;
+  tool4d for scope -3.
+
+### Phase 6: button mode and full window
+
+- **The native window host:**
+  - macOS: an `NSPanel` with a content view that renders through the existing `present` path and
+    feeds mouse, key and IME events to a second `ui::Editor` on the same `api::Area`.
+  - Windows: a popup `HWND` with the same pipeline, including IMM32 subclassing of that window.
+  - The window size is remembered per area.
+- **Go to Full Window / Return to Form (1012):** opens and closes the window. The form area
+  shows a placeholder while it's open.
+- **Button mode:** when the area is smaller than 300 × 150, the button mode is 0 and the area is
+  in User mode, draw a native-looking button titled with the area variable's name. Get the name
+  from `PA_GetAreaName`. A click opens the full window. With button mode 1, draw the content
+  normally. The form editor keeps the current sample drawing.
+- Panels that don't fit in the area open in the full window.
+- Tests: a real-4D form with a small area. Check the button drawing (screenshot), a posted click
+  opening the window, typing in the window, closing it with the save alert, and the document
+  updated in the form.
+
+### Phase 7: languages and review
+
+- Translations for ja, fr, de and es of every string. Use the legacy French, German, Spanish and
+  Japanese menu terms where known.
+- Review by native speakers before release. The PR lists the strings for review.
+- Real-4D screenshots of the menus and every panel in each language. Set the language through the
+  override property in the test.
+- `README.md` / `README.ja.md`: document the languages, the override property, and the dialog
+  deviation (non-blocking `CT DO COMMAND` for panels).
+
+## Order and size
+
+| Phase | Depends on | Relative size |
+|---|---|---|
+| 1 Foundations | — | M |
+| 2 File and simple commands | 1 | M |
+| 3 Chart and object panels | 1 | L |
+| 4 Alerts | 1, 2 (Save as) | S |
+| 5 Rulers and text styles | 1 (menus) | L (text styles), S (rulers) |
+| 6 Button mode and full window | 1, 4 | L |
+| 7 Translations and review | 1–6 | M |
+
+Phases 2, 3 and 5 can proceed in parallel after phase 1. Phase 6 carries the most platform risk
+(a native window inside 4D), so try a small spike, a window that only shows the rendered
+document, early in phase 2 to find problems sooner.
+
+## Risks
+
+- **A native window inside 4D:** focus, activation, modality with 4D's own windows and process
+  context. The spike in phase 2 decides between `NSPanel`/`HWND` and a fallback: resize the form
+  area to the window with `OBJECT SET COORDINATES` (1248) and restore it afterwards.
+- **Non-blocking dialogs:** code that calls `CT DO COMMAND(2011)` and expects the dialog to be
+  closed when the call returns will behave differently. This is documented; `CT ON EVENT` can
+  report the panel closing if needed (an extension event code).
+- **Dialog content without the User Reference:** panels follow the API attributes. If the
+  original dialogs had options the language can't set, they're missing until the reference is
+  found.
+- **Windows:** every phase adds Windows UI that can only be checked on Windows. Extend
+  `docs/WINDOWS-HANDOVER.md` per phase.
+- **Translations:** machine-assisted drafts need native review before a release.

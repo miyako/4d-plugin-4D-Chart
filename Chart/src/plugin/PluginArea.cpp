@@ -156,6 +156,11 @@ void deliverEvents(AreaView& v) {
                 reportError(pageSetupArea(v.area->id));
                 continue;
             }
+            if (ui::Editor::hasPanel(c)) {
+                std::lock_guard<std::mutex> lock(v.area->mutex);
+                if (!v.editor->openPanel(c)) reportError(kErrItemDisabled);
+                continue;
+            }
             int32_t err;
             {
                 std::lock_guard<std::mutex> lock(v.area->mutex);
@@ -535,6 +540,19 @@ void areaEvent(PA_PluginParameters params) {
         if (v->area->doc.revision() != v->area->shownRevision || v->editor->wantsFrames()) redraw = true;
     }
     if (redraw && event != eAE_Update) PA_RequestRedraw(params);
+}
+
+int32_t openAreaPanel(int32_t areaRef, int32_t command) {
+    std::lock_guard<std::mutex> lock(gViewsMutex);
+    auto it = gViews.find(areaRef);
+    if (it == gViews.end() || it->second->printing) return kErrItemDisabled;
+    AreaView& v = *it->second;
+    bool opened;
+    {
+        std::lock_guard<std::mutex> areaLock(v.area->mutex);
+        opened = v.editor->openPanel(command);
+    }
+    return opened ? kOK : kErrItemDisabled;
 }
 
 void processClosed(int32_t process) { api::clearProcess(process); }

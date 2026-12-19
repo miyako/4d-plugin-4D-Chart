@@ -18,8 +18,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 
 | # | Original syntax | 4D syntax token | Thread-safe | Compatibility | Notes |
 |---|---|---|---|---|---|
-| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); other file, database and dialog commands return error 4. |
-| 3 | `CT MENU STATUS (area; checked; command; available; name)` | `CT MENU STATUS(&L;&L;&L;&L;&T)` | yes | adapted | Menu names are English; unavailable commands report 0. |
+| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Other Size (8010) and Other Width (22006) open a dialog panel in an area shown on a form and return while it is open (error 4 for an offscreen area); other file, database and dialog commands return error 4. |
+| 3 | `CT MENU STATUS (area; checked; command; available; name)` | `CT MENU STATUS(&L;&L;&L;&L;&T)` | yes | adapted | Menu names are in the area's interface language (English, Japanese, French, German or Spanish; see CT SET AREA PROPERTY); unavailable commands report 0. |
 | 4 | `CT ON ERROR (method)` | `CT ON ERROR(&T)` | yes | exact |  |
 | 5 | `CT ON EVENT (method)` | `CT ON EVENT(&T)` | no | exact |  |
 | 6 | `CT ON MENU (area; method)` | `CT ON MENU(&L;&T)` | no | exact |  |
@@ -35,8 +35,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 16 | `CT SET DOCUMENT SIZE (area; width; height)` | `CT SET DOCUMENT SIZE(&L;&8;&8)` | yes | exact |  |
 | 17 | `CT GET PROPERTIES (area; printOrder; changeAlert; hotlinkType; saveAlert)` | `CT GET PROPERTIES(&L;&L;&L;&L;&L)` | yes | adapted | Values are stored and returned; alerts are not shown. |
 | 18 | `CT SET PROPERTIES (area; printOrder; changeAlert; hotlinkType; saveAlert)` | `CT SET PROPERTIES(&L;&L;&L;&L;&L)` | yes | adapted | Values are stored; alerts are not shown. |
-| 19 | `CT GET AREA PROPERTY (area; property; value)` | `CT GET AREA PROPERTY(&L;&L;&L)` | yes | adapted | Client/server template properties are stored only. |
-| 20 | `CT SET AREA PROPERTY (area; property; value)` | `CT SET AREA PROPERTY(&L;&L;&L)` | yes | adapted | Client/server template properties are stored only. |
+| 19 | `CT GET AREA PROPERTY (area; property; value)` | `CT GET AREA PROPERTY(&L;&L;&L)` | yes | adapted | Client/server template properties are stored only. Extension: property 100 is the interface language (0 follows 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish). |
+| 20 | `CT SET AREA PROPERTY (area; property; value)` | `CT SET AREA PROPERTY(&L;&L;&L)` | yes | adapted | Client/server template properties are stored only. Extension: property 100 sets the interface language (0 follows 4D's Get database localization, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish; error 52 otherwise); area -1 sets it for the areas created afterwards. |
 | 21 | `CT Draw text (area; left; top; right; bottom; text) → Longint` | `CT Draw text(&L;&8;&8;&8;&8;&T):L` | yes | exact |  |
 | 22 | `CT Draw line (area; left; top; right; bottom; arrowhead) → Longint` | `CT Draw line(&L;&8;&8;&8;&8;&L):L` | yes | exact |  |
 | 23 | `CT Draw rectangle (area; left; top; right; bottom; round) → Longint` | `CT Draw rectangle(&L;&8;&8;&8;&8;&8):L` | yes | exact |  |

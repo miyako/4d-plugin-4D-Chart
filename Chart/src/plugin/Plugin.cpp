@@ -1,7 +1,9 @@
 #include "Plugin.h"
 
 #include "core/Format.h"
+#include "core/Strings.h"
 
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -265,6 +267,23 @@ std::thread::id gMainThread;
 
 void markMainThread() { gMainThread = std::this_thread::get_id(); }
 bool onMainThread() { return std::this_thread::get_id() == gMainThread; }
+
+void resolveLanguage() {
+    static std::atomic<bool> done{false};
+    if (done || !onMainThread()) return;
+    done = true;
+    constexpr PA_long32 kGetDatabaseLocalization = 1009;
+    constexpr PA_long32 kCurrentLocalization = 1;
+    PA_Variable arg = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&arg, kCurrentLocalization);
+    PA_Variable result = PA_ExecuteCommandByID(kGetDatabaseLocalization, &arg, 1);
+    if (PA_GetVariableKind(result) == eVK_Unistring) {
+        PA_Unistring u = PA_GetStringVariable(result);
+        i18n::set4DLanguage(i18n::fromCode(utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u))));
+    }
+    PA_ClearVariable(&result);
+    PA_ClearVariable(&arg);
+}
 
 void reportError(int32_t code) {
     api::setError(currentProcess(), code);

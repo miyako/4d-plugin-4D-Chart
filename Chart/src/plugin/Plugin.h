@@ -48,7 +48,10 @@ void reportError(int32_t code);
 
 // The thread that initialized the plugin (4D's main thread, where cooperative processes run).
 void markMainThread();
-bool onMainThread();           // records the error for CT Error and calls CT ON ERROR
+bool onMainThread();
+// Reads 4D's current language (Get database localization) once, on the main thread, for the
+// interface strings. Cheap after the first call.
+void resolveLanguage();           // records the error for CT Error and calls CT ON ERROR
 void setErrorMethod(const std::string& method);
 void setEventMethod(const std::string& method);
 std::string eventMethod();

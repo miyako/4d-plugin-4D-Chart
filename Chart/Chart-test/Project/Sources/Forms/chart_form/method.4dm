@@ -88,8 +88,15 @@ Case of
 				$doc:=JSON Parse(Document to text(Form.out+"form_doc.json"; "UTF-8"))
 				$objects:=$doc.objects.query("id = :1"; Form.text)
 				Form.textContent:=($objects.length=1) ? String($objects[0].content) : ""
+				// A dialog panel opened by code in an area on screen (Other Size, 8010)
+				CT SELECT($area; Form.text; 1)
+				CT DO COMMAND($area; 8010)
+				$error:=CT Error
+				Form.panelError:=$error
 				
 			: (Form.step>=(17+(Num(Bool(Form.ime))*6)+Num(Form.hold)))
+				FORM SCREENSHOT($picture)
+				WRITE PICTURE FILE(Form.out+"form_4_panel.png"; $picture; ".png")
 				CANCEL
 		End case 
 End case 

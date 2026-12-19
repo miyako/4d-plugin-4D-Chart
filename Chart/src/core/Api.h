@@ -132,6 +132,16 @@ MenuItem menuStatus(Area& area, int32_t command);
 constexpr int32_t kCommandPageSetup = 1008;
 constexpr int32_t kCommandPrint = 1009;
 
+// Text > Size > Other Size and Object > Line Width > Other Width: dialogs (editor panels) that
+// ask for a value and apply it to the selection. The current value is the first selected
+// object's. Sizes are 1-1000 points, widths 0-100 points (error 52 outside).
+constexpr int32_t kCommandOtherSize = 8010;
+constexpr int32_t kCommandOtherWidth = 22006;
+double selectionTextSize(const Document& doc);
+double selectionLineWidth(const Document& doc);
+int32_t setSelectionTextSize(Document& doc, double size);
+int32_t setSelectionLineWidth(Document& doc, double width);
+
 // Stores the page setup (undoable); the document size becomes the paper's printable area.
 void applyPageSetup(Document& doc, const PageSetup& page);
 // The rectangle of document coordinates one printed page covers: the paper, with the document's

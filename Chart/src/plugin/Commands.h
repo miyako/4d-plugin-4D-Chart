@@ -22,6 +22,10 @@ int32_t printArea(int32_t areaRef, bool cancellable, bool dialog);
 // File > Page Setup for an area (system dialog). Returns the CT error code.
 int32_t pageSetupArea(int32_t areaRef);
 
+// Opens a dialog panel (CT DO COMMAND) in an area shown on a form. Returns the CT error code:
+// 4 when the area is offscreen, not shown, or the command is not available.
+int32_t openAreaPanel(int32_t areaRef, int32_t command);
+
 // Re-evaluates the live text references of an area (4D process, main thread only).
 void refreshReferences(int32_t areaRef);
 

@@ -1,5 +1,7 @@
 #include "Editor.h"
 
+#include "../core/Strings.h"
+
 #include "ImGuiSkia.h"
 
 #include "../core/Color.h"
@@ -136,6 +138,10 @@ void Editor::runCommand(int32_t command) {
         menuQueue_.push_back(command);
         return;
     }
+    if (hasPanel(command)) {
+        openPanel(command);
+        return;
+    }
     size_t before = area_->doc.objects.size();
     if (api::doCommand(*area_, command) == kOK) {
         size_t after = area_->doc.objects.size();
@@ -162,7 +168,7 @@ bool Editor::handle(const InputEvent& e) {
         case InputEvent::Type::MouseDown:
             io.AddMousePosEvent(float(e.x * scale_), float(e.y * scale_));
             io.AddMouseButtonEvent(0, true);
-            if (e.y < chromeHeight() || io.WantCaptureMouse) {
+            if (e.y < chromeHeight() || io.WantCaptureMouse || panelOpen()) {
                 drag_ = Drag::Chrome;
             } else if (enterable_) {
                 mouseDown(e);
@@ -175,7 +181,9 @@ bool Editor::handle(const InputEvent& e) {
         case InputEvent::Type::MouseMove:
             io.AddMousePosEvent(float(e.x * scale_), float(e.y * scale_));
             if (drag_ != Drag::None && drag_ != Drag::Chrome) mouseDrag(e);
-            else {
+            else if (panelOpen()) {
+                tip_.clear();
+            } else {
                 tip_.clear();
                 Point p = toDocument(e.x, e.y);
                 Document& d = area_->doc;
@@ -202,7 +210,7 @@ bool Editor::handle(const InputEvent& e) {
             break;
         case InputEvent::Type::Wheel:
             io.AddMouseWheelEvent(float(e.wheelX), float(e.wheelY));
-            if (!io.WantCaptureMouse) {
+            if (!io.WantCaptureMouse && !panelOpen()) {
                 Document& d = area_->doc;
                 double viewH = height_ - chromeHeight(), viewW = width_;
                 scrollY_ = std::clamp(scrollY_ - e.wheelY * 20, 0.0, std::max(0.0, d.settings.height - viewH + 20));
@@ -211,6 +219,7 @@ bool Editor::handle(const InputEvent& e) {
             break;
         case InputEvent::Type::Char:
             if (io.WantTextInput) io.AddInputCharacter(e.codepoint);
+            else if (panelOpen()) break;
             else if (area_->doc.editing && enterable_) insertText(encodeUtf8(e.codepoint));
             else consumed = false;
             break;
@@ -517,7 +526,7 @@ bool Editor::keyDown(const InputEvent& e) {
             default: return ImGuiKey_None;
         }
     };
-    if (io.WantTextInput) {
+    if (io.WantTextInput || panelOpen()) {
         ImGuiKey k = imKey(e.key);
         if (k != ImGuiKey_None) {
             io.AddKeyEvent(k, true);
@@ -592,65 +601,76 @@ bool Editor::keyDown(const InputEvent& e) {
 // ---------------------------------------------------------------------------------------------
 // Chrome
 
+std::string Editor::tr(const char* key) const { return i18n::tr(key, language()); }
+
+int32_t Editor::language() const { return i18n::languageFor(area_->doc); }
+
 void Editor::menuBar() {
     Document& d = area_->doc;
-    auto item = [&](const char* label, int32_t command, const char* shortcut = nullptr) {
+    // Labels come from the string table; "###<command>" keeps ImGui IDs stable across languages.
+    auto item = [&](const std::string& label, int32_t command, const char* shortcut = nullptr) {
         api::MenuItem s = api::menuStatus(*area_, command);
-        if (ImGui::MenuItem(label, shortcut, s.checked, s.available)) runCommand(command);
+        std::string id = label + "###" + std::to_string(command);
+        if (ImGui::MenuItem(id.c_str(), shortcut, s.checked, s.available)) runCommand(command);
     };
+    auto cmd = [&](int32_t command) { return tr(("cmd." + std::to_string(command)).c_str()); };
+    // Commands that open a dialog end with an ellipsis.
+    auto dialog = [&](int32_t command) { return i18n::tr("menu.ellipsis", language(), "label", cmd(command)); };
+    auto menu = [&](const char* key) { return ImGui::BeginMenu((tr(key) + "###" + key).c_str()); };
     if (!ImGui::BeginMenuBar()) return;
-    if (ImGui::BeginMenu("File")) {
-        item("New", 1001);
+    if (menu("menu.file")) {
+        item(cmd(1001), 1001);
         ImGui::Separator();
-        item("Page Setup...", api::kCommandPageSetup);
-        item("Print...", api::kCommandPrint);
+        item(dialog(api::kCommandPageSetup), api::kCommandPageSetup);
+        item(dialog(api::kCommandPrint), api::kCommandPrint);
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Edit")) {
-        item("Undo", 2001, "Ctrl+Z");
-        if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, d.canRedo())) d.redo();
+    if (menu("menu.edit")) {
+        item(cmd(2001), 2001, "Ctrl+Z");
+        if (ImGui::MenuItem((tr("menu.redo") + "###redo").c_str(), "Ctrl+Shift+Z", false, d.canRedo())) d.redo();
         ImGui::Separator();
-        item("Cut", 2003, "Ctrl+X");
-        item("Copy", 2004, "Ctrl+C");
-        item("Paste", 2005, "Ctrl+V");
-        item("Clear", 2006);
-        item("Duplicate", 2007, "Ctrl+D");
-        item("Select All", 2009, "Ctrl+A");
+        item(cmd(2003), 2003, "Ctrl+X");
+        item(cmd(2004), 2004, "Ctrl+C");
+        item(cmd(2005), 2005, "Ctrl+V");
+        item(cmd(2006), 2006);
+        item(cmd(2007), 2007, "Ctrl+D");
+        item(cmd(2009), 2009, "Ctrl+A");
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Chart")) {
-        if (ImGui::BeginMenu("2D")) {
-            item("Area", 12001); item("Column", 12002); item("Line", 12003); item("Scatter", 12004);
-            item("Pie", 12005); item("Picture", 12006); item("Polar", 12007); item("XY", 12008);
+    if (menu("menu.chart")) {
+        if (menu("menu.2d")) {
+            item(tr("type.area"), 12001); item(tr("type.column"), 12002); item(tr("type.line"), 12003);
+            item(tr("type.scatter"), 12004); item(tr("type.pie"), 12005); item(tr("type.picture"), 12006);
+            item(tr("type.polar"), 12007); item(tr("type.xy"), 12008);
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("3D")) {
-            item("Column", 13001); item("Line", 13002); item("Area", 13003); item("Surface", 13004);
-            item("Triangle", 13005); item("Spike", 13006);
+        if (menu("menu.3d")) {
+            item(tr("type.column"), 13001); item(tr("type.line"), 13002); item(tr("type.area"), 13003);
+            item(tr("type.surface"), 13004); item(tr("type.triangle"), 13005); item(tr("type.spike"), 13006);
             ImGui::EndMenu();
         }
         ImGui::Separator();
-        item("Category grid", 15001);
-        item("Values grid", 15002);
+        item(cmd(15001), 15001);
+        item(cmd(15002), 15002);
         Object* chart = nullptr;
         for (auto* o : d.selection())
             if (o->type == ObjectType::Chart) chart = o;
         bool legend = chart && chart->chart->legend.display;
-        if (ImGui::MenuItem("Legend", nullptr, legend, chart != nullptr)) {
+        if (ImGui::MenuItem((tr("menu.legend") + "###legend").c_str(), nullptr, legend, chart != nullptr)) {
             d.checkpoint();
             chart->chart->legend.display = legend ? 0 : 1;
             d.touch();
         }
         bool values = chart && chart->chart->values.position != 0;
-        if (ImGui::MenuItem("Values", nullptr, values, chart != nullptr)) {
+        if (ImGui::MenuItem((tr("menu.values") + "###values").c_str(), nullptr, values, chart != nullptr)) {
             d.checkpoint();
             chart->chart->values.position = values ? 0 : 1;
             d.touch();
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Object")) {
-        if (ImGui::BeginMenu("Fill color")) {
+    if (menu("menu.object")) {
+        if (menu("menu.fillColor")) {
             for (int i = 1; i <= 256; ++i) {
                 ImGui::PushID(i);
                 if (ImGui::ColorButton("##fill", swatch(indexToColor(i)), ImGuiColorEditFlags_NoTooltip, ImVec2(14, 14)))
@@ -660,7 +680,7 @@ void Editor::menuBar() {
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Line color")) {
+        if (menu("menu.lineColor")) {
             for (int i = 1; i <= 256; ++i) {
                 ImGui::PushID(1000 + i);
                 if (ImGui::ColorButton("##line", swatch(indexToColor(i)), ImGuiColorEditFlags_NoTooltip, ImVec2(14, 14)))
@@ -670,34 +690,42 @@ void Editor::menuBar() {
             }
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Fill pattern")) {
-            item("None", 18001); item("Background", 18002); item("Solid", 18003);
-            for (int p = 4; p <= 36; ++p) item(("Pattern " + std::to_string(p)).c_str(), 18000 + p);
+        if (menu("menu.fillPattern")) {
+            item(tr("pattern.none"), 18001); item(tr("pattern.background"), 18002); item(tr("pattern.solid"), 18003);
+            for (int p = 4; p <= 36; ++p) item(i18n::tr("pattern.n", language(), "n", std::to_string(p)), 18000 + p);
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Line width")) {
-            item("0.25 pt", 22001); item("1 pt", 22002); item("2 pt", 22003); item("4 pt", 22004); item("6 pt", 22005);
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Arrowheads")) {
-            item("None", 23001); item("Start", 23002); item("End", 23003); item("Both", 23004);
-            ImGui::EndMenu();
-        }
-        item("Round corners", 5010);
-        if (ImGui::BeginMenu("Text style")) {
-            item("Plain", 9001); item("Bold", 9002); item("Italic", 9003); item("Underline", 9004);
-            item("Outline", 9005); item("Shadow", 9006);
+        if (menu("menu.lineWidth")) {
+            static const char* const widths[] = {"0.25", "1", "2", "4", "6"};
+            for (int i = 0; i < 5; ++i) item(i18n::tr("unit.points", language(), "n", widths[i]), 22001 + i);
             ImGui::Separator();
-            item("Left", 11001); item("Center", 11002); item("Right", 11003);
+            item(dialog(api::kCommandOtherWidth), api::kCommandOtherWidth);
+            ImGui::EndMenu();
+        }
+        if (menu("menu.arrowheads")) {
+            item(tr("arrow.none"), 23001); item(tr("arrow.start"), 23002); item(tr("arrow.end"), 23003);
+            item(tr("arrow.both"), 23004);
+            ImGui::EndMenu();
+        }
+        item(cmd(5010), 5010);
+        if (menu("menu.textStyle")) {
+            for (int c = 9001; c <= 9006; ++c) item(cmd(c), c);
+            ImGui::Separator();
+            for (int c = 11001; c <= 11003; ++c) item(cmd(c), c);
+            ImGui::EndMenu();
+        }
+        if (menu("menu.textSize")) {
+            for (int c = 8001; c <= 8009; ++c) item(api::menuStatus(*area_, c).name, c);
+            ImGui::Separator();
+            item(dialog(api::kCommandOtherSize), api::kCommandOtherSize);
             ImGui::EndMenu();
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Arrange")) {
-        item("Bring to Front", 24001); item("Send to Back", 24002);
-        item("Move Forward", 24003); item("Move Backward", 24004);
+    if (menu("menu.arrange")) {
+        for (int c = 24001; c <= 24004; ++c) item(cmd(c), c);
         ImGui::Separator();
-        item("Group", 24008); item("Ungroup", 24009);
+        item(cmd(24008), 24008); item(cmd(24009), 24009);
         ImGui::EndMenu();
     }
     ImGui::EndMenuBar();
@@ -706,11 +734,11 @@ void Editor::menuBar() {
 void Editor::toolRow() {
     Document& d = area_->doc;
     if (display(d, 3)) {
-        static const char* tools[] = {"Select", "Text", "Line", "Rect", "Round", "Oval", "Polygon"};
         for (int i = 0; i < 7; ++i) {
             bool active = area_->tool == i + 1;
             if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::SmallButton(tools[i])) runCommand(i + 1);
+            std::string label = tr(("tool." + std::to_string(i + 1)).c_str()) + "###tool" + std::to_string(i + 1);
+            if (ImGui::SmallButton(label.c_str())) runCommand(i + 1);
             if (active) ImGui::PopStyleColor();
             ImGui::SameLine();
         }
@@ -721,43 +749,111 @@ void Editor::toolRow() {
             ImGui::SameLine();
         }
         static const std::pair<const char*, int32_t> charts[] = {
-            {"Column", 12002}, {"Line", 12003}, {"Area", 12001}, {"Pie", 12005},
-            {"XY", 12008}, {"Polar", 12007}, {"3D", 13001}};
-        for (const auto& [label, command] : charts) {
+            {"type.column", 12002}, {"type.line", 12003}, {"type.area", 12001}, {"type.pie", 12005},
+            {"type.xy", 12008}, {"type.polar", 12007}, {"type.3d", 13001}};
+        for (const auto& [key, command] : charts) {
             api::MenuItem s = api::menuStatus(*area_, command);
             ImGui::BeginDisabled(!s.available);
-            if (ImGui::SmallButton(label)) runCommand(command);
+            std::string label = tr(key) + "###chart" + std::to_string(command);
+            if (ImGui::SmallButton(label.c_str())) runCommand(command);
             ImGui::EndDisabled();
             ImGui::SameLine();
         }
     }
     ImGui::BeginDisabled(!d.canUndo());
-    if (ImGui::SmallButton("Undo")) runCommand(2001);
+    if (ImGui::SmallButton((tr("cmd.2001") + "###undo").c_str())) runCommand(2001);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(!d.canRedo());
-    if (ImGui::SmallButton("Redo")) d.redo();
+    if (ImGui::SmallButton((tr("menu.redo") + "###redo").c_str())) d.redo();
     ImGui::EndDisabled();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Panels (dialogs)
+
+bool Editor::hasPanel(int32_t command) {
+    return command == api::kCommandOtherSize || command == api::kCommandOtherWidth;
+}
+
+bool Editor::openPanel(int32_t command) {
+    if (!hasPanel(command) || panelOpen()) return false;
+    if (!api::menuStatus(*area_, command).available) return false;
+    panel_ = Panel{};
+    panel_.command = command;
+    panel_.number = command == api::kCommandOtherSize ? api::selectionTextSize(area_->doc)
+                                                      : api::selectionLineWidth(area_->doc);
+    framesWanted_ = std::max(framesWanted_, 3);
+    return true;
+}
+
+int32_t Editor::closePanel(bool apply) {
+    if (!panelOpen()) return kOK;
+    int32_t err = kOK;
+    if (apply) {
+        err = panel_.command == api::kCommandOtherSize ? api::setSelectionTextSize(area_->doc, panel_.number)
+                                                       : api::setSelectionLineWidth(area_->doc, panel_.number);
+        if (err) {
+            panel_.error = err;  // stays open: the value is out of range
+            return err;
+        }
+    }
+    panel_ = Panel{};
+    framesWanted_ = std::max(framesWanted_, 2);
+    return err;
+}
+
+void Editor::drawPanel() {
+    if (!panelOpen()) return;
+    const char* popup = "###ct-panel";
+    if (!panel_.shown) {
+        ImGui::OpenPopup(popup);
+        panel_.shown = true;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    std::string title = tr(("cmd." + std::to_string(panel_.command)).c_str()) + popup;
+    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+        return;
+    bool size = panel_.command == api::kCommandOtherSize;
+    ImGui::TextUnformatted(tr(size ? "dialog.otherSize.label" : "dialog.otherWidth.label").c_str());
+    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(float(120 * scale_));
+    ImGui::InputDouble("##value", &panel_.number, 0, 0, size ? "%.0f" : "%.2f");
+    if (panel_.error) ImGui::TextColored(ImVec4(0.8f, 0.1f, 0.1f, 1), "%s", api::errorMessage(panel_.error).c_str());
+    bool ok = ImGui::Button((tr("dialog.ok") + "###ok").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Enter) ||
+              ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
+    ImGui::SameLine();
+    bool cancel = ImGui::Button((tr("dialog.cancel") + "###cancel").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    if (ok && closePanel(true) == kOK) ImGui::CloseCurrentPopup();
+    else if (cancel) {
+        closePanel(false);
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Editor::drawChrome() {
     double h = chromeHeight();
-    if (h <= 0) return;
+    if (h <= 0 && !panelOpen()) return;
     Document& d = area_->doc;
-    ImGui::SetNextWindowPos(ImVec2(0, 0));
-    ImGui::SetNextWindowSize(ImVec2(float(width_ * scale_), float(h * scale_)));
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_NoBringToFrontOnFocus;
-    if (display(d, 1)) flags |= ImGuiWindowFlags_MenuBar;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(float(6 * scale_), float(4 * scale_)));
-    if (ImGui::Begin("##chart-chrome", nullptr, flags)) {
-        if (display(d, 1)) menuBar();
-        if (display(d, 2) || display(d, 3)) toolRow();
+    if (h > 0) {
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(ImVec2(float(width_ * scale_), float(h * scale_)));
+        ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
+                                 ImGuiWindowFlags_NoBringToFrontOnFocus;
+        if (display(d, 1)) flags |= ImGuiWindowFlags_MenuBar;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(float(6 * scale_), float(4 * scale_)));
+        if (ImGui::Begin("##chart-chrome", nullptr, flags)) {
+            if (display(d, 1)) menuBar();
+            if (display(d, 2) || display(d, 3)) toolRow();
+        }
+        ImGui::End();
+        ImGui::PopStyleVar(2);
     }
-    ImGui::End();
-    ImGui::PopStyleVar(2);
+    drawPanel();
     if (!tip_.empty()) {
         ImGui::SetNextWindowPos(ImVec2(float((tipAt_.x + 12) * scale_), float((tipAt_.y + 12) * scale_)));
         ImGui::BeginTooltip();
@@ -892,7 +988,7 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
     canvas->restore();
 
     // 3. Chrome (Dear ImGui, device pixels)
-    if (chromeHeight() > 0 || !tip_.empty()) {
+    if (chromeHeight() > 0 || !tip_.empty() || panelOpen()) {
         ImGuiContext* previous = ImGui::GetCurrentContext();
         ImGui::SetCurrentContext(imgui_);
         ImGuiIO& io = ImGui::GetIO();
@@ -910,7 +1006,7 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
         drawChrome();
         ImGui::Render();
         renderImGui(ImGui::GetDrawData(), canvas.get());
-        if (io.WantCaptureMouse || io.WantTextInput) framesWanted_ = std::max(framesWanted_, 1);
+        if (io.WantCaptureMouse || io.WantTextInput || panelOpen()) framesWanted_ = std::max(framesWanted_, 1);
         ImGui::SetCurrentContext(previous);
     }
     area_->shownRevision = d.revision();

@@ -86,8 +86,30 @@ CT EXPERT MODE($area; 1)
 $mode:=-1
 CT EXPERT MODE($area; $mode)
 ASSERT($mode=1)
-var $checked; $available : Integer
+var $checked; $available; $language : Integer
 var $name : Text
+// Interface language, area property 100 (extension): 0 follows 4D, 1 en, 2 ja, 3 fr, 4 de, 5 es.
+CT GET AREA PROPERTY($area; 100; $language)
+ASSERT($language=0)
+// 0: the names follow 4D's language (ja on a Japanese system, English on CI)
+CT MENU STATUS($area; $checked; 2009; $available; $name)
+Case of 
+	: (Substring(Get database localization(Current localization); 1; 2)="ja")
+		ASSERT($name="すべてを選択")
+	: (Substring(Get database localization(Current localization); 1; 2)="en")
+		ASSERT($name="Select All")
+End case 
+CT SET AREA PROPERTY($area; 100; 2)
+CT MENU STATUS($area; $checked; 2009; $available; $name)
+ASSERT($name="すべてを選択")
+CT SET AREA PROPERTY($area; 100; 3)
+CT MENU STATUS($area; $checked; 2009; $available; $name)
+ASSERT($name="Tout sélectionner")
+CT SET AREA PROPERTY($area; 100; 9)
+ASSERT(CT Error=52)
+CT SET AREA PROPERTY($area; 100; 1)  // English for the names checked below
+CT GET AREA PROPERTY($area; 100; $language)
+ASSERT($language=1)
 CT MENU STATUS($area; $checked; 2009; $available; $name)
 ASSERT($available=0)
 ASSERT($name="Select All")
@@ -97,6 +119,12 @@ CT EXPERT MODE($area; 0)
 CT DO COMMAND($area; 2009)
 ASSERT(CT Error=0)
 ASSERT(CT Count($area; 0)=2)
+// Other Size / Other Width are dialogs: an offscreen area has none.
+CT MENU STATUS($area; $checked; 22006; $available; $name)
+ASSERT($available=0)
+ASSERT($name="Other Width")
+CT DO COMMAND($area; 22006)
+ASSERT(CT Error=4)
 CT EVENT FILTER($area; 64+2048)
 ASSERT(CT Last event($area)=0)
 

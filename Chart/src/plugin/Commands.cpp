@@ -6,6 +6,8 @@
 
 #include "core/Color.h"
 #include "core/Format.h"
+#include "core/Strings.h"
+#include "ui/Editor.h"
 #include "render/SkiaRenderer.h"
 
 #include <algorithm>
@@ -284,6 +286,11 @@ void refreshReferencesImpl(int32_t areaRef);
 
 void CT_DO_COMMAND(P p) {
     int32_t command = argL(p, 2);
+    if (ui::Editor::hasPanel(command)) {
+        // A dialog drawn in the area: only for an area on screen, from the main thread.
+        if (!onMainThread()) return reportError(kErrItemDisabled);
+        return reportError(openAreaPanel(argL(p, 1), command));
+    }
     if (command == api::kCommandPrint || command == api::kCommandPageSetup) {
         if (!onMainThread()) return reportError(kErrItemDisabled);  // dialogs and printing are UI, not preemptive
         bool available = false;
@@ -453,12 +460,17 @@ void CT_SET_PROPERTIES(P p) {
     }));
 }
 
+// Properties 0 and 1 (client/server templates, 2004 reference) and 100, the interface language
+// (an extension: 0 follows 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish).
+bool validAreaProperty(int32_t prop) { return prop == 0 || prop == 1 || prop == i18n::kLanguageProperty; }
+
 void CT_GET_AREA_PROPERTY(P p) {
     int32_t value = U;
     int32_t err = withDocument(argL(p, 1), [&](Document& d) {
         int32_t prop = argL(p, 2);
-        if (prop < 0 || prop > 1) return int32_t(kErrScope);
-        value = d.settings.areaProperties[prop];
+        if (!validAreaProperty(prop)) return int32_t(kErrScope);
+        auto it = d.settings.areaProperties.find(prop);
+        value = it == d.settings.areaProperties.end() ? 0 : it->second;
         return int32_t(kOK);
     });
     outL(p, 3, value);
@@ -467,9 +479,12 @@ void CT_GET_AREA_PROPERTY(P p) {
 
 void CT_SET_AREA_PROPERTY(P p) {
     reportError(withDocument(argL(p, 1), [&](Document& d) {
-        int32_t prop = argL(p, 2);
-        if (prop < 0 || prop > 1) return int32_t(kErrScope);
-        d.settings.areaProperties[prop] = argL(p, 3);
+        int32_t prop = argL(p, 2), value = argL(p, 3);
+        if (!validAreaProperty(prop)) return int32_t(kErrScope);
+        if (prop == i18n::kLanguageProperty && (value < i18n::kFollow4D || value > i18n::kSpanish))
+            return int32_t(kErrNoAttribute);
+        d.settings.areaProperties[prop] = value;
+        d.touch();  // the interface redraws in the new language
         return int32_t(kOK);
     }));
 }

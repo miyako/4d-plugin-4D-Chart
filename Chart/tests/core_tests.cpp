@@ -1,4 +1,5 @@
 #include "test.h"
+#include <algorithm>
 #include <cmath>
 
 #include "core/Api.h"
@@ -6,6 +7,7 @@
 #include "core/Format.h"
 #include "core/Json.h"
 #include "core/Scene.h"
+#include "core/Strings.h"
 
 using namespace ct;
 
@@ -349,4 +351,50 @@ TEST(page_setup) {
     api::Area area;
     CHECK(api::menuStatus(area, api::kCommandPageSetup).available);
     CHECK_EQ(api::menuStatus(area, api::kCommandPageSetup).name, std::string("Page Setup"));
+}
+
+TEST(strings_complete_in_every_language) {
+    // Every language has exactly the English keys, with the same {placeholders}.
+    auto placeholders = [](const std::string& s) {
+        std::vector<std::string> out;
+        for (size_t at = s.find('{'); at != std::string::npos; at = s.find('{', at + 1)) {
+            size_t end = s.find('}', at);
+            if (end != std::string::npos) out.push_back(s.substr(at, end - at + 1));
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    auto english = i18n::keys(i18n::kEnglish);
+    CHECK(english.size() > 100);
+    for (int32_t lang = i18n::kJapanese; lang <= i18n::kSpanish; ++lang) {
+        CHECK(i18n::keys(lang) == english);
+        for (const auto& key : english) {
+            CHECK(!i18n::text(key, lang).empty());
+            CHECK(placeholders(i18n::text(key, lang)) == placeholders(i18n::text(key, i18n::kEnglish)));
+        }
+    }
+    CHECK_EQ(i18n::fromCode("ja"), i18n::kJapanese);
+    CHECK_EQ(i18n::fromCode("fr-FR"), i18n::kFrench);
+    CHECK_EQ(i18n::fromCode("de_CH"), i18n::kGerman);
+    CHECK_EQ(i18n::fromCode("ES"), i18n::kSpanish);
+    CHECK_EQ(i18n::fromCode("pt"), i18n::kEnglish);
+    CHECK_EQ(i18n::tr("no.such.key", i18n::kJapanese), std::string("no.such.key"));
+    CHECK_EQ(i18n::tr("pattern.n", i18n::kFrench, "n", "7"), std::string("Motif 7"));
+}
+
+TEST(menu_names_follow_area_language) {
+    api::Area area;
+    int32_t saved = i18n::language4D();
+    i18n::set4DLanguage(i18n::kEnglish);
+    CHECK_EQ(api::menuStatus(area, 2001).name, std::string("Undo"));
+    i18n::set4DLanguage(i18n::kGerman);  // follows 4D while the property is 0
+    CHECK_EQ(api::menuStatus(area, 2001).name, std::string("Widerrufen"));
+    area.doc.settings.areaProperties[i18n::kLanguageProperty] = i18n::kJapanese;
+    CHECK_EQ(api::menuStatus(area, 2001).name, std::string("取り消し"));
+    CHECK_EQ(api::menuStatus(area, 6006).name, std::string("値を表示"));
+    CHECK_EQ(api::menuStatus(area, 10005).name, std::string("カラー 5"));
+    area.doc.settings.areaProperties[i18n::kLanguageProperty] = i18n::kSpanish;
+    CHECK_EQ(api::menuStatus(area, 1008).name, std::string("Ajustar página"));
+    CHECK(api::menuStatus(area, 99999).name.empty());
+    i18n::set4DLanguage(saved);
 }

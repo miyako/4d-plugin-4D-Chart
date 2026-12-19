@@ -61,7 +61,13 @@ CT DELETE OFFSCREEN AREA($area)
   （`SET PRINT OPTION(Destination option; 3; path)`）のときは PDF を書き出します。
 - フィールド参照と式参照はライブ参照です。`CT DO COMMAND(area; 6006)` でラベル表示と値表示を
   切り替えます。
-- `CT INSERT FIELD` と `CT INSERT EXPRESSION` は現在の値を固定テキストとして挿入します。
+- 画面の表示（メニュー、ツール、ダイアログ、`CT MENU STATUS` の名前）は英語、日本語、フランス語、
+  ドイツ語、スペイン語に対応しています。4D の言語（`Get database localization`）に従います。
+  拡張のエリアプロパティ 100 で言語を指定できます。例: 日本語は `CT SET AREA PROPERTY(area; 100; 2)`、
+  エリアに -1 を渡すと以降に作成するすべてのエリアに適用されます。英語以外の訳は、ネイティブ
+  スピーカーによる確認前の草案です。
+- ダイアログはエリアの中に表示するパネルです。`CT DO COMMAND` はパネルを開いたまま戻ります
+  （従来版はダイアログが閉じるまで待ちました）。オフスクリーンエリアにはダイアログがありません（エラー 4）。
 
 ## ビルド
 

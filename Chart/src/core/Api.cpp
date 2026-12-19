@@ -1,4 +1,5 @@
 #include "Api.h"
+#include "Strings.h"
 
 #include "Color.h"
 
@@ -818,30 +819,16 @@ MenuItem menuStatus(Area& area, int32_t command) {
     MenuItem m;
     bool sel = hasSelection(doc);
     Object* chart = selectedChart(doc);
-    auto names = [](int32_t c) -> std::string {
-        static const std::map<int32_t, const char*> n = {
-            {1, "Pointer"}, {2, "Text"}, {3, "Line"}, {4, "Rectangle"}, {5, "Round rectangle"}, {6, "Oval"},
-            {7, "Polygon"}, {1001, "New"}, {1002, "Open"}, {1003, "Save"}, {1004, "Save as"},
-            {1006, "Save as Template"}, {1008, "Page Setup"}, {1009, "Print"}, {1010, "Print Merge"},
-            {1012, "Go to Full Window"}, {1013, "Import"}, {1014, "Export selection as"}, {1015, "Export"},
-            {2001, "Undo"}, {2003, "Cut"}, {2004, "Copy"}, {2005, "Paste"}, {2006, "Clear"}, {2007, "Duplicate"},
-            {2009, "Select All"}, {2011, "Properties"}, {4002, "New chart"}, {4014, "Update"},
-            {5010, "Round corners"}, {9001, "Plain"}, {9002, "Bold"}, {9003, "Italic"}, {9004, "Underline"},
-            {9005, "Outline"}, {9006, "Shadow"}, {11001, "Left"}, {11002, "Center"}, {11003, "Right"},
-            {12001, "2D Area"}, {12002, "2D Column"}, {12003, "2D Line"}, {12004, "2D Scatter"}, {12005, "2D Pie"},
-            {12006, "2D Picture"}, {12007, "2D Polar"}, {12008, "2D XY"}, {13001, "3D Column"}, {13002, "3D Line"},
-            {13003, "3D Area"}, {13004, "3D Surface"}, {13005, "3D Triangle"}, {13006, "3D Spike"},
-            {17001, "Menu Bar"}, {17002, "Object Tools"}, {17003, "Chart Tools"}, {17004, "Scroll Bars"},
-            {17005, "Rulers"}, {24001, "Bring to Front"}, {24002, "Send to Back"}, {24003, "Move Forward"},
-            {24004, "Move Backward"}, {24006, "Align Objects"}, {24008, "Group"}, {24009, "Ungroup"},
-        };
-        auto it = n.find(c);
-        return it == n.end() ? std::string() : it->second;
+    // Names come from the string table ("cmd.<code>") in the area's language.
+    int32_t lang = i18n::languageFor(doc);
+    auto names = [&](int32_t c) -> std::string {
+        std::string key = "cmd." + std::to_string(c);
+        return i18n::has(key) ? i18n::tr(key, lang) : std::string();
     };
     m.name = names(command);
     if (command == kCommandShowValues) {
         // The item names the mode it switches to (as in the CT PRINT MERGE example).
-        m.name = doc.settings.showValues ? "Show References" : "Show Values";
+        m.name = i18n::tr(doc.settings.showValues ? "cmd.6006.references" : "cmd.6006", lang);
         m.available = true;
         m.checked = doc.settings.showValues != 0;
     } else if (command >= 1 && command <= 7) {
@@ -865,7 +852,7 @@ MenuItem menuStatus(Area& area, int32_t command) {
                (command >= 10001 && command <= 10256) || (command >= 7001 && command <= 7999) ||
                (command >= 8001 && command <= 8009)) {
         m.available = sel;
-        if (command >= 10001 && command <= 10256) m.name = "Color " + std::to_string(command - 10000);
+        if (command >= 10001 && command <= 10256) m.name = i18n::tr("cmd.color", lang, "n", std::to_string(command - 10000));
         if (command >= 7001 && command <= 7999) m.name = FontTable::shared().name(command - 7000);
         if (command >= 8001 && command <= 8009) m.name = std::to_string(kSizes[command - 8001]);
     } else if (chartTypeForCommand(command)) {
@@ -874,7 +861,6 @@ MenuItem menuStatus(Area& area, int32_t command) {
     } else if (command >= 15001 && command <= 15003) {
         m.available = chart != nullptr;
         m.checked = chart && chart->chart->axes[size_t(command - 15001 == 2 ? 2 : command - 15001)].majorGrid;
-        m.name = command == 15001 ? "Category grid" : command == 15002 ? "Values grid" : "Values grid (3D)";
     } else if (command >= 17001 && command <= 17005) {
         static const int items[] = {1, 3, 2, 6, 9};
         m.available = !area.offscreen;
@@ -892,6 +878,8 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
+    } else if (command == kCommandOtherSize || command == kCommandOtherWidth) {
+        m.available = sel && !area.offscreen;  // dialogs need an area on screen
     } else if (command == kCommandPrint || command == kCommandPageSetup) {
         m.available = true;  // performed by the plugin layer (system dialogs and printing)
     } else {
@@ -899,6 +887,36 @@ MenuItem menuStatus(Area& area, int32_t command) {
     }
     if (doc.settings.expertMode && doc.settings.expertDisabled.count(command)) m.available = false;
     return m;
+}
+
+double selectionTextSize(const Document& doc) {
+    for (const auto& o : doc.objects)
+        if (o.selected) return o.text.size;
+    return doc.settings.defaultText.size;
+}
+
+double selectionLineWidth(const Document& doc) {
+    for (const auto& o : doc.objects)
+        if (o.selected) return o.line.width;
+    return doc.settings.defaultLine.width;
+}
+
+int32_t setSelectionTextSize(Document& doc, double size) {
+    if (!(size >= 1 && size <= 1000)) return kErrNoAttribute;
+    if (doc.selection().empty()) return kErrNoSelection;
+    doc.checkpoint();
+    for (auto* o : doc.selection()) o->text.size = int32_t(std::lround(size));
+    doc.touch();
+    return kOK;
+}
+
+int32_t setSelectionLineWidth(Document& doc, double width) {
+    if (!(width >= 0 && width <= 100)) return kErrNoAttribute;
+    if (doc.selection().empty()) return kErrNoSelection;
+    doc.checkpoint();
+    for (auto* o : doc.selection()) o->line.width = width;
+    doc.touch();
+    return kOK;
 }
 
 void applyPageSetup(Document& doc, const PageSetup& page) {

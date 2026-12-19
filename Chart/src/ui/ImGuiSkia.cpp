@@ -13,6 +13,7 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace ct::ui {
@@ -123,9 +124,47 @@ void renderImGui(ImDrawData* data, SkCanvas* canvas) {
     }
 }
 
+namespace {
+
+// Font files are read once per process and shared by every area's ImGui atlas (not owned by it).
+const std::vector<char>* fontFile(const char* path) {
+    static std::mutex mutex;
+    static std::map<std::string, std::vector<char>> files;
+    std::lock_guard<std::mutex> lock(mutex);
+    auto it = files.find(path);
+    if (it == files.end()) {
+        std::vector<char> data;
+        if (FILE* f = std::fopen(path, "rb")) {
+            std::fseek(f, 0, SEEK_END);
+            long size = std::ftell(f);
+            std::fseek(f, 0, SEEK_SET);
+            if (size > 0) {
+                data.resize(size_t(size));
+                if (std::fread(data.data(), 1, data.size(), f) != data.size()) data.clear();
+            }
+            std::fclose(f);
+        }
+        it = files.emplace(path, std::move(data)).first;
+    }
+    return it->second.empty() ? nullptr : &it->second;
+}
+
+bool addFont(const char* path, float sizePixels, bool merge) {
+    const std::vector<char>* data = fontFile(path);
+    if (!data) return false;
+    ImFontConfig cfg;
+    cfg.FontDataOwnedByAtlas = false;
+    cfg.MergeMode = merge;
+    cfg.SizePixels = sizePixels;
+    return ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(data->data()), int(data->size()), sizePixels, &cfg) != nullptr;
+}
+
+}  // namespace
+
 void loadPlatformFont(float sizePixels) {
-    ImGuiIO& io = ImGui::GetIO();
-    const char* candidates[] = {
+    // The interface font, then a Japanese (CJK) font merged into it: ImGui loads glyphs on
+    // demand, so the large CJK file only costs when its characters are drawn.
+    const char* primary[] = {
 #if defined(__APPLE__)
         "/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc",
         "/System/Library/Fonts/HelveticaNeue.ttc",
@@ -133,30 +172,24 @@ void loadPlatformFont(float sizePixels) {
         "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf",
 #endif
     };
-    for (const char* path : candidates) {
-        FILE* f = std::fopen(path, "rb");
-        if (!f) continue;
-        std::fseek(f, 0, SEEK_END);
-        long size = std::ftell(f);
-        std::fseek(f, 0, SEEK_SET);
-        if (size <= 0) {
-            std::fclose(f);
-            continue;
-        }
-        void* data = IM_ALLOC(size_t(size));
-        size_t read = std::fread(data, 1, size_t(size), f);
-        std::fclose(f);
-        if (read != size_t(size)) {
-            IM_FREE(data);
-            continue;
-        }
+    const char* cjk[] = {
+#if defined(__APPLE__)
+        "/System/Library/Fonts/\xE3\x83\x92\xE3\x83\xA9\xE3\x82\xAE\xE3\x83\x8E\xE8\xA7\x92\xE3\x82\xB4\xE3\x82\xB7\xE3\x83\x83\xE3\x82\xAF W3.ttc",  // Hiragino Sans W3
+        "/System/Library/Fonts/Hiragino Sans GB.ttc",
+#elif defined(_WIN32)
+        "C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\meiryo.ttc", "C:\\Windows\\Fonts\\msgothic.ttc",
+#endif
+    };
+    bool loaded = false;
+    for (const char* path : primary)
+        if ((loaded = addFont(path, sizePixels, false))) break;
+    if (!loaded) {
         ImFontConfig cfg;
-        cfg.FontDataOwnedByAtlas = true;
-        if (io.Fonts->AddFontFromMemoryTTF(data, int(size), sizePixels, &cfg)) return;
+        cfg.SizePixels = sizePixels;
+        ImGui::GetIO().Fonts->AddFontDefault(&cfg);
     }
-    ImFontConfig cfg;
-    cfg.SizePixels = sizePixels;
-    io.Fonts->AddFontDefault(&cfg);
+    for (const char* path : cjk)
+        if (addFont(path, sizePixels, true)) break;
 }
 
 }  // namespace ct::ui
