@@ -67,7 +67,7 @@ ADAPTED = {
     "CT SET DISPLAY": "Menu bar, chart tools and object tools map to the area toolbar; rulers are not drawn.",
     "CT Get display": "See CT SET DISPLAY.",
     "CT PRINT MERGE": "One page per record of the current selection, references showing that record's values, printed or written like CT PRINT. The current record is kept. table 0 (the Create Merge Selection dialog) returns error 4.",
-    "CT PRINT": "Prints the document page (after Page Setup, the whole sheet at 100%, the document at the margins) as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available.",
+    "CT PRINT": "Prints the document page (after Page Setup, the whole sheet at 100%, the document at the margins) as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path), macOS) the page is written there. On Windows it prints to 4D's current printer (SET CURRENT PRINTER), and a file destination (Destination option 2 with a path) writes the printer's output there without a dialog: with Microsoft Print to PDF, a PDF. Error 20 when cancelled, 59 when no printer is available.",
 }
 
 UNSUPPORTED = {

@@ -3,10 +3,10 @@
 // environment: File > Page Setup then takes 4D's current page setup without showing the dialog.
 // 4D --project <Chart.4DProject> --dataless --user-param page_setup_test
 // Writes page_setup_result.json, page_setup.json and page_setup.pdf to the Logs folder.
-var $result; $page : Object
-var $area; $chart; $error; $destination; $check; $orientation : Integer
+var $result; $page; $print : Object
+var $area; $chart; $error; $orientation : Integer
 var $width; $height; $width2; $height2; $width3; $height3 : Real
-var $pdf; $previous; $checkPath : Text
+var $pdf : Text
 $result:=New object("out"; Get 4D folder(Logs folder))
 $area:=CT New offscreen area
 ARRAY TEXT($cat; 2)
@@ -37,15 +37,15 @@ $pdf:=$result.out+"page_setup.pdf"
 If (Test path name($pdf)=Is a document)
 	DELETE DOCUMENT($pdf)
 End if 
-GET PRINT OPTION(Destination option; $destination; $previous)
-SET PRINT OPTION(Destination option; 3; $pdf)
-GET PRINT OPTION(Destination option; $check; $checkPath)
-If ($check=3)
+// macOS: PDF file destination; Windows: Microsoft Print to PDF with a file destination.
+$print:=pdf_destination_set($pdf)
+If ($print.ok)
 	CT PRINT($area; 0; 0)
 	$error:=CT Error
 	$result.printError:=$error
-End if 
-SET PRINT OPTION(Destination option; $destination; $previous)
+	pdf_wait($pdf)
+End if
+pdf_destination_restore($print)
 $result.pdfExists:=(Test path name($pdf)=Is a document)
 // Undo brings the previous size back.
 CT DO COMMAND($area; 2001)
