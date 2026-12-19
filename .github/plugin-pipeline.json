@@ -6,6 +6,7 @@
   ],
   "dependencies": {
     "allowed_licenses": [
+      "Apache-2.0",
       "BSD-3-Clause",
       "IJG",
       "LicenseRef-Adobe-DNG-SDK",
@@ -28,6 +29,13 @@
         "notice": "dng-sdk.txt",
         "platforms": [
           "macos",
+          "windows"
+        ]
+      },
+      "expat": {
+        "license": "MIT",
+        "notice": "expat.txt",
+        "platforms": [
           "windows"
         ]
       },
@@ -55,11 +63,25 @@
           "windows"
         ]
       },
+      "libwebp": {
+        "license": "BSD-3-Clause",
+        "notice": "libwebp.txt",
+        "platforms": [
+          "windows"
+        ]
+      },
       "skia": {
         "license": "BSD-3-Clause",
         "notice": "skia.txt",
         "platforms": [
           "macos",
+          "windows"
+        ]
+      },
+      "wuffs": {
+        "license": "Apache-2.0",
+        "notice": "wuffs.txt",
+        "platforms": [
           "windows"
         ]
       },
