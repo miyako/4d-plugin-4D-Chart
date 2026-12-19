@@ -53,6 +53,25 @@ ASSERT($title="Expense (in dollars)")
 CT SET LABEL ATTRIBUTES($area; $chart; 2; 3; 0; "$###,##0")
 CT GET LABEL ATTRIBUTES($area; $chart; 2; $position; $orientation; $format)
 ASSERT($format="$###,##0")
+// frequency (optional 7th parameter, 4D v11 documentation): category and series axes only
+var $frequency : Integer
+CT GET LABEL ATTRIBUTES($area; $chart; 2; $position; $orientation; $format; $frequency)
+ASSERT($frequency=-32000)  // the values axis has no frequency
+CT GET LABEL ATTRIBUTES($area; $chart; 0; $position; $orientation; $format; $frequency)
+ASSERT($frequency=1)
+CT SET LABEL ATTRIBUTES($area; $chart; 0; 1; 4; ""; 3)  // top, staggered, one label in 3
+CT GET LABEL ATTRIBUTES($area; $chart; 0; $position; $orientation; $format; $frequency)
+ASSERT($position=1)
+ASSERT($orientation=4)
+ASSERT($frequency=3)
+CT SET LABEL ATTRIBUTES($area; $chart; 0; -1; 5; ""; -1)  // wrap around, automatic frequency
+CT GET LABEL ATTRIBUTES($area; $chart; 0; $position; $orientation; $format; $frequency)
+ASSERT($position=1)
+ASSERT($orientation=5)
+ASSERT($frequency=-1)
+CT SET LABEL ATTRIBUTES($area; $chart; 0; 3; 0; "")  // frequency omitted: reads as 0, the default 1
+CT GET LABEL ATTRIBUTES($area; $chart; 0; $position; $orientation; $format; $frequency)
+ASSERT($frequency=1)
 CT SET VALUE ATTRIBUTES($area; $chart; 1; 1; 0; "###0")
 CT GET VALUE ATTRIBUTES($area; $chart; $position; $display; $orientation; $format)
 ASSERT($position=1)

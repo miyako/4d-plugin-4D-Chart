@@ -142,7 +142,10 @@ struct AxisSpec {
     bool majorGrid = false, minorGrid = false;
     int32_t titlePosition = 0, titleOrientation = 0;
     std::string title;
-    int32_t labelPosition = 3, labelOrientation = 0;
+    // Axis labels (CT SET LABEL ATTRIBUTES). Position: 0 none, 1 top, 2 left, 3 bottom, 4 right.
+    // Orientation: 0 normal, 1 vertical, 2 rotated right, 3 rotated left, 4 staggered, 5 wrap
+    // around. Frequency: show one label in n (category and series axes; -1 automatic).
+    int32_t labelPosition = 3, labelOrientation = 0, labelFrequency = 1;
     std::string labelFormat;
     ScaleSpec scale;
     DateScaleSpec dateScale;

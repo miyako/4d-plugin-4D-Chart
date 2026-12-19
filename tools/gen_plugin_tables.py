@@ -50,13 +50,11 @@ ADAPTED = {
     "CT INSERT EXPRESSION": "Inserts a live reference to a project method, shown as «method» or its formatted result (see CT INSERT FIELD).",
     "CT SET TEXT ATTRIBUTES": "Scope -3 applies to the whole text object being edited (styles are per object).",
     "CT GET TEXT ATTRIBUTES": "Scope -3 reads the text object being edited.",
-    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Other Size (8010) and Other Width (22006) open a dialog panel in an area shown on a form and return while it is open (error 4 for an offscreen area); other file, database and dialog commands return error 4.",
+    "CT DO COMMAND": "File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Other Size (8010) and Other Width (22006) open a dialog panel in an area shown on a form and return while it is open (error 4 for an offscreen area); other file, database and dialog commands return error 4.",
     "CT MENU STATUS": "Menu names are in the area's interface language (English, Japanese, French, German or Spanish; see CT SET AREA PROPERTY); unavailable commands report 0.",
     "CT SET ENTERABLE": "Areas are never shown as a button.",
-    "CT SET REFNUM": "Signature inferred (page missing from the 2004 reference).",
-    "CT NEW DOCUMENT": "Signature inferred (page missing from the 2004 reference).",
-    "CT GET LABEL ATTRIBUTES": "Signature inferred from usage examples (page missing from the 2004 reference).",
-    "CT SET LABEL ATTRIBUTES": "Signature inferred from usage examples (page missing from the 2004 reference).",
+    "CT SET REFNUM": "An object ID that does not exist reports error 12 (invalid object ID); the reference says the command then does nothing.",
+    "CT SET LABEL ATTRIBUTES": "Staggered (4) and Wrap around (5) apply to labels along a horizontal axis; elsewhere they draw as Normal. 3D charts use the frequency but always place labels on their default side.",
     "CT GET PROPERTIES": "Values are stored and returned; alerts are not shown.",
     "CT SET PROPERTIES": "Values are stored; alerts are not shown.",
     "CT GET AREA PROPERTY": "Client/server template properties are stored only. Extension: property 100 is the interface language (0 follows 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish).",
@@ -83,7 +81,10 @@ def syntax(cmd):
 
 
 def original_syntax(cmd):
-    params = "; ".join(p["name"] for p in cmd["params"])
+    params = ""
+    for i, p in enumerate(cmd["params"]):
+        sep = "; " if i else ""
+        params += f"{{{sep}{p['name']}}}" if p.get("optional") else f"{sep}{p['name']}"
     ret = f" → {cmd['returns']}" if cmd["returns"] else ""
     return f"{cmd['name']} ({params}){ret}"
 
@@ -129,6 +130,9 @@ def render(commands):
             status, note = "exact", ""
         if c.get("inferredSignature") and "inferred" not in note:
             note = ("Signature inferred. " + note).strip()
+        if c.get("source"):
+            # The 2004 PDF lacks this page; the 4D v11 documentation has it.
+            note = (note + f" Reference page: [4D v11 documentation]({c['source']}).").strip()
         ts = "no" if c["name"] in NOT_THREAD_SAFE else "yes"
         doc.append(f"| {index} | `{original_syntax(c)}` | `{syntax(c)}` | {ts} | {status} | {note} |")
     doc_text = "\n".join(doc) + "\n"

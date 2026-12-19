@@ -18,7 +18,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 
 | # | Original syntax | 4D syntax token | Thread-safe | Compatibility | Notes |
 |---|---|---|---|---|---|
-| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Other Size (8010) and Other Width (22006) open a dialog panel in an area shown on a form and return while it is open (error 4 for an offscreen area); other file, database and dialog commands return error 4. |
+| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Other Size (8010) and Other Width (22006) open a dialog panel in an area shown on a form and return while it is open (error 4 for an offscreen area); other file, database and dialog commands return error 4. Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14518.HTM). |
 | 3 | `CT MENU STATUS (area; checked; command; available; name)` | `CT MENU STATUS(&L;&L;&L;&L;&T)` | yes | adapted | Menu names are in the area's interface language (English, Japanese, French, German or Spanish; see CT SET AREA PROPERTY); unavailable commands report 0. |
 | 4 | `CT ON ERROR (method)` | `CT ON ERROR(&T)` | yes | exact |  |
 | 5 | `CT ON EVENT (method)` | `CT ON EVENT(&T)` | no | exact |  |
@@ -46,7 +46,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 27 | `CT Get ID (area; scope; index) → Longint` | `CT Get ID(&L;&L;&L):L` | yes | exact |  |
 | 28 | `CT Get object type (area; scope) → Integer` | `CT Get object type(&L;&L):L` | yes | exact |  |
 | 29 | `CT Get refnum (area; scope) → Longint` | `CT Get refnum(&L;&L):L` | yes | exact |  |
-| 30 | `CT SET REFNUM (area; scope; refnum)` | `CT SET REFNUM(&L;&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). |
+| 30 | `CT SET REFNUM (area; scope; refNum)` | `CT SET REFNUM(&L;&L;&L)` | yes | adapted | An object ID that does not exist reports error 12 (invalid object ID); the reference says the command then does nothing. Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14566.HTM). |
 | 31 | `CT GET BOUNDARY (area; scope; left; top; right; bottom)` | `CT GET BOUNDARY(&L;&L;&8;&8;&8;&8)` | yes | exact |  |
 | 32 | `CT GET TEXT ATTRIBUTES (area; scope; fontID; fontSize; style; color; justification)` | `CT GET TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L)` | yes | adapted | Scope -3 reads the text object being edited. |
 | 33 | `CT SET TEXT ATTRIBUTES (area; scope; fontID; fontSize; style; color; justification)` | `CT SET TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L)` | yes | adapted | Scope -3 applies to the whole text object being edited (styles are per object). |
@@ -70,7 +70,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 51 | `CT FIELD TO AREA (area; table; field)` | `CT FIELD TO AREA(&L;&L;&L)` | no | adapted | Reads documents stored by CT AREA TO FIELD or CT Area to picture. |
 | 52 | `CT Area to picture (area; scope) → Picture` | `CT Area to picture(&L;&L):P` | yes | adapted | Returns PNG. The native document is embedded in a PNG text chunk so CT PICTURE TO AREA can restore it. |
 | 53 | `CT PICTURE TO AREA (area; picture)` | `CT PICTURE TO AREA(&L;&P)` | yes | adapted | Restores a document embedded by CT Area to picture; any other picture is placed as a picture object. |
-| 54 | `CT NEW DOCUMENT (area)` | `CT NEW DOCUMENT(&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). |
+| 54 | `CT NEW DOCUMENT (area)` | `CT NEW DOCUMENT(&L)` | yes | exact | Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14503.HTM). |
 | 55 | `CT OPEN DOCUMENT (area; document; mode)` | `CT OPEN DOCUMENT(&L;&T;&L)` | no | adapted | Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 18). |
 | 56 | `CT SAVE DOCUMENT (area; document; type; scope)` | `CT SAVE DOCUMENT(&L;&T;&T;&L)` | no | adapted | Writes the versioned native format (JSON). Types: "" or "4DCT" native, "PNG", "JPEG", "PDF", "SVG" export. |
 | 57 | `CT New offscreen area () → Longint` | `CT New offscreen area():L` | yes | exact |  |
@@ -90,8 +90,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 71 | `CT SHOW GRID LINES (area; object; axis; grid; visible)` | `CT SHOW GRID LINES(&L;&L;&L;&L;&L)` | yes | exact |  |
 | 72 | `CT GET AXIS ATTRIBUTES (area; object; axis; minorTick; majorTick; location; reverse)` | `CT GET AXIS ATTRIBUTES(&L;&L;&L;&L;&L;&8;&L)` | yes | exact |  |
 | 73 | `CT SET AXIS ATTRIBUTES (area; object; axis; minorTick; majorTick; location; reverse)` | `CT SET AXIS ATTRIBUTES(&L;&L;&L;&L;&L;&8;&L)` | yes | exact |  |
-| 74 | `CT GET LABEL ATTRIBUTES (area; object; axis; position; orientation; format)` | `CT GET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | adapted | Signature inferred from usage examples (page missing from the 2004 reference). |
-| 75 | `CT SET LABEL ATTRIBUTES (area; object; axis; position; orientation; format)` | `CT SET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | adapted | Signature inferred from usage examples (page missing from the 2004 reference). |
+| 74 | `CT GET LABEL ATTRIBUTES (area; object; axis; position; orientation; format{; frequency})` | `CT GET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T;&L)` | yes | exact | Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14529.HTM). |
+| 75 | `CT SET LABEL ATTRIBUTES (area; object; axis; position; orientation; format{; frequency})` | `CT SET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T;&L)` | yes | adapted | Staggered (4) and Wrap around (5) apply to labels along a horizontal axis; elsewhere they draw as Normal. 3D charts use the frequency but always place labels on their default side. Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14530.HTM). |
 | 76 | `CT GET TITLE ATTRIBUTES (area; object; axis; position; orientation; title)` | `CT GET TITLE ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | exact |  |
 | 77 | `CT SET TITLE ATTRIBUTES (area; object; axis; position; orientation; title)` | `CT SET TITLE ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | exact |  |
 | 78 | `CT GET LEGEND ATTRIBUTES (area; object; display; orientation; reverseOrder; reverseKey; location; horizOffset; vertOffset)` | `CT GET LEGEND ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L;&L)` | yes | exact |  |

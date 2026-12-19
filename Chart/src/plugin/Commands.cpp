@@ -1190,23 +1190,29 @@ void CT_SET_AXIS_ATTRIBUTES(P p) {
     });
 }
 
+// frequency (7th, optional): the values axis has none and returns -32000.
 void CT_GET_LABEL_ATTRIBUTES(P p) {
-    int32_t position = U, orientation = U;
+    int32_t position = U, orientation = U, frequency = U;
     std::string format;
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
         if (axis < 0 || axis > 2) return int32_t(kErrAxis);
         const auto& a = o.chart->axes[size_t(axis)];
         position = a.labelPosition, orientation = a.labelOrientation, format = a.labelFormat;
+        frequency = axis == 2 ? int32_t(U) : a.labelFrequency;
         return int32_t(kOK);
     });
     outL(p, 4, position);
     outL(p, 5, orientation);
     outT(p, 6, format);
+    outL(p, 7, frequency);
 }
 
+// frequency (7th, optional): one label in n on the category or series axis, 1-255; 0 (also what
+// an omitted parameter reads as) means 1; -1 lets the layout choose. Ignored for the values axis.
 void CT_SET_LABEL_ATTRIBUTES(P p) {
     std::string format = argT(p, 6);
+    int32_t frequency = argL(p, 7);
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
         if (axis < 0 || axis > 2) return int32_t(kErrAxis);
@@ -1214,6 +1220,7 @@ void CT_SET_LABEL_ATTRIBUTES(P p) {
         if (argL(p, 4) != -1) a.labelPosition = argL(p, 4);
         if (argL(p, 5) != -1) a.labelOrientation = argL(p, 5);
         a.labelFormat = format;
+        if (axis != 2) a.labelFrequency = frequency == -1 ? -1 : std::clamp(frequency == 0 ? 1 : frequency, 1, 255);
         return int32_t(kOK);
     });
 }
