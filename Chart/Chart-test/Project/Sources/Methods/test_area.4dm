@@ -133,24 +133,20 @@ CT GET AREA BOUNDARY($area; 0; $l; $t; $r; $b)
 ASSERT($r=800)
 ASSERT($b=600)
 
-// Printing honors 4D's print destination; a PDF file destination writes the page there.
-var $destination : Integer
-var $previous; $pdf : Text
-GET PRINT OPTION(Destination option; $destination; $previous)
+// Printing honors 4D's print settings: a PDF file destination on macOS, or on Windows the
+// current printer (Microsoft Print to PDF) with a file destination, writes the page there.
+var $pdf : Text
+var $print : Object
 $pdf:=$folder+"ct_print.pdf"
 If (Test path name($pdf)=Is a document)
 	DELETE DOCUMENT($pdf)
-End if 
-SET PRINT OPTION(Destination option; 3; $pdf)
-// Only when 4D accepts a PDF file destination here; otherwise CT PRINT would use a real printer.
-var $check : Integer
-var $checkPath : Text
-GET PRINT OPTION(Destination option; $check; $checkPath)
-If ($check=3)
+End if
+$print:=pdf_destination_set($pdf)
+// Only when a PDF can be written here; otherwise CT PRINT would use a real printer.
+If ($print.ok)
 	CT PRINT($area; 0; 0)
 	ASSERT(CT Error=0)
-	ASSERT(Test path name($pdf)=Is a document)
-	ASSERT(Get document size($pdf)>500)
+	ASSERT(pdf_wait($pdf)>500)
 	var $head : Blob
 	DOCUMENT TO BLOB($pdf; $head)
 	ASSERT(BLOB to text($head; UTF8 text without length; $offset; 5)="%PDF-")
@@ -161,11 +157,11 @@ If ($check=3)
 	ASSERT($name="Print")
 	CT DO COMMAND($area; 1009)
 	ASSERT(CT Error=0)
-	ASSERT(Test path name($pdf)=Is a document)
-Else 
-	LOG EVENT(Into system standard outputs; "CT PRINT to PDF skipped: PDF file destination not available"+Char(Line feed); Information message)
-End if 
-SET PRINT OPTION(Destination option; $destination; $previous)
+	ASSERT(pdf_wait($pdf)>500)
+Else
+	LOG EVENT(Into system standard outputs; "CT PRINT to PDF skipped: no PDF destination available"+Char(Line feed); Information message)
+End if
+pdf_destination_restore($print)
 
 CT DELETE OFFSCREEN AREA($copy)
 CT DELETE OFFSCREEN AREA($area)

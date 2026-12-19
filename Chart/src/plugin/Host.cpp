@@ -9,6 +9,8 @@
 #include <cmath>
 #include <commdlg.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace ct::host {
@@ -79,6 +81,48 @@ DEVMODEW paperDevMode(double width, double height, int32_t orientation) {
     return dm;
 }
 
+std::wstring widen(const std::string& utf8) {
+    if (utf8.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
+    std::wstring out(size_t(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), out.data(), n);
+    return out;
+}
+
+// The system default printer; winspool.drv is loaded at run time so that the plugin's static
+// imports stay system DLLs only.
+std::wstring defaultPrinter() {
+    using GetDefaultPrinterProc = BOOL(WINAPI*)(LPWSTR, LPDWORD);
+    HMODULE spool = LoadLibraryW(L"winspool.drv");
+    auto getDefaultPrinter =
+        spool ? reinterpret_cast<GetDefaultPrinterProc>(GetProcAddress(spool, "GetDefaultPrinterW")) : nullptr;
+    DWORD size = 0;
+    if (getDefaultPrinter) getDefaultPrinter(nullptr, &size);
+    std::wstring name(size, L'\0');
+    bool found = size > 0 && getDefaultPrinter(name.data(), &size);
+    if (spool) FreeLibrary(spool);
+    if (!found) return {};
+    name.resize(wcsnlen(name.c_str(), name.size()));
+    return name;
+}
+
+// A DEVNAMES naming only the device, so that the print dialog starts on that printer.
+HGLOBAL globalDevNames(const std::wstring& device) {
+    const size_t header = sizeof(DEVNAMES) / sizeof(wchar_t);
+    const size_t chars = header + 1 + device.size() + 1 + 1;  // driver "", device, output ""
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, chars * sizeof(wchar_t));
+    if (!h) return nullptr;
+    if (auto* names = static_cast<DEVNAMES*>(GlobalLock(h))) {
+        auto* base = reinterpret_cast<wchar_t*>(names);
+        names->wDriverOffset = WORD(header);
+        names->wDeviceOffset = WORD(header + 1);
+        std::memcpy(base + header + 1, device.data(), device.size() * sizeof(wchar_t));
+        names->wOutputOffset = WORD(header + 1 + device.size() + 1);
+        GlobalUnlock(h);
+    }
+    return h;
+}
+
 HGLOBAL globalDevMode(const DEVMODEW& dm) {
     HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, sizeof(dm));
     if (!h) return nullptr;
@@ -94,13 +138,21 @@ HGLOBAL globalDevMode(const DEVMODEW& dm) {
 int32_t print(const PrintJob& job) {
     if (!job.raster) return 59;
     HDC dc = nullptr;
+    // 4D's current printer, or the system default when 4D names none.
+    std::wstring printer = widen(job.printer);
+    if (printer.empty()) printer = defaultPrinter();
     DEVMODEW paper = paperDevMode(job.pageWidth, job.pageHeight, job.orientation);
-    if (job.dialog) {
+    wcsncpy_s(paper.dmDeviceName, printer.c_str(), _TRUNCATE);
+    std::wstring output = widen(job.outputPath);  // 4D's "file" destination
+    // Like the PDF file destination on macOS, a file destination already says where the output
+    // goes: no print dialog.
+    if (job.dialog && output.empty()) {
         PRINTDLGW pd{};
         pd.lStructSize = sizeof(pd);
         pd.Flags = PD_RETURNDC | PD_NOSELECTION | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
         pd.hwndOwner = GetActiveWindow();
-        if (job.paper) pd.hDevMode = globalDevMode(paper);  // the dialog starts with the Page Setup paper
+        if (!printer.empty()) pd.hDevNames = globalDevNames(printer);  // the dialog starts on that printer
+        if (job.paper) pd.hDevMode = globalDevMode(paper);  // and with the Page Setup paper
         if (!PrintDlgW(&pd)) {
             if (pd.hDevMode) GlobalFree(pd.hDevMode);
             if (pd.hDevNames) GlobalFree(pd.hDevNames);
@@ -110,25 +162,16 @@ int32_t print(const PrintJob& job) {
         if (pd.hDevMode) GlobalFree(pd.hDevMode);
         if (pd.hDevNames) GlobalFree(pd.hDevNames);
     } else {
-        // winspool.drv is loaded at run time: the plugin's static imports stay system DLLs only.
-        using GetDefaultPrinterProc = BOOL(WINAPI*)(LPWSTR, LPDWORD);
-        HMODULE spool = LoadLibraryW(L"winspool.drv");
-        auto getDefaultPrinter =
-            spool ? reinterpret_cast<GetDefaultPrinterProc>(GetProcAddress(spool, "GetDefaultPrinterW")) : nullptr;
-        DWORD size = 0;
-        if (getDefaultPrinter) getDefaultPrinter(nullptr, &size);
-        std::wstring name(size, L'\0');
-        bool found = size > 0 && getDefaultPrinter(name.data(), &size);
-        if (spool) FreeLibrary(spool);
-        if (!found) return 59;
-        dc = CreateDCW(L"WINSPOOL", name.c_str(), nullptr, job.paper ? &paper : nullptr);
+        if (printer.empty()) return 59;
+        dc = CreateDCW(L"WINSPOOL", printer.c_str(), nullptr, job.paper ? &paper : nullptr);
     }
     if (!dc) return 59;
     int32_t result = 59;
-    std::wstring title(job.title.begin(), job.title.end());
+    std::wstring title = widen(job.title);
     DOCINFOW info{};
     info.cbSize = sizeof(info);
     info.lpszDocName = title.c_str();
+    info.lpszOutput = output.empty() ? nullptr : output.c_str();
     if (StartDocW(dc, &info) > 0) {
         // Fit each page into the printable area, keeping the aspect ratio.
         double dpiX = GetDeviceCaps(dc, LOGPIXELSX), dpiY = GetDeviceCaps(dc, LOGPIXELSY);
@@ -195,7 +238,22 @@ std::string utf8From(const std::wstring& w) {
     return out;
 }
 
+bool tracing() {
+    static const bool on = std::getenv("CT_TRACE") != nullptr;
+    return on;
+}
+
+// While set, the composition strings come from the CT_IME_SELFTEST script instead of the IME.
+struct ScriptedComposition {
+    bool active = false;
+    std::wstring composition, result;
+};
+ScriptedComposition gScripted;
+
 std::wstring compositionString(HIMC imc, DWORD kind) {
+    if (gScripted.active)
+        return kind == GCS_RESULTSTR ? gScripted.result : kind == GCS_COMPSTR ? gScripted.composition : std::wstring();
+    if (!imc) return {};
     LONG bytes = ImmGetCompositionStringW(imc, kind, nullptr, 0);
     if (bytes <= 0) return {};
     std::wstring w(size_t(bytes) / sizeof(wchar_t), L'\0');
@@ -243,13 +301,13 @@ LRESULT CALLBACK inputProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 placeWindows(hwnd);
                 return 0;
             case WM_IME_COMPOSITION: {
-                HIMC imc = ImmGetContext(hwnd);
-                if (imc) {
+                HIMC imc = gScripted.active ? nullptr : ImmGetContext(hwnd);
+                if (imc || gScripted.active) {
                     if (lp & GCS_RESULTSTR) client->insertText(utf8From(compositionString(imc, GCS_RESULTSTR)));
                     if (lp & GCS_COMPSTR) {
                         std::wstring comp = compositionString(imc, GCS_COMPSTR);
-                        LONG cursor = (lp & GCS_CURSORPOS) ? ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0)
-                                                           : LONG(comp.size());
+                        LONG cursor = (lp & GCS_CURSORPOS) && imc ? ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0)
+                                                                  : LONG(comp.size());
                         cursor = std::clamp<LONG>(cursor, 0, LONG(comp.size()));
                         // The editor counts code points; the cursor is in UTF-16 units.
                         int32_t points = 0;
@@ -257,7 +315,7 @@ LRESULT CALLBACK inputProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                             if ((comp[size_t(i)] & 0xFC00) != 0xDC00) ++points;
                         client->setMarkedText(utf8From(comp), points);
                     }
-                    ImmReleaseContext(hwnd, imc);
+                    if (imc) ImmReleaseContext(hwnd, imc);
                 }
                 placeWindows(hwnd);
                 invalidateArea(hwnd);
@@ -273,6 +331,64 @@ LRESULT CALLBACK inputProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     WNDPROC previous = hwnd == gInput.hwnd ? gInput.previous : nullptr;
     return previous ? CallWindowProcW(previous, hwnd, msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// CT_IME_SELFTEST=1: exercise the input path the way the system does, without an IME. Real key
+// messages go through 4D's message loop (TranslateMessage, the subclassed window, 4D's area key
+// events), then the window receives the messages an IME sends for a composition (にほん) and its
+// commit (日本), with the strings taken from gScripted. Used by the form_test_ime check.
+struct SelfTest {
+    UINT_PTR timer = 0;
+    ULONGLONG start = 0;
+    int stage = 0;
+};
+SelfTest gSelfTest;
+
+void stopSelfTest() {
+    if (gSelfTest.timer) KillTimer(nullptr, gSelfTest.timer);
+    gSelfTest = SelfTest{};
+}
+
+void postKey(HWND hwnd, wchar_t c) {
+    UINT vk = UINT(LOBYTE(VkKeyScanW(c)));
+    LPARAM scan = LPARAM(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC)) << 16;
+    PostMessageW(hwnd, WM_KEYDOWN, vk, scan | 1);
+    PostMessageW(hwnd, WM_KEYUP, vk, scan | 1 | (LPARAM(1) << 30) | (LPARAM(1) << 31));
+}
+
+void sendScripted(HWND hwnd, const wchar_t* composition, const wchar_t* result, LPARAM flags) {
+    gScripted.active = true;
+    gScripted.composition = composition;
+    gScripted.result = result;
+    SendMessageW(hwnd, WM_IME_COMPOSITION, 0, flags);
+    gScripted = ScriptedComposition{};
+}
+
+void CALLBACK selfTestTick(HWND, UINT, UINT_PTR, DWORD) {
+    HWND hwnd = gInput.hwnd;
+    if (!gInput.client || !IsWindow(hwnd)) {
+        stopSelfTest();
+        return;
+    }
+    ULONGLONG elapsed = GetTickCount64() - gSelfTest.start;
+    if (gSelfTest.stage == 0 && elapsed >= 150) {
+        postKey(hwnd, L'a');
+        postKey(hwnd, L'b');
+        gSelfTest.stage = 1;
+    } else if (gSelfTest.stage == 1 && elapsed >= 400) {
+        SendMessageW(hwnd, WM_IME_STARTCOMPOSITION, 0, 0);
+        sendScripted(hwnd, L"にほん", L"", GCS_COMPSTR | GCS_COMPATTR | GCS_CURSORPOS);
+        if (tracing()) std::fprintf(stderr, "CT selftest marked\n");
+        gSelfTest.stage = 2;
+    } else if (gSelfTest.stage == 2 && elapsed >= 1000) {
+        double x = 0, y = 0, w = 0, h = 0;
+        if (tracing() && gInput.client->caretRect(x, y, w, h))
+            std::fprintf(stderr, "CT selftest caret area=%.0f,%.0f %.0fx%.0f\n", x, y, w, h);
+        sendScripted(hwnd, L"", L"日本", GCS_RESULTSTR | GCS_COMPSTR);
+        SendMessageW(hwnd, WM_IME_ENDCOMPOSITION, 0, 0);
+        if (tracing()) std::fprintf(stderr, "CT selftest committed\n");
+        stopSelfTest();
+    }
 }
 
 }  // namespace
@@ -294,11 +410,18 @@ bool beginTextInput(TextInputClient* client, const AreaFrame& frame) {
         gInput = InputState{};
         return false;
     }
+    if (tracing()) std::fprintf(stderr, "CT text input begin hwnd=%p\n", static_cast<void*>(hwnd));
+    if (std::getenv("CT_IME_SELFTEST")) {
+        stopSelfTest();
+        gSelfTest.start = GetTickCount64();
+        gSelfTest.timer = SetTimer(nullptr, 0, 50, selfTestTick);
+    }
     return true;
 }
 
 void endTextInput(TextInputClient* client) {
     if (!gInput.client || gInput.client != client) return;
+    stopSelfTest();
     HWND hwnd = gInput.hwnd;
     WNDPROC previous = gInput.previous;
     gInput.client = nullptr;  // messages from here on pass straight through
@@ -309,12 +432,15 @@ void endTextInput(TextInputClient* client) {
         }
         // Restore only if nobody subclassed the window after us; otherwise stay in the chain as a
         // pass-through (gInput keeps the previous procedure for that).
-        if (GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(inputProc)) {
+        bool restored = GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(inputProc);
+        if (restored) {
             SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(previous));
             gInput = InputState{};
         }
+        if (tracing()) std::fprintf(stderr, "CT text input end (%s)\n", restored ? "restored" : "pass-through");
     } else {
         gInput = InputState{};
+        if (tracing()) std::fprintf(stderr, "CT text input end (window gone)\n");
     }
 }
 
