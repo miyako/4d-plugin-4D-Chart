@@ -58,6 +58,17 @@ public:
     // Menu commands chosen in the chrome are queued for the host (CT ON MENU support).
     std::vector<int32_t> takeMenuCommands();
 
+    // Native text input (IME). While a text object is edited, the host routes key input through
+    // the platform input method: composition text is shown inline (underlined) without entering the
+    // document or the undo history, committed text is inserted, editing keys arrive as textKey.
+    bool isEditingText() const;
+    void setMarkedText(const std::string& utf8, int32_t caretInMarked);  // "" ends the composition
+    bool hasMarkedText() const { return !marked_.empty(); }
+    void commitText(const std::string& utf8);
+    bool textKey(Key key, uint32_t modifiers);
+    // Caret (at the start of the composition) in view coordinates, points: for the candidate window.
+    bool caretRect(Rect& out) const;
+
 private:
     void drawChrome();
     void menuBar();
@@ -71,6 +82,7 @@ private:
     void mouseUp(const InputEvent& e);
     bool keyDown(const InputEvent& e);
     void insertText(const std::string& utf8);
+    bool caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const;
     int hitHandle(Point p) const;
     double chromeHeight() const;
 
@@ -91,6 +103,8 @@ private:
     std::vector<int32_t> menuQueue_;
     std::string tip_;
     Point tipAt_;
+    std::string marked_;
+    int32_t markedCaret_ = 0;
 };
 
 }  // namespace ct::ui

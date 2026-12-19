@@ -431,6 +431,67 @@ void Editor::insertText(const std::string& utf8) {
     d.touch();
 }
 
+bool Editor::caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const {
+    Rect b = o.bounds.normalized();
+    auto lines = wrapText(o.content, std::max(1.0, b.width() - 4), o.text, sharedMeasurer());
+    double lh = sharedMeasurer().lineHeight(o.text);
+    int32_t seen = 0;
+    x = b.l + 2;
+    y = b.t + 2;
+    lineHeight = lh;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        int32_t len = int32_t(utf8Length(lines[i]));
+        if (caret <= seen + len || i + 1 == lines.size()) {
+            std::string before = utf8Substr(lines[i], 0, size_t(std::max(0, caret - seen)));
+            double lineW = sharedMeasurer().width(lines[i], o.text);
+            double x0 = o.text.justification == kJustCenter ? (b.l + b.r - lineW) / 2
+                        : o.text.justification == kJustRight ? b.r - 2 - lineW : b.l + 2;
+            x = x0 + sharedMeasurer().width(before, o.text);
+            y = b.t + 2 + lh * double(i);
+            return true;
+        }
+        seen += len + 1;
+    }
+    return true;
+}
+
+bool Editor::isEditingText() const {
+    const Document& d = area_->doc;
+    return d.editing != 0 && d.find(d.editing) != nullptr;
+}
+
+void Editor::setMarkedText(const std::string& utf8, int32_t caretInMarked) {
+    marked_ = isEditingText() ? utf8 : std::string();
+    markedCaret_ = std::clamp(caretInMarked, 0, int32_t(utf8Length(marked_)));
+    framesWanted_ = std::max(framesWanted_, 2);
+}
+
+void Editor::commitText(const std::string& utf8) {
+    marked_.clear();
+    if (!utf8.empty() && isEditingText()) insertText(utf8);
+    framesWanted_ = std::max(framesWanted_, 2);
+}
+
+bool Editor::textKey(Key key, uint32_t modifiers) {
+    InputEvent e{InputEvent::Type::Key};
+    e.key = key;
+    e.modifiers = modifiers;
+    bool consumed = handle(e);
+    if (!isEditingText()) marked_.clear();
+    return consumed;
+}
+
+bool Editor::caretRect(Rect& out) const {
+    const Document& d = area_->doc;
+    const Object* o = d.editing ? d.find(d.editing) : nullptr;
+    if (!o) return false;
+    double x = 0, y = 0, lh = 0;
+    caretInDocument(*o, std::max(0, d.highlightFirst), x, y, lh);
+    double top = chromeHeight();
+    out = {x - scrollX_, y + top - scrollY_, x - scrollX_ + 1, y + top - scrollY_ + lh};
+    return true;
+}
+
 bool Editor::keyDown(const InputEvent& e) {
     ImGuiIO& io = ImGui::GetIO();
     Document& d = area_->doc;
@@ -714,6 +775,30 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
     SkPaint page;
     page.setColor(SK_ColorWHITE);
     canvas->drawRect(SkRect::MakeWH(SkScalar(d.settings.width), SkScalar(d.settings.height)), page);
+    // The IME composition is drawn in place but never stored: splice it into the edited text for
+    // this frame only, and restore the content and selection when render returns.
+    Object* markedObject = (!marked_.empty() && d.editing) ? d.find(d.editing) : nullptr;
+    int32_t markedStart = 0;
+    struct Restore {
+        Document& doc;
+        Object* object;
+        std::string content;
+        int32_t first, last;
+        ~Restore() {
+            if (!object) return;
+            object->content = content;
+            doc.highlightFirst = first;
+            doc.highlightLast = last;
+        }
+    } restore{d, markedObject, markedObject ? markedObject->content : std::string(), d.highlightFirst, d.highlightLast};
+    if (markedObject) {
+        const std::string& content = restore.content;
+        int32_t n = int32_t(utf8Length(content));
+        int32_t first = std::clamp(d.highlightFirst, 0, n), last = std::clamp(d.highlightLast, first, n);
+        markedStart = first;
+        markedObject->content = content.substr(0, byteOffset(content, first)) + marked_ + content.substr(byteOffset(content, last));
+        d.highlightFirst = d.highlightLast = first + markedCaret_;
+    }
     Scene scene;
     buildDocumentScene(d, scene, sharedMeasurer());
     renderScene(scene, canvas.get());
@@ -756,26 +841,26 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
     }
     if (d.editing) {
         if (const Object* o = d.find(d.editing)) {
-            Rect b = o->bounds.normalized();
-            auto lines = wrapText(o->content, std::max(1.0, b.width() - 4), o->text, sharedMeasurer());
-            double lh = sharedMeasurer().lineHeight(o->text);
-            int32_t caret = std::max(0, d.highlightLast), seen = 0;
-            double cx = b.l + 2, cy = b.t + 2;
-            for (size_t i = 0; i < lines.size(); ++i) {
-                int32_t len = int32_t(utf8Length(lines[i]));
-                if (caret <= seen + len || i + 1 == lines.size()) {
-                    std::string before = utf8Substr(lines[i], 0, size_t(std::max(0, caret - seen)));
-                    double lineW = sharedMeasurer().width(lines[i], o->text);
-                    double x0 = o->text.justification == kJustCenter ? (b.l + b.r - lineW) / 2
-                                : o->text.justification == kJustRight ? b.r - 2 - lineW : b.l + 2;
-                    cx = x0 + sharedMeasurer().width(before, o->text);
-                    cy = b.t + 2 + lh * double(i);
-                    break;
+            double cx = 0, cy = 0, lh = 0;
+            caretInDocument(*o, std::max(0, d.highlightLast), cx, cy, lh);
+            if (markedObject) {
+                // Underline the composition, line by line.
+                double sx = 0, sy = 0, ex = 0, ey = 0, l1 = 0, l2 = 0;
+                caretInDocument(*o, markedStart, sx, sy, l1);
+                caretInDocument(*o, markedStart + int32_t(utf8Length(marked_)), ex, ey, l2);
+                SkPaint underline;
+                underline.setColor(SK_ColorBLACK);
+                underline.setStrokeWidth(SkScalar(1.5 / scale_));
+                Rect b = o->bounds.normalized();
+                double step = l1 > 0 ? l1 : 1;
+                for (double y = sy; y <= ey + 0.5; y += step) {
+                    double x1 = std::abs(y - sy) < 0.5 ? sx : b.l + 2;
+                    double x2 = std::abs(y - ey) < 0.5 ? ex : b.r - 2;
+                    canvas->drawLine(SkScalar(x1), SkScalar(y + l1 - 1), SkScalar(x2), SkScalar(y + l1 - 1), underline);
                 }
-                seen += len + 1;
             }
             SkPaint caretPaint;
-            caretPaint.setColor(dark_ ? SK_ColorBLACK : SK_ColorBLACK);
+            caretPaint.setColor(SK_ColorBLACK);
             caretPaint.setStrokeWidth(SkScalar(1.2 / scale_));
             canvas->drawLine(SkScalar(cx), SkScalar(cy), SkScalar(cx), SkScalar(cy + lh), caretPaint);
         }

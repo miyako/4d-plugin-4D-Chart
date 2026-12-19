@@ -76,6 +76,11 @@ target_compile_definitions(chart_ui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGU
     IMGUI_DISABLE_OSX_FUNCTIONS)
 target_link_libraries(chart_ui PUBLIC chart_render)
 
+add_executable(editor_tests tests/editor_tests.cpp tests/test_main.cpp)
+target_include_directories(editor_tests PRIVATE tests)
+target_link_libraries(editor_tests PRIVATE chart_ui)
+add_test(NAME editor_tests COMMAND editor_tests WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+
 # --------------------------------------------------------------------------------------------
 # 4D plugin
 set(PLUGIN_SOURCES
@@ -123,7 +128,7 @@ elseif(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
-    target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32 winspool comdlg32)
+    target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32 comdlg32 imm32)
     # Passed through a response file: the Visual Studio generator turns a literal /MAP into
     # GenerateMapFile/MapFileName project settings, which the ClangCL toolset drops.
     file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}/Chart.map" CHART_MAP_NATIVE)

@@ -3,9 +3,9 @@
 #if defined(_WIN32)
 
 #include <windows.h>
+#include <imm.h>
 #include <string>
 #include <algorithm>
-#include <winspool.h>
 #include <commdlg.h>
 
 #include <cstring>
@@ -56,11 +56,17 @@ int32_t print(const PrintJob& job) {
         if (pd.hDevMode) GlobalFree(pd.hDevMode);
         if (pd.hDevNames) GlobalFree(pd.hDevNames);
     } else {
+        // winspool.drv is loaded at run time: the plugin's static imports stay system DLLs only.
+        using GetDefaultPrinterProc = BOOL(WINAPI*)(LPWSTR, LPDWORD);
+        HMODULE spool = LoadLibraryW(L"winspool.drv");
+        auto getDefaultPrinter =
+            spool ? reinterpret_cast<GetDefaultPrinterProc>(GetProcAddress(spool, "GetDefaultPrinterW")) : nullptr;
         DWORD size = 0;
-        GetDefaultPrinterW(nullptr, &size);
-        if (size == 0) return 59;
+        if (getDefaultPrinter) getDefaultPrinter(nullptr, &size);
         std::wstring name(size, L'\0');
-        if (!GetDefaultPrinterW(name.data(), &size)) return 59;
+        bool found = size > 0 && getDefaultPrinter(name.data(), &size);
+        if (spool) FreeLibrary(spool);
+        if (!found) return 59;
         dc = CreateDCW(L"WINSPOOL", name.c_str(), nullptr, nullptr);
     }
     if (!dc) return 59;
@@ -100,6 +106,155 @@ int32_t print(const PrintJob& job) {
     DeleteDC(dc);
     return result;
 }
+
+// --- Native text input (IMM32) --------------------------------------------------------------------
+// While a text object is edited, the focused 4D window is subclassed: compositions are drawn inline
+// by the editor (the system composition window is hidden), results are inserted, and the candidate
+// window follows the caret. Other keys keep arriving through 4D's area events.
+
+namespace {
+
+struct InputState {
+    TextInputClient* client = nullptr;
+    HWND hwnd = nullptr;
+    WNDPROC previous = nullptr;  // classic subclassing: no comctl32 v6 dependency
+    AreaFrame area;
+};
+InputState gInput;
+
+std::string utf8From(const std::wstring& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(size_t(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+std::wstring compositionString(HIMC imc, DWORD kind) {
+    LONG bytes = ImmGetCompositionStringW(imc, kind, nullptr, 0);
+    if (bytes <= 0) return {};
+    std::wstring w(size_t(bytes) / sizeof(wchar_t), L'\0');
+    ImmGetCompositionStringW(imc, kind, w.data(), DWORD(bytes));
+    return w;
+}
+
+void placeWindows(HWND hwnd) {
+    double x = 0, y = 0, w = 1, h = 16;
+    if (!gInput.client || !gInput.client->caretRect(x, y, w, h)) return;
+    HIMC imc = ImmGetContext(hwnd);
+    if (!imc) return;
+    UINT dpi = GetDpiForWindow(hwnd);
+    double k = dpi ? dpi / 96.0 : 1.0;
+    POINT caret{LONG((gInput.area.left + x) * k), LONG((gInput.area.top + y) * k)};
+    COMPOSITIONFORM cf{};
+    cf.dwStyle = CFS_POINT;
+    cf.ptCurrentPos = caret;
+    ImmSetCompositionWindow(imc, &cf);
+    CANDIDATEFORM cand{};
+    cand.dwIndex = 0;
+    cand.dwStyle = CFS_EXCLUDE;
+    cand.ptCurrentPos = caret;
+    cand.rcArea = {caret.x, caret.y, caret.x + LONG(w * k), caret.y + LONG(h * k)};
+    ImmSetCandidateWindow(imc, &cand);
+    ImmReleaseContext(hwnd, imc);
+}
+
+void invalidateArea(HWND hwnd) {
+    UINT dpi = GetDpiForWindow(hwnd);
+    double k = dpi ? dpi / 96.0 : 1.0;
+    RECT r{LONG(gInput.area.left * k), LONG(gInput.area.top * k), LONG((gInput.area.left + gInput.area.width) * k),
+           LONG((gInput.area.top + gInput.area.height) * k)};
+    InvalidateRect(hwnd, &r, FALSE);
+}
+
+LRESULT CALLBACK inputProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    TextInputClient* client = gInput.client;
+    if (client && hwnd == gInput.hwnd) {
+        switch (msg) {
+            case WM_IME_SETCONTEXT:
+                lp &= ~LPARAM(ISC_SHOWUICOMPOSITIONWINDOW);  // the editor draws the composition
+                break;
+            case WM_IME_STARTCOMPOSITION:
+                placeWindows(hwnd);
+                return 0;
+            case WM_IME_COMPOSITION: {
+                HIMC imc = ImmGetContext(hwnd);
+                if (imc) {
+                    if (lp & GCS_RESULTSTR) client->insertText(utf8From(compositionString(imc, GCS_RESULTSTR)));
+                    if (lp & GCS_COMPSTR) {
+                        std::wstring comp = compositionString(imc, GCS_COMPSTR);
+                        LONG cursor = (lp & GCS_CURSORPOS) ? ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0)
+                                                           : LONG(comp.size());
+                        cursor = std::clamp<LONG>(cursor, 0, LONG(comp.size()));
+                        // The editor counts code points; the cursor is in UTF-16 units.
+                        int32_t points = 0;
+                        for (LONG i = 0; i < cursor; ++i)
+                            if ((comp[size_t(i)] & 0xFC00) != 0xDC00) ++points;
+                        client->setMarkedText(utf8From(comp), points);
+                    }
+                    ImmReleaseContext(hwnd, imc);
+                }
+                placeWindows(hwnd);
+                invalidateArea(hwnd);
+                return 0;
+            }
+            case WM_IME_ENDCOMPOSITION:
+                client->setMarkedText(std::string(), 0);
+                invalidateArea(hwnd);
+                return 0;
+            default:
+                break;
+        }
+    }
+    WNDPROC previous = hwnd == gInput.hwnd ? gInput.previous : nullptr;
+    return previous ? CallWindowProcW(previous, hwnd, msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+}  // namespace
+
+bool beginTextInput(TextInputClient* client, const AreaFrame& frame) {
+    if (gInput.client == client) {
+        gInput.area = frame;
+        return true;
+    }
+    if (gInput.client) endTextInput(gInput.client);
+    HWND hwnd = GetFocus();
+    if (!hwnd) return false;
+    gInput.client = client;
+    gInput.hwnd = hwnd;
+    gInput.area = frame;
+    gInput.previous = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(inputProc)));
+    if (!gInput.previous) {
+        gInput = InputState{};
+        return false;
+    }
+    return true;
+}
+
+void endTextInput(TextInputClient* client) {
+    if (!gInput.client || gInput.client != client) return;
+    HWND hwnd = gInput.hwnd;
+    WNDPROC previous = gInput.previous;
+    gInput.client = nullptr;  // messages from here on pass straight through
+    if (IsWindow(hwnd)) {
+        if (HIMC imc = ImmGetContext(hwnd)) {
+            ImmNotifyIME(imc, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+            ImmReleaseContext(hwnd, imc);
+        }
+        // Restore only if nobody subclassed the window after us; otherwise stay in the chain as a
+        // pass-through (gInput keeps the previous procedure for that).
+        if (GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == reinterpret_cast<LONG_PTR>(inputProc)) {
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(previous));
+            gInput = InputState{};
+        }
+    } else {
+        gInput = InputState{};
+    }
+}
+
+bool textInputActive(const TextInputClient* client) { return gInput.client && gInput.client == client; }
+bool textInputOwnsFocus(const TextInputClient*) { return false; }
 
 bool isMouseButtonDown() {
     int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;

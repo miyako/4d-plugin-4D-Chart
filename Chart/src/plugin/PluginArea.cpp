@@ -28,6 +28,19 @@ bool tracing() {
 }
 
 
+struct AreaView;
+
+// Connects the platform text input (IME) to the area's editor.
+struct AreaInput : host::TextInputClient {
+    AreaView* view = nullptr;
+    void insertText(const std::string& utf8) override;
+    void setMarkedText(const std::string& utf8, int32_t caretInMarked) override;
+    void key(int key, uint32_t modifiers) override;
+    bool caretRect(double& x, double& y, double& width, double& height) override;
+    bool editing() override;
+    void focusLost() override;
+};
+
 struct AreaView {
     std::shared_ptr<api::Area> area;
     std::unique_ptr<ui::Editor> editor;
@@ -40,7 +53,60 @@ struct AreaView {
     bool created = false;
     bool buttonDown = false;  // a mouse-down was delivered and no mouse-up yet
     double mouseX = 0, mouseY = 0;
+    AreaInput input;
+    ~AreaView() { host::endTextInput(&input); }
 };
+
+void AreaInput::insertText(const std::string& utf8) {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    view->editor->commitText(utf8);
+}
+
+void AreaInput::setMarkedText(const std::string& utf8, int32_t caretInMarked) {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    view->editor->setMarkedText(utf8, caretInMarked);
+}
+
+void AreaInput::key(int key, uint32_t modifiers) {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    view->editor->textKey(ui::Key(key), modifiers);
+}
+
+bool AreaInput::caretRect(double& x, double& y, double& width, double& height) {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    Rect r;
+    if (!view->editor->caretRect(r)) return false;
+    x = r.l;
+    y = r.t;
+    width = std::max(1.0, r.width());
+    height = std::max(1.0, r.height());
+    return true;
+}
+
+bool AreaInput::editing() {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    return view->editor->hasFocus() && view->editor->isEditingText();
+}
+
+void AreaInput::focusLost() {
+    std::lock_guard<std::mutex> lock(view->area->mutex);
+    ui::InputEvent e{ui::InputEvent::Type::FocusOut};
+    view->editor->handle(e);
+    view->focused = false;
+}
+
+// Starts native text input while a text object is edited in the focused area, stops it after.
+void syncTextInput(AreaView& v) {
+    bool want = v.input.editing();
+    bool active = host::textInputActive(&v.input);
+    if (want && !active) {
+        host::AreaFrame frame{double(v.rect.fLeft), double(v.rect.fTop), double(v.rect.fRight - v.rect.fLeft),
+                              double(v.rect.fBottom - v.rect.fTop)};
+        host::beginTextInput(&v.input, frame);
+    } else if (!want && active) {
+        host::endTextInput(&v.input);
+    }
+}
 
 std::mutex gViewsMutex;
 std::map<int32_t, std::unique_ptr<AreaView>> gViews;
@@ -197,6 +263,7 @@ void areaEvent(PA_PluginParameters params) {
             auto view = std::make_unique<AreaView>();
             view->area = api::Registry::shared().get(id);
             view->editor = std::make_unique<ui::Editor>(view->area);
+            view->input.view = view.get();
             PA_SetAreaReference(params, reinterpret_cast<void*>(intptr_t(id)));
             {
                 std::lock_guard<std::mutex> lock(gViewsMutex);
@@ -348,6 +415,8 @@ void areaEvent(PA_PluginParameters params) {
             break;
         }
         case eAE_Deselect: {
+            // Our input view becoming first responder makes 4D deselect the area: keep editing.
+            if (host::textInputOwnsFocus(&v->input)) break;
             ui::InputEvent e{ui::InputEvent::Type::FocusOut};
             send(*v, e);
             v->focused = false;
@@ -398,6 +467,7 @@ void areaEvent(PA_PluginParameters params) {
         send(*v, up);
         redraw = true;
     }
+    if (event != eAE_Update) syncTextInput(*v);
     // Deliver queued CT ON EVENT / CT ON MENU callbacks outside of drawing.
     if (event != eAE_Update) deliverEvents(*v);
     {

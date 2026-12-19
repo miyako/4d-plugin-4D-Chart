@@ -46,6 +46,32 @@ struct PrintJob {
 // printing is not available.
 int32_t print(const PrintJob& job);
 
+// Native text input (IME) while a text object is edited. The host routes the key input of the
+// area's window through the platform input method and reports back through the client. Keys
+// are ct::ui::Key values. Coordinates are area-local points.
+class TextInputClient {
+public:
+    virtual ~TextInputClient() = default;
+    virtual void insertText(const std::string& utf8) = 0;
+    virtual void setMarkedText(const std::string& utf8, int32_t caretInMarked) = 0;
+    virtual void key(int key, uint32_t modifiers) = 0;
+    virtual bool caretRect(double& x, double& y, double& width, double& height) = 0;
+    virtual bool editing() = 0;  // false once editing ended (the host then stops)
+    virtual void focusLost() = 0;  // another view took the keyboard focus
+};
+
+struct AreaFrame {
+    double left = 0, top = 0, width = 0, height = 0;  // area in the window content, points
+};
+
+// Starts (or keeps) native input for this client in the focused window; false when unavailable.
+bool beginTextInput(TextInputClient* client, const AreaFrame& frame);
+void endTextInput(TextInputClient* client);
+bool textInputActive(const TextInputClient* client);
+// True when native input took the keyboard focus from 4D (macOS input view), so a deselect of
+// the area is expected and must not end editing.
+bool textInputOwnsFocus(const TextInputClient* client);
+
 // Converts a 4D system path (HFS-style on macOS) to a native file-system path (UTF-8).
 std::string nativePath(const std::string& path);
 

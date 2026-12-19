@@ -70,23 +70,26 @@ Case of
 				POST CLICK($x; $y; Current process)
 				POST CLICK($x; $y; Current process)
 				
-			: (Form.step=12)
+			: (Form.step=12) & (Not(Bool(Form.ime)))
 				For each ($x; [Character code(" "); Character code("世"); Character code("界"); Character code("!")])
 					POST KEY($x; 0; Current process)
 				End for each 
 				
 			: (Form.step=14)
+				// form_test_ime: the plugin's self-test shows a composition at this point
 				FORM SCREENSHOT($picture)
 				WRITE PICTURE FILE(Form.out+"form_3_text.png"; $picture; ".png")
-				POST KEY(Escape; 0; Current process)
+				If (Not(Bool(Form.ime)))
+					POST KEY(Escape; 0; Current process)
+				End if 
 				
-			: (Form.step=16)
+			: (Form.step=(16+(Num(Bool(Form.ime))*6)))
 				CT SAVE DOCUMENT($area; Form.out+"form_doc.json"; ""; -1)
 				$doc:=JSON Parse(Document to text(Form.out+"form_doc.json"; "UTF-8"))
 				$objects:=$doc.objects.query("id = :1"; Form.text)
 				Form.textContent:=($objects.length=1) ? String($objects[0].content) : ""
 				
-			: (Form.step>=(17+Num(Form.hold)))
+			: (Form.step>=(17+(Num(Bool(Form.ime))*6)+Num(Form.hold)))
 				CANCEL
 		End case 
 End case 
