@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include "core/Api.h"
+#include "core/Strings.h"
 #include "ui/Editor.h"
 
 #include <vector>
@@ -120,5 +121,27 @@ TEST(other_size_and_width_panels) {
         CHECK(!editor.openPanel(api::kCommandOtherWidth));
     }
     api::Registry::shared().destroy(off);
+    api::Registry::shared().destroy(id);
+}
+
+TEST(toolbar_wraps_when_labels_do_not_fit) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    {
+        ui::Editor editor(area);
+        std::vector<uint8_t> pixels(size_t(1600) * 400 * 4);
+        auto settle = [&](double width) {
+            editor.setViewport(width, 200, 2);
+            for (int i = 0; i < 3; ++i) editor.render(pixels.data(), int(width * 2), 400, size_t(width * 2) * 4);
+            return editor.chromeHeight();
+        };
+        area->doc.settings.areaProperties[i18n::kLanguageProperty] = i18n::kEnglish;
+        double oneRow = settle(800);
+        // Japanese labels in a narrow area need a second row: the chrome grows, and shrinks back.
+        area->doc.settings.areaProperties[i18n::kLanguageProperty] = i18n::kJapanese;
+        double narrow = settle(320);
+        CHECK(narrow > oneRow);
+        CHECK_EQ(settle(800), oneRow);
+    }
     api::Registry::shared().destroy(id);
 }

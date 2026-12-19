@@ -82,6 +82,8 @@ public:
     int32_t closePanel(bool apply);
     // The interface language of this area (i18n::kEnglish...).
     int32_t language() const;
+    // Height of the menu bar and tool rows above the document, points.
+    double chromeHeight() const;
 
 private:
     void drawChrome();
@@ -100,7 +102,6 @@ private:
     void insertText(const std::string& utf8);
     bool caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const;
     int hitHandle(Point p) const;
-    double chromeHeight() const;
 
     std::shared_ptr<api::Area> area_;
     ImGuiContext* imgui_ = nullptr;
@@ -108,6 +109,7 @@ private:
     double scrollX_ = 0, scrollY_ = 0;
     bool dark_ = false, enterable_ = true, focused_ = false;
     int framesWanted_ = 2;
+    int toolRows_ = 1;  // tool and chart buttons wrap onto this many rows
 
     enum class Drag { None, Move, Resize, RubberBand, Create, Chrome } drag_ = Drag::None;
     Point dragStart_, dragLast_;

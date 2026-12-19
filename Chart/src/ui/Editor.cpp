@@ -109,7 +109,7 @@ double Editor::chromeHeight() const {
     const Document& d = area_->doc;
     double h = 0;
     if (display(d, 1)) h += 24;
-    if (display(d, 2) || display(d, 3)) h += 30;
+    if (display(d, 2) || display(d, 3)) h += 30 + 18 * (toolRows_ - 1);
     return enterable_ ? h : 0;
 }
 
@@ -733,40 +733,62 @@ void Editor::menuBar() {
 
 void Editor::toolRow() {
     Document& d = area_->doc;
+    // Buttons flow onto further rows when the area is too narrow for them (translated labels are
+    // often longer than the English ones); chromeHeight() follows the row count.
+    int rows = 1;
+    bool first = true;
+    auto place = [&](const std::string& label) {
+        if (first) {
+            first = false;
+            return;
+        }
+        ImGui::SameLine();
+        float width = ImGui::CalcTextSize(label.c_str(), nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2;
+        if (ImGui::GetContentRegionAvail().x < width) {
+            ImGui::NewLine();
+            ++rows;
+        }
+    };
     if (display(d, 3)) {
         for (int i = 0; i < 7; ++i) {
             bool active = area_->tool == i + 1;
-            if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
             std::string label = tr(("tool." + std::to_string(i + 1)).c_str()) + "###tool" + std::to_string(i + 1);
+            place(label);
+            if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
             if (ImGui::SmallButton(label.c_str())) runCommand(i + 1);
             if (active) ImGui::PopStyleColor();
-            ImGui::SameLine();
         }
     }
     if (display(d, 2)) {
         if (display(d, 3)) {
+            place("|");
             ImGui::TextDisabled("|");
-            ImGui::SameLine();
         }
         static const std::pair<const char*, int32_t> charts[] = {
             {"type.column", 12002}, {"type.line", 12003}, {"type.area", 12001}, {"type.pie", 12005},
             {"type.xy", 12008}, {"type.polar", 12007}, {"type.3d", 13001}};
         for (const auto& [key, command] : charts) {
             api::MenuItem s = api::menuStatus(*area_, command);
-            ImGui::BeginDisabled(!s.available);
             std::string label = tr(key) + "###chart" + std::to_string(command);
+            place(label);
+            ImGui::BeginDisabled(!s.available);
             if (ImGui::SmallButton(label.c_str())) runCommand(command);
             ImGui::EndDisabled();
-            ImGui::SameLine();
         }
     }
+    std::string undo = tr("cmd.2001") + "###undo", redo = tr("menu.redo") + "###redo";
+    place(undo);
     ImGui::BeginDisabled(!d.canUndo());
-    if (ImGui::SmallButton((tr("cmd.2001") + "###undo").c_str())) runCommand(2001);
+    if (ImGui::SmallButton(undo.c_str())) runCommand(2001);
     ImGui::EndDisabled();
-    ImGui::SameLine();
+    place(redo);
     ImGui::BeginDisabled(!d.canRedo());
-    if (ImGui::SmallButton((tr("menu.redo") + "###redo").c_str())) d.redo();
+    if (ImGui::SmallButton(redo.c_str())) d.redo();
     ImGui::EndDisabled();
+    if (rows != toolRows_) {
+        toolRows_ = rows;
+        framesWanted_ = std::max(framesWanted_, 2);  // the chrome height changed: lay out again
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
