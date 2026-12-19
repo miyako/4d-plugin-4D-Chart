@@ -1,0 +1,32 @@
+{
+  "config_sha256": "5fad35ad1528272dd06720d8c3d974c02c9d9051f2fc00f67c73db68fe070267",
+  "contract_sha256": "9f71d3a11017aae951cd9074f7f6f7473c0a786d4355eb97820c407c916053c4",
+  "files": {
+    ".gitattributes": "1d5e524ef392702cf2815e1a341ef3e7f23c206a028c86c15f3a55a05f62ddbd",
+    ".github/actions/tool4d-test/action.yml": "16d5316cf61142aded1c17fd7a9bc3a568992357cf3b34438a92b6d5d9b6a705",
+    ".github/plugin-pipeline-contract.json": "9f71d3a11017aae951cd9074f7f6f7473c0a786d4355eb97820c407c916053c4",
+    ".github/plugin-pipeline.json": "5fad35ad1528272dd06720d8c3d974c02c9d9051f2fc00f67c73db68fe070267",
+    ".github/workflows/bump-version.yml": "21a646243297ae8650bcbfc2c70abcae4ba73f977f116ced18bec83e67fe6607",
+    ".github/workflows/release.yml": "d633e611db389449bbf0107d59e298e2a866494dd52a022ca036fd1c36061e6f",
+    ".github/workflows/test.yml": "5091d9ffeb11cca88091b95ccda8260a8439afd239359b13f2e4b9819cc5ea4c",
+    ".gitignore": "62a010583eee8770d76d08e687d1b62144b4767dc3f34002df71faaf224a314c",
+    "scripts/PIPELINE-LICENSE.txt": "175cd6137569620511706709ace1afe98a52c5e6c23ce92b7b2318ab4a6819c5",
+    "scripts/check_pipeline.py": "67df52fd6fef95e871362a2cfab7c90fccec4605d3da457c07cb60bda05a2abf",
+    "scripts/package.py": "553dffd345e4c662519f7b9e123f1e304749c0bec45d68a986894b342c98bf14",
+    "scripts/publish_release.py": "b80aa5c7fa4e55716050ada650c33725f3def8c9e41e0c2d957d8c927c8aa05b",
+    "scripts/release_checks.py": "c39d8062e3480a45d900c8198fe6a67f7ddf8d41f2940e072d1524dddffa191f",
+    "scripts/sign-package.sh": "7ad5580042820f3bac5a03b95e2dc50ed7f1e897b3b0b954c448f2add5e5f684",
+    "scripts/tests/test_package.py": "7266ce16751f8205fe6b658a199d3f2a9ebe2afcf060895e745736addb1fcd1c",
+    "scripts/tests/test_pipeline_contract.py": "2483209084b2af989e4fb08952ea88c9b10b5d0b6704fae577379673bcb32352",
+    "scripts/tests/test_publish_release.py": "43c7552c1fac6ee40cf81a39e3fcac249d7f049a6a81b27655941948e1235349",
+    "scripts/tests/test_release_checks.py": "833d6929e8a2c13d2f0acb04ec3c8fc361585f72bf7d5c8a48378ca6ce40dc7b",
+    "scripts/tests/test_sign_package.py": "8f48cbefea2635ae2a7aa83bfa8d7be509683cbf4959e8439f8a4f92f9b41f00",
+    "scripts/tests/test_verify_release.py": "b5531afb300755e9795c61903dc3230a9dec4174cdf7251d54b6cfb9244eb8e3",
+    "scripts/verify-windows-signature.ps1": "69bd86186cda459ada717af2b19cc2f11478dd30e2256111bbba4147c1b91180",
+    "scripts/verify_distribution.py": "6ea26b0dd29488ca69f5634e1b6478a593abdb0c3c7e8550d38ed49c8584ebfb",
+    "scripts/verify_release.py": "afc03518e262b72cdb3b3b6674cb245fabca73e5cdc24dbec6976e24f71f2535",
+    "scripts/verify_windows_distribution.py": "5bf8abe4e361bfbf165b21690c87568643cb4330a766f72ee4ec5befa568a72b",
+    "templates/plugin-pipeline/REFERENCE.txt": "175cd6137569620511706709ace1afe98a52c5e6c23ce92b7b2318ab4a6819c5"
+  },
+  "schema": 1
+}
