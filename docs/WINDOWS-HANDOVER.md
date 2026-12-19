@@ -7,11 +7,11 @@ central signing service, but **nothing interactive has ever run in a real 4D on 
 job is to run the checks below, fix what fails, and record the results.
 
 > **Status after the first Windows session** (Windows 11 ARM64, x64 4D 21.2 under emulation,
-> 200% display scaling, no physical printer): ctest, tool4d `test_all`, `form_test`,
+> 200% and 150% display scaling, no physical printer): ctest, tool4d `test_all`, `form_test`,
 > `form_test_ime` (new Windows `CT_IME_SELFTEST`), `print_form_test` and `page_setup_test`
 > (self-test) pass. `CT PRINT` now honours 4D's current printer and file destination (2).
 > Windows form printing needs `SET PRINT OPTION(Legacy printing layer option; 1)`. Still open:
-> the hand checks in 3.1 and 3.2, 100% and 150% scaling, the Page Setup and print dialogs by
+> the hand checks in 3.1 and 3.2, 100% scaling, the Page Setup and print dialogs by
 > hand, and real printers. Details are in [PLAN.md](PLAN.md) (G1, G3, G6).
 
 Read first, in this order:
