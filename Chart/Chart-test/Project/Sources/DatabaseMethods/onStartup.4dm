@@ -9,3 +9,7 @@ If ($param="print_form_test")
 	print_form_test
 	QUIT 4D
 End if 
+If ($param="page_setup_test")
+	page_setup_test
+	QUIT 4D
+End if 

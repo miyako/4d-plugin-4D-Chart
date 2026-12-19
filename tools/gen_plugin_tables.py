@@ -50,7 +50,7 @@ ADAPTED = {
     "CT INSERT EXPRESSION": "Inserts a live reference to a project method, shown as «method» or its formatted result (see CT INSERT FIELD).",
     "CT SET TEXT ATTRIBUTES": "Scope -3 applies to the whole text object being edited (styles are per object).",
     "CT GET TEXT ATTRIBUTES": "Scope -3 reads the text object being edited.",
-    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); other file, page setup, database and dialog commands return error 4.",
+    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); other file, database and dialog commands return error 4.",
     "CT MENU STATUS": "Menu names are English; unavailable commands report 0.",
     "CT SET ENTERABLE": "Areas are never shown as a button.",
     "CT SET REFNUM": "Signature inferred (page missing from the 2004 reference).",
@@ -69,7 +69,7 @@ ADAPTED = {
     "CT SET DISPLAY": "Menu bar, chart tools and object tools map to the area toolbar; rulers are not drawn.",
     "CT Get display": "See CT SET DISPLAY.",
     "CT PRINT MERGE": "One page per record of the current selection, references showing that record's values, printed or written like CT PRINT. The current record is kept. table 0 (the Create Merge Selection dialog) returns error 4.",
-    "CT PRINT": "Prints the document page as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available.",
+    "CT PRINT": "Prints the document page (after Page Setup, the whole sheet at 100%, the document at the margins) as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available.",
 }
 
 UNSUPPORTED = {

@@ -80,9 +80,16 @@ int32_t print(const PrintJob& job) {
         NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
         info.horizontallyCentered = YES;
         info.verticallyCentered = NO;
+        if (job.paper) {
+            // Each PDF page is the whole sheet (margins included), as chosen in Page Setup.
+            info.orientation = job.orientation == 2 ? NSPaperOrientationLandscape : NSPaperOrientationPortrait;
+            info.paperSize = NSMakeSize(job.pageWidth, job.pageHeight);
+            info.leftMargin = info.rightMargin = info.topMargin = info.bottomMargin = 0;
+            info.verticallyCentered = YES;
+        }
         NSPrintOperation* operation = [document printOperationForPrintInfo:info
                                                                scalingMode:kPDFPrintPageScaleDownToFit
-                                                                autoRotate:YES];
+                                                                autoRotate:job.paper ? NO : YES];
         if (!operation) return 59;
         operation.jobTitle = [NSString stringWithUTF8String:job.title.c_str()];
         operation.showsPrintPanel = job.dialog;

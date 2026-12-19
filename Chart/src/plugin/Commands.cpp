@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <memory>
 #include <cmath>
 #include <filesystem>
@@ -278,12 +279,13 @@ int32_t dataFromSelection(const ChartSource& src, ChartData& data) {
 // Area Control
 
 int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog);
+int32_t pageSetupImpl(int32_t areaRef);
 void refreshReferencesImpl(int32_t areaRef);
 
 void CT_DO_COMMAND(P p) {
     int32_t command = argL(p, 2);
-    if (command == api::kCommandPrint) {
-        if (!onMainThread()) return reportError(kErrItemDisabled);  // printing is UI, not preemptive
+    if (command == api::kCommandPrint || command == api::kCommandPageSetup) {
+        if (!onMainThread()) return reportError(kErrItemDisabled);  // dialogs and printing are UI, not preemptive
         bool available = false;
         int32_t err = withArea(argL(p, 1), [&](api::Area& a) {
             available = api::menuStatus(a, command).available;
@@ -291,6 +293,7 @@ void CT_DO_COMMAND(P p) {
         });
         if (err) return reportError(err);
         if (!available) return reportError(kErrItemDisabled);
+        if (command == api::kCommandPageSetup) return reportError(pageSetupImpl(argL(p, 1)));
         return reportError(printAreaImpl(argL(p, 1), true, true));
     }
     int32_t err = withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, command); });
@@ -1614,6 +1617,92 @@ void printDestination(int32_t& type, std::string& path) {
     for (auto& var : v) PA_ClearVariable(&var);
 }
 
+// Page Setup prints each page on that paper at 100%; otherwise the page is the document.
+void setPaper(host::PrintJob& job, const Document& d, const Rect& page) {
+    job.pageWidth = page.width();
+    job.pageHeight = page.height();
+    job.paper = d.settings.page.valid();
+    job.orientation = d.settings.page.orientation;
+}
+
+// Runs a 4D command with numeric parameters; returns the values 4D left in them (output
+// parameters), or an empty vector when `outputs` is 0.
+std::vector<double> run4D(PA_long32 command, std::vector<double> in, size_t outputs, bool real = false) {
+    std::vector<PA_Variable> v(in.size());
+    for (size_t i = 0; i < in.size(); ++i) {
+        v[i] = PA_CreateVariable(real ? eVK_Real : eVK_Longint);
+        if (real) PA_SetRealVariable(&v[i], in[i]);
+        else PA_SetLongintVariable(&v[i], PA_long32(in[i]));
+    }
+    PA_Variable result = PA_ExecuteCommandByID(command, v.empty() ? nullptr : v.data(), short(v.size()));
+    PA_ClearVariable(&result);
+    std::vector<double> out;
+    for (size_t i = v.size() - std::min(outputs, v.size()); i < v.size(); ++i) {
+        switch (PA_GetVariableKind(v[i])) {
+            case eVK_Longint: out.push_back(PA_GetLongintVariable(v[i])); break;
+            case eVK_Real: out.push_back(PA_GetRealVariable(v[i])); break;
+            default: out.push_back(0); break;
+        }
+    }
+    for (auto& var : v) PA_ClearVariable(&var);
+    return out;
+}
+
+// The page setup of the current 4D process: orientation, and the paper rebuilt from the
+// printable area plus the printable margins (both as oriented, in points).
+bool currentPageSetup(PageSetup& page) {
+    constexpr PA_long32 kGetPrintOption = 734, kGetPrintableMargin = 711, kGetPrintableArea = 703;
+    constexpr double kOrientationOption = 2;
+    auto orientation = run4D(kGetPrintOption, {kOrientationOption, 0}, 1);
+    auto margins = run4D(kGetPrintableMargin, {0, 0, 0, 0}, 4);
+    auto area = run4D(kGetPrintableArea, {0, 0}, 2);  // height, width
+    if (orientation.size() != 1 || margins.size() != 4 || area.size() != 2) return false;
+    page.orientation = orientation[0] == 2 ? 2 : 1;
+    page.left = margins[0];
+    page.top = margins[1];
+    page.right = margins[2];
+    page.bottom = margins[3];
+    page.paperWidth = area[1] + page.left + page.right;
+    page.paperHeight = area[0] + page.top + page.bottom;
+    return page.valid();
+}
+
+// File > Page Setup: 4D's own page setup dialog (PRINT SETTINGS(1)), which starts in the
+// document's orientation. The choice is stored in the document (undoable) and the document size
+// becomes the printable area. CT_PAGESETUP_SELFTEST in the environment skips the dialog (as if
+// confirmed unchanged), for unattended tests.
+int32_t pageSetupImpl(int32_t areaRef) {
+    if (!onMainThread()) return kErrItemDisabled;  // a dialog, not preemptive
+    constexpr PA_long32 kPrintSettings = 106, kSetPrintOption = 733, kGetPrintOption = 734;
+    constexpr double kOrientationOption = 2, kPageSetupDialog = 1;
+    PageSetup stored;
+    int32_t err = withDocument(areaRef, [&](Document& d) {
+        stored = d.settings.page;
+        return int32_t(kOK);
+    });
+    if (err) return err;
+    auto previous = run4D(kGetPrintOption, {kOrientationOption, 0}, 1);
+    if (stored.valid()) run4D(kSetPrintOption, {kOrientationOption, double(stored.orientation)}, 0);
+    bool accepted = true;
+    if (!std::getenv("CT_PAGESETUP_SELFTEST")) {
+        // The area is not locked while the dialog runs.
+        run4D(kPrintSettings, {kPageSetupDialog}, 0);
+        PA_Variable ok = PA_GetVariable(reinterpret_cast<PA_Unichar*>(const_cast<char16_t*>(u"OK")));
+        accepted = (PA_GetVariableKind(ok) == eVK_Real ? PA_GetRealVariable(ok) : PA_GetLongintVariable(ok)) == 1;
+        PA_ClearVariable(&ok);
+    }
+    if (!accepted) {
+        if (stored.valid() && previous.size() == 1) run4D(kSetPrintOption, {kOrientationOption, previous[0]}, 0);
+        return kErrCanceled;
+    }
+    PageSetup page;
+    if (!currentPageSetup(page)) return kErrCanceled;
+    return withDocument(areaRef, [&](Document& d) {
+        api::applyPageSetup(d, page);
+        return int32_t(kOK);
+    });
+}
+
 // Prints the whole document page. A 4D destination of "PDF file" (SET PRINT OPTION) writes the
 // PDF there; otherwise the system print system is used.
 int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
@@ -1621,13 +1710,14 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
     host::PrintJob job;
     job.cancellable = cancellable;
     job.dialog = dialog;
+    Rect page;
     int32_t err = withDocument(areaRef, [&](Document& d) {
         Rect unused;
         if (int32_t e = scopedDocument(d, -2, *shared, unused)) return e;
         for (auto& o : shared->objects) o.selected = false;
-        job.pageWidth = d.settings.width;
-        job.pageHeight = d.settings.height;
-        return renderDocument(*shared, Rect{0, 0, job.pageWidth, job.pageHeight}, ExportFormat::PDF, false, job.pdf);
+        page = api::printPageRect(d);
+        setPaper(job, d, page);
+        return renderDocument(*shared, page, ExportFormat::PDF, false, job.pdf);
     });
     if (err) return err;
     int32_t type = 0;
@@ -1635,14 +1725,13 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
     printDestination(type, path);
     constexpr int32_t kPDFFile = 3;
     if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
-    job.raster = [shared, w = job.pageWidth, h = job.pageHeight](int, double scale, std::vector<uint8_t>& bgra, int& pw,
-                                                                  int& ph) {
+    job.raster = [shared, page](int, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
         Scene scene;
         buildDocumentScene(*shared, scene, sharedMeasurer());
-        pw = std::max(1, int(std::ceil(w * scale)));
-        ph = std::max(1, int(std::ceil(h * scale)));
+        pw = std::max(1, int(std::ceil(page.width() * scale)));
+        ph = std::max(1, int(std::ceil(page.height() * scale)));
         bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
-        return renderToPixels(scene, Rect{0, 0, w, h}, scale, bgra.data(), pw, ph, size_t(pw) * 4);
+        return renderToPixels(scene, page, scale, bgra.data(), pw, ph, size_t(pw) * 4);
     };
     return host::print(job);
 }
@@ -1656,14 +1745,17 @@ int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, b
     short table = short(tableNumber);
     if (table < 1 || table > PA_CountTables()) return kErrTable;
     Document base;
-    double width = 0, height = 0;
+    Rect pageRect;
+    host::PrintJob job;
+    job.cancellable = cancellable;
+    job.dialog = dialog;
     int32_t err = withDocument(areaRef, [&](Document& d) {
         Rect unused;
         if (int32_t e = scopedDocument(d, -2, base, unused)) return e;
         for (auto& o : base.objects) o.selected = false;
         base.settings.showValues = 1;
-        width = d.settings.width;
-        height = d.settings.height;
+        pageRect = api::printPageRect(d);
+        setPaper(job, d, pageRect);
         return int32_t(kOK);
     });
     if (err) return err;
@@ -1685,24 +1777,19 @@ int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, b
     }
     if (current >= 0 && current < count) PA_GotoSelectedRecord(table, current + 1);
 
-    host::PrintJob job;
-    job.cancellable = cancellable;
-    job.dialog = dialog;
-    job.pageWidth = width;
-    job.pageHeight = height;
     job.pageCount = int(scenes->size());
-    if (!exportPDFPages(*scenes, Rect{0, 0, width, height}, job.pdf)) return kErrPicture;
+    if (!exportPDFPages(*scenes, pageRect, job.pdf)) return kErrPicture;
     int32_t type = 0;
     std::string path;
     printDestination(type, path);
     constexpr int32_t kPDFFile = 3;
     if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
-    job.raster = [scenes, width, height](int page, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
+    job.raster = [scenes, pageRect](int page, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
         if (page < 0 || size_t(page) >= scenes->size()) return false;
-        pw = std::max(1, int(std::ceil(width * scale)));
-        ph = std::max(1, int(std::ceil(height * scale)));
+        pw = std::max(1, int(std::ceil(pageRect.width() * scale)));
+        ph = std::max(1, int(std::ceil(pageRect.height() * scale)));
         bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
-        return renderToPixels((*scenes)[size_t(page)], Rect{0, 0, width, height}, scale, bgra.data(), pw, ph, size_t(pw) * 4);
+        return renderToPixels((*scenes)[size_t(page)], pageRect, scale, bgra.data(), pw, ph, size_t(pw) * 4);
     };
     return host::print(job);
 }
@@ -1814,6 +1901,8 @@ bool dispatchCommand(PA_long32 selector, PA_PluginParameters params) {
 int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {
     return printAreaImpl(areaRef, cancellable, dialog);
 }
+
+int32_t pageSetupArea(int32_t areaRef) { return pageSetupImpl(areaRef); }
 
 void refreshReferences(int32_t areaRef) { refreshReferencesImpl(areaRef); }
 

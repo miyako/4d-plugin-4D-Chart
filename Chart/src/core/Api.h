@@ -127,8 +127,16 @@ struct MenuItem {
     std::string name;
 };
 MenuItem menuStatus(Area& area, int32_t command);
-// File > Print: available in the menu, carried out by the plugin layer, not by doCommand.
+// File > Page Setup and File > Print: available in the menu, carried out by the plugin layer
+// (system dialogs and printing), not by doCommand.
+constexpr int32_t kCommandPageSetup = 1008;
 constexpr int32_t kCommandPrint = 1009;
+
+// Stores the page setup (undoable); the document size becomes the paper's printable area.
+void applyPageSetup(Document& doc, const PageSetup& page);
+// The rectangle of document coordinates one printed page covers: the paper, with the document's
+// origin at the top-left margin, or the document itself when no page setup was made.
+Rect printPageRect(const Document& doc);
 
 int32_t doCommand(Area& area, int32_t command);
 

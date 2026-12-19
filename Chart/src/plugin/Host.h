@@ -42,6 +42,10 @@ struct PrintJob {
     bool cancellable = false;
     bool dialog = false;
     std::string title = "4D Chart";
+    // Set by Page Setup: each page is a whole sheet of this paper (pageWidth x pageHeight, as
+    // oriented), printed at 100% from the sheet's corner. Otherwise pages are fitted.
+    bool paper = false;
+    int32_t orientation = 1;  // 1 portrait, 2 landscape
 };
 
 // Prints with the system print system. Returns 0, 20 when the user cancels, or 59 when

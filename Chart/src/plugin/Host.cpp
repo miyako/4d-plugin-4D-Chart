@@ -6,6 +6,7 @@
 #include <imm.h>
 #include <string>
 #include <algorithm>
+#include <cmath>
 #include <commdlg.h>
 
 #include <cstring>
@@ -50,15 +51,61 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
     RestoreDC(dc, saved);
 }
 
+namespace {
+
+// A DEVMODE with only the paper and orientation fields set (points, as oriented). Printer drivers
+// merge it with their defaults. Common sizes use their paper code, others a custom size.
+DEVMODEW paperDevMode(double width, double height, int32_t orientation) {
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    dm.dmSpecVersion = DM_SPECVERSION;
+    dm.dmFields = DM_ORIENTATION;
+    dm.dmOrientation = orientation == 2 ? DMORIENT_LANDSCAPE : DMORIENT_PORTRAIT;
+    double shortSide = std::min(width, height), longSide = std::max(width, height);
+    struct Known { short code; double w, h; };
+    static const Known known[] = {{DMPAPER_LETTER, 612, 792}, {DMPAPER_LEGAL, 612, 1008}, {DMPAPER_A4, 595.28, 841.89},
+                                  {DMPAPER_A3, 841.89, 1190.55}, {DMPAPER_A5, 419.53, 595.28}};
+    for (const auto& k : known) {
+        if (std::abs(k.w - shortSide) < 2 && std::abs(k.h - longSide) < 2) {
+            dm.dmFields |= DM_PAPERSIZE;
+            dm.dmPaperSize = k.code;
+            return dm;
+        }
+    }
+    dm.dmFields |= DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
+    dm.dmPaperSize = DMPAPER_USER;
+    dm.dmPaperWidth = short(shortSide / 72.0 * 254.0 + 0.5);  // tenths of a millimetre, portrait
+    dm.dmPaperLength = short(longSide / 72.0 * 254.0 + 0.5);
+    return dm;
+}
+
+HGLOBAL globalDevMode(const DEVMODEW& dm) {
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, sizeof(dm));
+    if (!h) return nullptr;
+    if (void* p = GlobalLock(h)) {
+        std::memcpy(p, &dm, sizeof(dm));
+        GlobalUnlock(h);
+    }
+    return h;
+}
+
+}  // namespace
+
 int32_t print(const PrintJob& job) {
     if (!job.raster) return 59;
     HDC dc = nullptr;
+    DEVMODEW paper = paperDevMode(job.pageWidth, job.pageHeight, job.orientation);
     if (job.dialog) {
         PRINTDLGW pd{};
         pd.lStructSize = sizeof(pd);
         pd.Flags = PD_RETURNDC | PD_NOSELECTION | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
         pd.hwndOwner = GetActiveWindow();
-        if (!PrintDlgW(&pd)) return CommDlgExtendedError() ? 59 : 20;
+        if (job.paper) pd.hDevMode = globalDevMode(paper);  // the dialog starts with the Page Setup paper
+        if (!PrintDlgW(&pd)) {
+            if (pd.hDevMode) GlobalFree(pd.hDevMode);
+            if (pd.hDevNames) GlobalFree(pd.hDevNames);
+            return CommDlgExtendedError() ? 59 : 20;
+        }
         dc = pd.hDC;
         if (pd.hDevMode) GlobalFree(pd.hDevMode);
         if (pd.hDevNames) GlobalFree(pd.hDevNames);
@@ -74,7 +121,7 @@ int32_t print(const PrintJob& job) {
         bool found = size > 0 && getDefaultPrinter(name.data(), &size);
         if (spool) FreeLibrary(spool);
         if (!found) return 59;
-        dc = CreateDCW(L"WINSPOOL", name.c_str(), nullptr, nullptr);
+        dc = CreateDCW(L"WINSPOOL", name.c_str(), nullptr, job.paper ? &paper : nullptr);
     }
     if (!dc) return 59;
     int32_t result = 59;
@@ -90,7 +137,16 @@ int32_t print(const PrintJob& job) {
                                             printableH / (job.pageHeight * dpiY / 72.0)));
         double scale = dpiX / 72.0 * fit;
         int destW = int(job.pageWidth * dpiX / 72.0 * fit), destH = int(job.pageHeight * dpiY / 72.0 * fit);
-        int left = std::max(0, (int(printableW) - destW) / 2);
+        int left = std::max(0, (int(printableW) - destW) / 2), top = 0;
+        if (job.paper) {
+            // Page Setup: the page is the whole sheet at 100%; the printable area starts at the
+            // printer's physical offset.
+            scale = dpiX / 72.0;
+            destW = int(job.pageWidth * dpiX / 72.0 + 0.5);
+            destH = int(job.pageHeight * dpiY / 72.0 + 0.5);
+            left = -GetDeviceCaps(dc, PHYSICALOFFSETX);
+            top = -GetDeviceCaps(dc, PHYSICALOFFSETY);
+        }
         result = 0;
         for (int page = 0; page < job.pageCount && result == 0; ++page) {
             std::vector<uint8_t> pixels;
@@ -106,7 +162,7 @@ int32_t print(const PrintJob& job) {
             bi.bmiHeader.biPlanes = 1;
             bi.bmiHeader.biBitCount = 32;
             bi.bmiHeader.biCompression = BI_RGB;
-            StretchDIBits(dc, left, 0, destW, destH, 0, 0, w, h, pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
+            StretchDIBits(dc, left, top, destW, destH, 0, 0, w, h, pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
             if (EndPage(dc) <= 0) result = 59;
         }
         if (result == 0) EndDoc(dc);

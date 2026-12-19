@@ -283,8 +283,18 @@ struct Object {
 std::string displayText(const Object& object, bool values);
 std::string displayText(const std::string& content, const Object& object, bool values);
 
+// File > Page Setup: the paper the document prints on (points, as oriented) and its margins.
+// Unset (paper 0) means the page is the document itself.
+struct PageSetup {
+    double paperWidth = 0, paperHeight = 0;
+    int32_t orientation = 1;  // 1 portrait, 2 landscape
+    double left = 0, top = 0, right = 0, bottom = 0;
+    bool valid() const { return paperWidth > 0 && paperHeight > 0; }
+};
+
 struct DocumentSettings {
     double width = 588, height = 768;
+    PageSetup page;
     std::map<int32_t, int32_t> display{{1, 1}, {2, 1}, {3, 1}, {6, 1}, {9, 0}};
     int32_t printOrder = 0, changeAlert = 1, hotlinkType = -1, saveAlert = 1;
     int32_t enterable = 1, buttonMode = 0;

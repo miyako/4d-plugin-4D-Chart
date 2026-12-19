@@ -679,6 +679,14 @@ json::Value Document::toJson() const {
     s.set("expertDisabled", numsJ(disabled));
     s.set("eventFilter", num(settings.eventFilter));
     s.set("showValues", num(settings.showValues));
+    if (settings.page.valid()) {
+        const PageSetup& pg = settings.page;
+        Value page = Value::object();
+        page.set("paperWidth", num(pg.paperWidth)); page.set("paperHeight", num(pg.paperHeight));
+        page.set("orientation", num(pg.orientation));
+        page.set("margins", numsJ(std::vector<double>{pg.left, pg.top, pg.right, pg.bottom}));
+        s.set("page", page);
+    }
     Value ap = Value::object();
     for (const auto& [k, d] : settings.areaProperties) ap.set(std::to_string(k), num(d));
     s.set("areaProperties", ap);
@@ -708,6 +716,17 @@ int32_t Document::fromJson(const json::Value& v) {
     for (auto x : intsF(s["expertDisabled"])) d.settings.expertDisabled.insert(x);
     d.settings.eventFilter = s["eventFilter"].asInt();
     d.settings.showValues = s["showValues"].asInt();
+    if (s["page"].isObject()) {
+        const Value& page = s["page"];
+        PageSetup& pg = d.settings.page;
+        pg.paperWidth = page["paperWidth"].asNumber(); pg.paperHeight = page["paperHeight"].asNumber();
+        pg.orientation = page["orientation"].asInt(1);
+        const Value& m = page["margins"];
+        if (m.isArray() && m.size() == 4) {
+            pg.left = m[0].asNumber(); pg.top = m[1].asNumber(); pg.right = m[2].asNumber(); pg.bottom = m[3].asNumber();
+        }
+        if (!pg.valid()) pg = PageSetup{};
+    }
     for (const auto& [k, x] : s["areaProperties"].members()) d.settings.areaProperties[std::stoi(k)] = x.asInt();
     d.settings.defaultText = textF(s["defaultText"]); d.settings.defaultLine = lineF(s["defaultLine"]);
     d.settings.defaultFill = fillF(s["defaultFill"]); d.settings.defaultRefnum = s["defaultRefnum"].asInt();
