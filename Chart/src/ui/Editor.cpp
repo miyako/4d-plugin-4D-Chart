@@ -901,11 +901,23 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
         io.DeltaTime = std::max(1.0f / 240, std::chrono::duration<float>(now - last).count());
         last = now;
         io.DisplaySize = ImVec2(float(width), float(height));
-        ImGuiStyle& style = ImGui::GetStyle();
-        if (dark_) ImGui::StyleColorsDark();
-        else ImGui::StyleColorsLight();
+        // ImGui's style sizes are device pixels. Scale them with the display so that the chrome has
+        // the same layout in points at every scale: ImGui's defaults at 2x (Retina, 200%), where
+        // the toolbar row fits a 600 pt area. Unscaled, 100% got twice the padding and spacing in
+        // points and the row overflowed.
+        ImGuiStyle style;
+        if (dark_) ImGui::StyleColorsDark(&style);
+        else ImGui::StyleColorsLight(&style);
+        const ImGuiStyle unscaled = style;
+        style.ScaleAllSizes(float(scale_ / 2));
+        // ScaleAllSizes truncates borders: below 2x they would vanish. Keep at least one pixel.
+        for (auto border : {&ImGuiStyle::WindowBorderSize, &ImGuiStyle::ChildBorderSize, &ImGuiStyle::PopupBorderSize,
+                            &ImGuiStyle::FrameBorderSize, &ImGuiStyle::ImageBorderSize, &ImGuiStyle::TabBorderSize,
+                            &ImGuiStyle::TabBarBorderSize})
+            style.*border = std::max(style.*border, unscaled.*border);
         style.FontScaleDpi = float(scale_);
         style.FontSizeBase = 13.0f;
+        ImGui::GetStyle() = style;
         ImGui::NewFrame();
         drawChrome();
         ImGui::Render();
