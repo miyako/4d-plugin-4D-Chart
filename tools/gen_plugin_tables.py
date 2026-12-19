@@ -50,7 +50,7 @@ ADAPTED = {
     "CT INSERT EXPRESSION": "Inserts the result of a project method, or the expression text, as static text.",
     "CT SET TEXT ATTRIBUTES": "Scope -3 applies to the whole text object being edited (styles are per object).",
     "CT GET TEXT ATTRIBUTES": "Scope -3 reads the text object being edited.",
-    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File, print, database and dialog commands return error 4.",
+    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; other file, page setup, database and dialog commands return error 4.",
     "CT MENU STATUS": "Menu names are English; unavailable commands report 0.",
     "CT SET ENTERABLE": "Areas are never shown as a button.",
     "CT SET REFNUM": "Signature inferred (page missing from the 2004 reference).",
@@ -68,11 +68,11 @@ ADAPTED = {
     "CT PICTURE TO CLIPBOARD": "Writes PNG to the system clipboard.",
     "CT SET DISPLAY": "Menu bar, chart tools and object tools map to the area toolbar; rulers are not drawn.",
     "CT Get display": "See CT SET DISPLAY.",
+    "CT PRINT": "Prints the document page as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available.",
 }
 
 UNSUPPORTED = {
-    "CT PRINT": "Not yet implemented; returns error 59. Use CT SAVE DOCUMENT with \"PDF\" and print the file.",
-    "CT PRINT MERGE": "Not yet implemented; returns error 59.",
+    "CT PRINT MERGE": "Not yet implemented (needs live field references); returns error 59.",
 }
 
 

@@ -1,6 +1,7 @@
 //%attributes = {"invisible":true}
 var $area; $copy; $text : Integer
 var $w; $h : Real
+var $offset : Integer
 
 $area:=CT New offscreen area
 CT SET DOCUMENT SIZE($area; 800; 600)
@@ -104,8 +105,40 @@ CT GET AREA BOUNDARY($area; 0; $l; $t; $r; $b)
 ASSERT($r=800)
 ASSERT($b=600)
 
-// Printing is not implemented yet (not thread-safe, so not in the preemptive test_errors)
-CT PRINT($area; 0; 0)
+// Printing honors 4D's print destination; a PDF file destination writes the page there.
+var $destination : Integer
+var $previous; $pdf : Text
+GET PRINT OPTION(Destination option; $destination; $previous)
+$pdf:=$folder+"ct_print.pdf"
+If (Test path name($pdf)=Is a document)
+	DELETE DOCUMENT($pdf)
+End if 
+SET PRINT OPTION(Destination option; 3; $pdf)
+// Only when 4D accepts a PDF file destination here; otherwise CT PRINT would use a real printer.
+var $check : Integer
+var $checkPath : Text
+GET PRINT OPTION(Destination option; $check; $checkPath)
+If ($check=3)
+	CT PRINT($area; 0; 0)
+	ASSERT(CT Error=0)
+	ASSERT(Test path name($pdf)=Is a document)
+	ASSERT(Get document size($pdf)>500)
+	var $head : Blob
+	DOCUMENT TO BLOB($pdf; $head)
+	ASSERT(BLOB to text($head; UTF8 text without length; $offset; 5)="%PDF-")
+	// File > Print through CT DO COMMAND uses the same destination
+	DELETE DOCUMENT($pdf)
+	CT MENU STATUS($area; $checked; 1009; $available; $name)
+	ASSERT($available=1)
+	ASSERT($name="Print")
+	CT DO COMMAND($area; 1009)
+	ASSERT(CT Error=0)
+	ASSERT(Test path name($pdf)=Is a document)
+Else 
+	LOG EVENT(Into system standard outputs; "CT PRINT to PDF skipped: PDF file destination not available"+Char(Line feed); Information message)
+End if 
+SET PRINT OPTION(Destination option; $destination; $previous)
+CT PRINT MERGE($area; 1; 0; 0)
 ASSERT(CT Error=59)
 
 CT DELETE OFFSCREEN AREA($copy)

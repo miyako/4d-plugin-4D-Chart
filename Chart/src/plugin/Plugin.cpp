@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <mutex>
+#include <thread>
 
 namespace ct::plugin {
 
@@ -257,6 +258,13 @@ bool callMethod(const std::string& name, const std::vector<int32_t>& args) {
     for (auto& v : params) PA_ClearVariable(&v);
     return true;
 }
+
+namespace {
+std::thread::id gMainThread;
+}
+
+void markMainThread() { gMainThread = std::this_thread::get_id(); }
+bool onMainThread() { return std::this_thread::get_id() == gMainThread; }
 
 void reportError(int32_t code) {
     api::setError(currentProcess(), code);

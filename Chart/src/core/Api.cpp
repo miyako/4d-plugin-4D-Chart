@@ -882,8 +882,10 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
+    } else if (command == kCommandPrint) {
+        m.available = true;  // performed by the plugin layer (system printing)
     } else {
-        m.available = false;  // dialogs, files, printing and database items are not available here
+        m.available = false;  // dialogs, files, page setup and database items are not available here
     }
     if (doc.settings.expertMode && doc.settings.expertDisabled.count(command)) m.available = false;
     return m;

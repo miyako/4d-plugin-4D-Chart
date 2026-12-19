@@ -18,7 +18,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 
 | # | Original syntax | 4D syntax token | Thread-safe | Compatibility | Notes |
 |---|---|---|---|---|---|
-| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File, print, database and dialog commands return error 4. |
+| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; other file, page setup, database and dialog commands return error 4. |
 | 3 | `CT MENU STATUS (area; checked; command; available; name)` | `CT MENU STATUS(&L;&L;&L;&L;&T)` | yes | adapted | Menu names are English; unavailable commands report 0. |
 | 4 | `CT ON ERROR (method)` | `CT ON ERROR(&T)` | yes | exact |  |
 | 5 | `CT ON EVENT (method)` | `CT ON EVENT(&T)` | no | exact |  |
@@ -123,8 +123,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 104 | `CT SET TIPS ATTRIBUTES (area; object; axis; toolBar; status; contents; format; formatX; method)` | `CT SET TIPS ATTRIBUTES(&L;&L;&L;&L;&L;&L;&T;&T;&T)` | yes | adapted | Stored; tips are shown in the interactive area as a hover label. |
 | 105 | `CT GET CHART COORDINATES (area; object; left; top; right; bottom)` | `CT GET CHART COORDINATES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
 | 106 | `CT SET CHART COORDINATES (area; object; left; top; right; bottom)` | `CT SET CHART COORDINATES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
-| 107 | `CT PRINT (area; cancellable; printDialog)` | `CT PRINT(&L;&L;&L)` | no | unsupported | Not yet implemented; returns error 59. Use CT SAVE DOCUMENT with "PDF" and print the file. |
-| 108 | `CT PRINT MERGE (area; table; cancellable; printDialog)` | `CT PRINT MERGE(&L;&L;&L;&L)` | no | unsupported | Not yet implemented; returns error 59. |
+| 107 | `CT PRINT (area; cancellable; printDialog)` | `CT PRINT(&L;&L;&L)` | no | adapted | Prints the document page as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available. |
+| 108 | `CT PRINT MERGE (area; table; cancellable; printDialog)` | `CT PRINT MERGE(&L;&L;&L;&L)` | no | unsupported | Not yet implemented (needs live field references); returns error 59. |
 | 109 | `CT RGB to color (red; green; blue) → Longint` | `CT RGB to color(&L;&L;&L):L` | yes | adapted | Color longint is 0x00RRGGBB; 16-bit components are reduced to 8 bits. |
 | 110 | `CT COLOR TO RGB (color; red; green; blue)` | `CT COLOR TO RGB(&L;&L;&L;&L)` | yes | adapted | Returns 8-bit components scaled to 0..65535 (value * 257). |
 | 111 | `CT Index to color (index) → Longint` | `CT Index to color(&L):L` | yes | adapted | Index palette is the classic Macintosh 256-color system palette (1 = white, 256 = black). |

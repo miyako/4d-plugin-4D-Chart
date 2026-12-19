@@ -124,6 +124,9 @@ struct MenuItem {
     std::string name;
 };
 MenuItem menuStatus(Area& area, int32_t command);
+// File > Print: available in the menu, carried out by the plugin layer, not by doCommand.
+constexpr int32_t kCommandPrint = 1009;
+
 int32_t doCommand(Area& area, int32_t command);
 
 // Clipboard used by Cut/Copy/Paste inside the plugin (process-wide).

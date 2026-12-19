@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,21 @@ bool isMouseButtonDown();
 // System clipboard as PNG bytes.
 bool readClipboardPicture(std::vector<uint8_t>& out);
 bool writeClipboardPicture(const std::vector<uint8_t>& png);
+
+// One page to print. macOS prints the vector PDF; Windows draws the raster callback at the
+// printer resolution (device pixels per point), which fills a BGRA premultiplied buffer.
+struct PrintJob {
+    std::vector<uint8_t> pdf;
+    double pageWidth = 0, pageHeight = 0;  // points
+    std::function<bool(double scale, std::vector<uint8_t>& bgra, int& width, int& height)> raster;
+    bool cancellable = false;
+    bool dialog = false;
+    std::string title = "4D Chart";
+};
+
+// Prints with the system print system. Returns 0, 20 when the user cancels, or 59 when
+// printing is not available.
+int32_t print(const PrintJob& job);
 
 // Converts a 4D system path (HFS-style on macOS) to a native file-system path (UTF-8).
 std::string nativePath(const std::string& path);

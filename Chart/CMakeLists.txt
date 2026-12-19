@@ -107,7 +107,7 @@ if(APPLE)
         LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins")
     set_source_files_properties(${PLUGIN_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_link_libraries(${PLUGIN_NAME} PRIVATE "-framework CoreGraphics" "-framework CoreFoundation"
-        "-framework AppKit" "-Wl,-dead_strip" "-Wl,-exported_symbol,_FourDPackex")
+        "-framework AppKit" "-framework PDFKit" "-Wl,-dead_strip" "-Wl,-exported_symbol,_FourDPackex")
 elseif(WIN32)
     add_library(${PLUGIN_NAME} SHARED ${PLUGIN_SOURCES} ${PLUGIN_HEADERS})
     set(PLUGIN_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins/${PLUGIN_NAME}/Contents/Windows64")
@@ -123,7 +123,7 @@ elseif(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
-    target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32)
+    target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32 winspool comdlg32)
     # Passed through a response file: the Visual Studio generator turns a literal /MAP into
     # GenerateMapFile/MapFileName project settings, which the ClangCL toolset drops.
     file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}/Chart.map" CHART_MAP_NATIVE)

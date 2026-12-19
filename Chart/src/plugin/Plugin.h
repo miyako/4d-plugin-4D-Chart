@@ -44,7 +44,11 @@ PA_Picture makePicture(const std::vector<uint8_t>& bytes);
 
 // --- Errors ----------------------------------------------------------------------------------------
 int32_t currentProcess();
-void reportError(int32_t code);           // records the error for CT Error and calls CT ON ERROR
+void reportError(int32_t code);
+
+// The thread that initialized the plugin (4D's main thread, where cooperative processes run).
+void markMainThread();
+bool onMainThread();           // records the error for CT Error and calls CT ON ERROR
 void setErrorMethod(const std::string& method);
 void setEventMethod(const std::string& method);
 std::string eventMethod();

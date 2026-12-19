@@ -3,6 +3,10 @@
 #if defined(_WIN32)
 
 #include <windows.h>
+#include <string>
+#include <algorithm>
+#include <winspool.h>
+#include <commdlg.h>
 
 #include <cstring>
 
@@ -37,6 +41,64 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
     StretchDIBits(dc, int(target.left), int(target.top), int(target.width + 0.5), int(target.height + 0.5), 0, 0, width,
                   height, pixels, &bmi, DIB_RGB_COLORS, SRCCOPY);
     RestoreDC(dc, saved);
+}
+
+int32_t print(const PrintJob& job) {
+    if (!job.raster) return 59;
+    HDC dc = nullptr;
+    if (job.dialog) {
+        PRINTDLGW pd{};
+        pd.lStructSize = sizeof(pd);
+        pd.Flags = PD_RETURNDC | PD_NOSELECTION | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
+        pd.hwndOwner = GetActiveWindow();
+        if (!PrintDlgW(&pd)) return CommDlgExtendedError() ? 59 : 20;
+        dc = pd.hDC;
+        if (pd.hDevMode) GlobalFree(pd.hDevMode);
+        if (pd.hDevNames) GlobalFree(pd.hDevNames);
+    } else {
+        DWORD size = 0;
+        GetDefaultPrinterW(nullptr, &size);
+        if (size == 0) return 59;
+        std::wstring name(size, L'\0');
+        if (!GetDefaultPrinterW(name.data(), &size)) return 59;
+        dc = CreateDCW(L"WINSPOOL", name.c_str(), nullptr, nullptr);
+    }
+    if (!dc) return 59;
+    int32_t result = 59;
+    std::wstring title(job.title.begin(), job.title.end());
+    DOCINFOW info{};
+    info.cbSize = sizeof(info);
+    info.lpszDocName = title.c_str();
+    if (StartDocW(dc, &info) > 0) {
+        if (StartPage(dc) > 0) {
+            // Fit the page into the printable area, keeping the aspect ratio.
+            double dpiX = GetDeviceCaps(dc, LOGPIXELSX), dpiY = GetDeviceCaps(dc, LOGPIXELSY);
+            double printableW = GetDeviceCaps(dc, HORZRES), printableH = GetDeviceCaps(dc, VERTRES);
+            double fit = std::min(1.0, std::min(printableW / (job.pageWidth * dpiX / 72.0),
+                                                printableH / (job.pageHeight * dpiY / 72.0)));
+            double scale = dpiX / 72.0 * fit;
+            std::vector<uint8_t> pixels;
+            int w = 0, h = 0;
+            if (job.raster(scale, pixels, w, h) && w > 0 && h > 0) {
+                BITMAPINFO bi{};
+                bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+                bi.bmiHeader.biWidth = w;
+                bi.bmiHeader.biHeight = -h;
+                bi.bmiHeader.biPlanes = 1;
+                bi.bmiHeader.biBitCount = 32;
+                bi.bmiHeader.biCompression = BI_RGB;
+                int destW = int(job.pageWidth * dpiX / 72.0 * fit), destH = int(job.pageHeight * dpiY / 72.0 * fit);
+                int left = std::max(0, (int(printableW) - destW) / 2);
+                StretchDIBits(dc, left, 0, destW, destH, 0, 0, w, h, pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
+                result = 0;
+            }
+            EndPage(dc);
+        }
+        if (result == 0) EndDoc(dc);
+        else AbortDoc(dc);
+    }
+    DeleteDC(dc);
+    return result;
 }
 
 bool isMouseButtonDown() {

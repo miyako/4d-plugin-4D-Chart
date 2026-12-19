@@ -3,6 +3,7 @@
 #include "Host.h"
 
 #import <AppKit/AppKit.h>
+#import <PDFKit/PDFKit.h>
 #include <CoreGraphics/CoreGraphics.h>
 
 namespace ct::host {
@@ -64,6 +65,26 @@ bool isDarkMode() {
             return [best isEqualToString:NSAppearanceNameDarkAqua];
         }
         return false;
+    }
+}
+
+int32_t print(const PrintJob& job) {
+    @autoreleasepool {
+        if (job.pdf.empty() || !NSApp) return 59;
+        NSData* data = [NSData dataWithBytes:job.pdf.data() length:job.pdf.size()];
+        PDFDocument* document = [[PDFDocument alloc] initWithData:data];
+        if (!document) return 59;
+        NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
+        info.horizontallyCentered = YES;
+        info.verticallyCentered = NO;
+        NSPrintOperation* operation = [document printOperationForPrintInfo:info
+                                                               scalingMode:kPDFPrintPageScaleDownToFit
+                                                                autoRotate:YES];
+        if (!operation) return 59;
+        operation.jobTitle = [NSString stringWithUTF8String:job.title.c_str()];
+        operation.showsPrintPanel = job.dialog;
+        operation.showsProgressPanel = job.cancellable;
+        return [operation runOperation] ? 0 : 20;
     }
 }
 

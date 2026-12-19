@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <memory>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -267,8 +268,22 @@ int32_t dataFromSelection(const ChartSource& src, ChartData& data) {
 // =============================================================================================
 // Area Control
 
+int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog);
+
 void CT_DO_COMMAND(P p) {
-    reportError(withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, argL(p, 2)); }));
+    int32_t command = argL(p, 2);
+    if (command == api::kCommandPrint) {
+        if (!onMainThread()) return reportError(kErrItemDisabled);  // printing is UI, not preemptive
+        bool available = false;
+        int32_t err = withArea(argL(p, 1), [&](api::Area& a) {
+            available = api::menuStatus(a, command).available;
+            return kOK;
+        });
+        if (err) return reportError(err);
+        if (!available) return reportError(kErrItemDisabled);
+        return reportError(printAreaImpl(argL(p, 1), true, true));
+    }
+    reportError(withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, command); }));
 }
 
 void CT_MENU_STATUS(P p) {
@@ -1491,7 +1506,66 @@ void CT_SET_CHART_COORDINATES(P p) {
 // =============================================================================================
 // Printing
 
-void CT_PRINT(P) { reportError(59); }
+// 4D's current print destination: GET PRINT OPTION(Destination option; type; path).
+void printDestination(int32_t& type, std::string& path) {
+    constexpr PA_long32 kGetPrintOption = 734;
+    constexpr int32_t kDestinationOption = 9;
+    PA_Variable v[3];
+    v[0] = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&v[0], kDestinationOption);
+    v[1] = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&v[1], 0);
+    v[2] = PA_CreateVariable(eVK_Unistring);
+    PA_Unistring empty = PA_CreateUnistring(reinterpret_cast<PA_Unichar*>(const_cast<char16_t*>(u"")));
+    PA_SetStringVariable(&v[2], &empty);
+    PA_Variable result = PA_ExecuteCommandByID(kGetPrintOption, v, 3);
+    PA_ClearVariable(&result);
+    switch (PA_GetVariableKind(v[1])) {
+        case eVK_Longint: type = PA_GetLongintVariable(v[1]); break;
+        case eVK_Real: type = int32_t(PA_GetRealVariable(v[1])); break;
+        default: type = 0; break;
+    }
+    if (PA_GetVariableKind(v[2]) == eVK_Unistring) {
+        PA_Unistring u = PA_GetStringVariable(v[2]);
+        path = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
+    }
+    for (auto& var : v) PA_ClearVariable(&var);
+}
+
+// Prints the whole document page. A 4D destination of "PDF file" (SET PRINT OPTION) writes the
+// PDF there; otherwise the system print system is used.
+int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
+    auto shared = std::make_shared<Document>();
+    host::PrintJob job;
+    job.cancellable = cancellable;
+    job.dialog = dialog;
+    int32_t err = withDocument(areaRef, [&](Document& d) {
+        Rect unused;
+        if (int32_t e = scopedDocument(d, -2, *shared, unused)) return e;
+        for (auto& o : shared->objects) o.selected = false;
+        job.pageWidth = d.settings.width;
+        job.pageHeight = d.settings.height;
+        return renderDocument(*shared, Rect{0, 0, job.pageWidth, job.pageHeight}, ExportFormat::PDF, false, job.pdf);
+    });
+    if (err) return err;
+    int32_t type = 0;
+    std::string path;
+    printDestination(type, path);
+    constexpr int32_t kPDFFile = 3;
+    if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
+    job.raster = [shared, w = job.pageWidth, h = job.pageHeight](double scale, std::vector<uint8_t>& bgra, int& pw,
+                                                                  int& ph) {
+        Scene scene;
+        buildDocumentScene(*shared, scene, sharedMeasurer());
+        pw = std::max(1, int(std::ceil(w * scale)));
+        ph = std::max(1, int(std::ceil(h * scale)));
+        bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
+        return renderToPixels(scene, Rect{0, 0, w, h}, scale, bgra.data(), pw, ph, size_t(pw) * 4);
+    };
+    return host::print(job);
+}
+
+void CT_PRINT(P p) { reportError(printAreaImpl(argL(p, 1), argL(p, 2) == 1, argL(p, 3) == 1)); }
 void CT_PRINT_MERGE(P) { reportError(59); }
 
 // =============================================================================================
@@ -1594,6 +1668,10 @@ bool dispatchCommand(PA_long32 selector, PA_PluginParameters params) {
     if (it == table.end()) return false;
     it->second(params);
     return true;
+}
+
+int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {
+    return printAreaImpl(areaRef, cancellable, dialog);
 }
 
 }  // namespace ct::plugin

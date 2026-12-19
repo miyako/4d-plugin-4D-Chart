@@ -16,4 +16,7 @@ void areaEvent(PA_PluginParameters params);
 void processClosed(int32_t process);
 void pluginDeinit();
 
+// Prints an area's document page (CT PRINT, File > Print). Returns the CT error code.
+int32_t printArea(int32_t areaRef, bool cancellable, bool dialog);
+
 }  // namespace ct::plugin

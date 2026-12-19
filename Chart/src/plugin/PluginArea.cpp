@@ -81,6 +81,10 @@ void deliverEvents(AreaView& v) {
     for (int32_t e : events) callMethod(method, {v.area->id, e, -1, 0});
     for (int32_t c : menus) {
         if (!callMethod(menuMethod, {v.area->id, c})) {
+            if (c == api::kCommandPrint) {
+                reportError(printArea(v.area->id, true, true));
+                continue;
+            }
             std::lock_guard<std::mutex> lock(v.area->mutex);
             api::doCommand(*v.area, c);
         }

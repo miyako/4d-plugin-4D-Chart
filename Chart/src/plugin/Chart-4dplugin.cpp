@@ -2,12 +2,14 @@
 #include "4DPluginAPI.h"
 
 #include "Commands.h"
+#include "Plugin.h"
 
 void PluginMain(PA_long32 selector, PA_PluginParameters params) {
     try {
         switch (selector) {
             case kInitPlugin:
             case kServerInitPlugin:
+                ct::plugin::markMainThread();
                 return;
             case kDeinitPlugin:
             case kServerDeinitPlugin:

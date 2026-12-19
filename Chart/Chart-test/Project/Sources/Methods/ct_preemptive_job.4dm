@@ -40,6 +40,16 @@ For ($i; 1; 25)
 	End if 
 End for 
 
+// Printing is UI: refused in a preemptive process
+If ($failure="")
+	$area:=CT New offscreen area
+	CT DO COMMAND($area; 1009)
+	If (CT Error#4)
+		$failure:="print from preemptive returned "+String(CT Error)
+	End if 
+	CT DELETE OFFSCREEN AREA($area)
+End if 
+
 Use (Storage.ct)
 	Storage.ct.done:=Storage.ct.done+1
 	Storage.ct.preemptive:=Storage.ct.preemptive+Num(Process info(Current process).preemptive)
