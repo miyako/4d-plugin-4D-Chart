@@ -46,11 +46,11 @@ ADAPTED = {
     "CT OPEN DOCUMENT": "Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 18).",
     "CT AREA TO FIELD": "Stores PNG with the embedded document; saveOption 2 stores the native document only.",
     "CT FIELD TO AREA": "Reads documents stored by CT AREA TO FIELD or CT Area to picture.",
-    "CT INSERT FIELD": "Inserts the field value of the current record as text (no live reference).",
-    "CT INSERT EXPRESSION": "Inserts the result of a project method, or the expression text, as static text.",
+    "CT INSERT FIELD": "Inserts a live reference shown as «[Table]Field» or, in Show Values mode (6006), as its value. Values are refreshed when the mode is switched, when a form loads a record and per record in CT PRINT MERGE.",
+    "CT INSERT EXPRESSION": "Inserts a live reference to a project method, shown as «method» or its formatted result (see CT INSERT FIELD).",
     "CT SET TEXT ATTRIBUTES": "Scope -3 applies to the whole text object being edited (styles are per object).",
     "CT GET TEXT ATTRIBUTES": "Scope -3 reads the text object being edited.",
-    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; other file, page setup, database and dialog commands return error 4.",
+    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); other file, page setup, database and dialog commands return error 4.",
     "CT MENU STATUS": "Menu names are English; unavailable commands report 0.",
     "CT SET ENTERABLE": "Areas are never shown as a button.",
     "CT SET REFNUM": "Signature inferred (page missing from the 2004 reference).",
@@ -68,11 +68,11 @@ ADAPTED = {
     "CT PICTURE TO CLIPBOARD": "Writes PNG to the system clipboard.",
     "CT SET DISPLAY": "Menu bar, chart tools and object tools map to the area toolbar; rulers are not drawn.",
     "CT Get display": "See CT SET DISPLAY.",
+    "CT PRINT MERGE": "One page per record of the current selection, references showing that record's values, printed or written like CT PRINT. The current record is kept. table 0 (the Create Merge Selection dialog) returns error 4.",
     "CT PRINT": "Prints the document page as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available.",
 }
 
 UNSUPPORTED = {
-    "CT PRINT MERGE": "Not yet implemented (needs live field references); returns error 59.",
 }
 
 

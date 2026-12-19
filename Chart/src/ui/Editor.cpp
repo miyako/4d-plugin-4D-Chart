@@ -432,8 +432,12 @@ void Editor::insertText(const std::string& utf8) {
 }
 
 bool Editor::caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const {
+    // References are measured as displayed: map the caret into the displayed text.
+    bool values = area_->doc.settings.showValues != 0;
+    if (!o.references.empty())
+        caret = int32_t(utf8Length(displayText(utf8Substr(o.content, 0, size_t(std::max(0, caret))), o, values)));
     Rect b = o.bounds.normalized();
-    auto lines = wrapText(o.content, std::max(1.0, b.width() - 4), o.text, sharedMeasurer());
+    auto lines = wrapText(displayText(o, values), std::max(1.0, b.width() - 4), o.text, sharedMeasurer());
     double lh = sharedMeasurer().lineHeight(o.text);
     int32_t seen = 0;
     x = b.l + 2;

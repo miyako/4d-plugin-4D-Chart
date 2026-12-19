@@ -39,6 +39,9 @@ struct ExportOptions {
 bool exportScene(const Scene& scene, const Rect& area, ExportFormat format, const ExportOptions& options,
                  const std::string& embeddedDocument, std::vector<uint8_t>& out);
 
+// One PDF page per scene, each showing `area` (print merge).
+bool exportPDFPages(const std::vector<Scene>& pages, const Rect& area, std::vector<uint8_t>& out);
+
 // Raster render into a caller-provided BGRA premultiplied buffer (rowBytes stride).
 bool renderToPixels(const Scene& scene, const Rect& area, double scale, void* pixels, int width, int height,
                     size_t rowBytes);

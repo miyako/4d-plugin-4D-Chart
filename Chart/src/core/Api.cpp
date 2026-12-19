@@ -585,13 +585,18 @@ int32_t setHighlight(Document& doc, int32_t scope, int32_t first, int32_t last) 
     return kOK;
 }
 
-int32_t insertReference(Document& doc, int32_t scope, int32_t first, int32_t last, const std::string& text) {
+int32_t insertReference(Document& doc, int32_t scope, int32_t first, int32_t last, Reference reference) {
     Object* o = firstTextTarget(doc, scope);
     if (!o || o->type != ObjectType::Text) return kOK;
+    if (o->references.size() >= 0x1900) return kErrCommand;  // private-use characters available
+    uint32_t cp = kReferenceBase + uint32_t(o->references.size());
+    std::string token{char(0xE0 | (cp >> 12)), char(0x80 | ((cp >> 6) & 0x3F)), char(0x80 | (cp & 0x3F))};
     int32_t n = int32_t(utf8Length(o->content));
     first = std::clamp(first, 0, n);
     last = std::clamp(last, first, n);
-    o->content = utf8Substr(o->content, 0, size_t(first)) + text + utf8Substr(o->content, size_t(last), size_t(n - last));
+    doc.checkpoint();
+    o->references.push_back(std::move(reference));
+    o->content = utf8Substr(o->content, 0, size_t(first)) + token + utf8Substr(o->content, size_t(last), size_t(n - last));
     doc.touch();
     return kOK;
 }
@@ -834,7 +839,12 @@ MenuItem menuStatus(Area& area, int32_t command) {
         return it == n.end() ? std::string() : it->second;
     };
     m.name = names(command);
-    if (command >= 1 && command <= 7) {
+    if (command == kCommandShowValues) {
+        // The item names the mode it switches to (as in the CT PRINT MERGE example).
+        m.name = doc.settings.showValues ? "Show References" : "Show Values";
+        m.available = true;
+        m.checked = doc.settings.showValues != 0;
+    } else if (command >= 1 && command <= 7) {
         m.available = true;
         m.checked = area.tool == command;
     } else if (command == 1001) {
@@ -966,6 +976,10 @@ int32_t doCommand(Area& area, int32_t command) {
         }
         case 2009: doc.select(-1, 1); return kOK;
         case 4014: return kOK;
+        case kCommandShowValues:
+            doc.settings.showValues = doc.settings.showValues ? 0 : 1;
+            doc.touch();
+            return kOK;
         case 5010:
             styleSelection([](Object& o) {
                 if (o.type == ObjectType::Rectangle) o.corner = o.corner > 0 ? 0 : 8;

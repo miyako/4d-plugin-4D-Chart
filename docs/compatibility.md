@@ -18,7 +18,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 
 | # | Original syntax | 4D syntax token | Thread-safe | Compatibility | Notes |
 |---|---|---|---|---|---|
-| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; other file, page setup, database and dialog commands return error 4. |
+| 2 | `CT DO COMMAND (area; command)` | `CT DO COMMAND(&L;&L)` | yes | adapted | Signature inferred (page missing from the 2004 reference). File > Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); other file, page setup, database and dialog commands return error 4. |
 | 3 | `CT MENU STATUS (area; checked; command; available; name)` | `CT MENU STATUS(&L;&L;&L;&L;&T)` | yes | adapted | Menu names are English; unavailable commands report 0. |
 | 4 | `CT ON ERROR (method)` | `CT ON ERROR(&T)` | yes | exact |  |
 | 5 | `CT ON EVENT (method)` | `CT ON EVENT(&T)` | no | exact |  |
@@ -61,8 +61,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 42 | `CT ALIGN (area; scope; horizontal; vertical)` | `CT ALIGN(&L;&L;&L;&L)` | yes | exact |  |
 | 43 | `CT GET HIGHLIGHT (area; first; last)` | `CT GET HIGHLIGHT(&L;&L;&L)` | yes | exact |  |
 | 44 | `CT SET HIGHLIGHT (area; scope; first; last)` | `CT SET HIGHLIGHT(&L;&L;&L;&L)` | yes | exact |  |
-| 45 | `CT INSERT FIELD (area; scope; first; last; table; field; format)` | `CT INSERT FIELD(&L;&L;&L;&L;&L;&L;&T)` | no | adapted | Inserts the field value of the current record as text (no live reference). |
-| 46 | `CT INSERT EXPRESSION (area; scope; first; last; expression; format)` | `CT INSERT EXPRESSION(&L;&L;&L;&L;&T;&T)` | no | adapted | Inserts the result of a project method, or the expression text, as static text. |
+| 45 | `CT INSERT FIELD (area; scope; first; last; table; field; format)` | `CT INSERT FIELD(&L;&L;&L;&L;&L;&L;&T)` | no | adapted | Inserts a live reference shown as «[Table]Field» or, in Show Values mode (6006), as its value. Values are refreshed when the mode is switched, when a form loads a record and per record in CT PRINT MERGE. |
+| 46 | `CT INSERT EXPRESSION (area; scope; first; last; expression; format)` | `CT INSERT EXPRESSION(&L;&L;&L;&L;&T;&T)` | no | adapted | Inserts a live reference to a project method, shown as «method» or its formatted result (see CT INSERT FIELD). |
 | 47 | `CT SET LINES ATTRIBUTES (area; objects; patterns; colors; lineWidths)` | `CT SET LINES ATTRIBUTES(&L;&Y;&Y;&Y;&Y)` | yes | exact |  |
 | 48 | `CT SET FILLS ATTRIBUTES (area; objects; patterns; colors)` | `CT SET FILLS ATTRIBUTES(&L;&Y;&Y;&Y)` | yes | exact |  |
 | 49 | `CT AREA TO AREA (source; destination; copyCode)` | `CT AREA TO AREA(&L;&L;&L)` | yes | exact |  |
@@ -124,7 +124,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 105 | `CT GET CHART COORDINATES (area; object; left; top; right; bottom)` | `CT GET CHART COORDINATES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
 | 106 | `CT SET CHART COORDINATES (area; object; left; top; right; bottom)` | `CT SET CHART COORDINATES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
 | 107 | `CT PRINT (area; cancellable; printDialog)` | `CT PRINT(&L;&L;&L)` | no | adapted | Prints the document page as vector PDF through the system print system (macOS) or at printer resolution (Windows). When 4D's print destination is a PDF file (SET PRINT OPTION(Destination option; 3; path)) the page is written there. Error 20 when cancelled, 59 when no printer is available. |
-| 108 | `CT PRINT MERGE (area; table; cancellable; printDialog)` | `CT PRINT MERGE(&L;&L;&L;&L)` | no | unsupported | Not yet implemented (needs live field references); returns error 59. |
+| 108 | `CT PRINT MERGE (area; table; cancellable; printDialog)` | `CT PRINT MERGE(&L;&L;&L;&L)` | no | adapted | One page per record of the current selection, references showing that record's values, printed or written like CT PRINT. The current record is kept. table 0 (the Create Merge Selection dialog) returns error 4. |
 | 109 | `CT RGB to color (red; green; blue) → Longint` | `CT RGB to color(&L;&L;&L):L` | yes | adapted | Color longint is 0x00RRGGBB; 16-bit components are reduced to 8 bits. |
 | 110 | `CT COLOR TO RGB (color; red; green; blue)` | `CT COLOR TO RGB(&L;&L;&L;&L)` | yes | adapted | Returns 8-bit components scaled to 0..65535 (value * 257). |
 | 111 | `CT Index to color (index) → Longint` | `CT Index to color(&L):L` | yes | adapted | Index palette is the classic Macintosh 256-color system palette (1 = white, 256 = black). |

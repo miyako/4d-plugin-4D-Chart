@@ -3,10 +3,7 @@
 // then runs test_preemptive in a second tool4d opened in compiled mode.
 var $status : Object
 var $entry : Object
-var $errors; $exe; $command; $output : Text
-var $app : 4D.Folder
-var $project : 4D.File
-var $worker : 4D.SystemWorker
+var $errors; $output : Text
 
 $status:=Compile project
 For each ($entry; $status.errors)
@@ -19,19 +16,8 @@ If (Not($status.success))
 End if 
 ASSERT($status.success)
 
-If (Is macOS)
-	$app:=Folder(Application file; fk platform path)
-	$exe:=$app.folder("Contents").folder("MacOS").file($app.name).path
-Else 
-	$exe:=File(Application file; fk platform path).platformPath
-End if 
-$command:="\""+$exe+"\" --dataless --opening-mode=compiled --startup-method=test_preemptive"
-$project:=File(Structure file; fk platform path)
-$command:=$command+" \"--project="+(Is macOS ? $project.path : $project.platformPath)+"\""
-$worker:=4D.SystemWorker.new($command)
-$worker.wait(300)
-$output:=String($worker.response)
+$output:=tool4d_run("test_preemptive"; "--dataless --opening-mode=compiled")
 If (Position("PASS"; $output)=0)
-	LOG EVENT(Into system standard outputs; "compiled run:"+Char(Line feed)+$output+String($worker.responseError)+Char(Line feed); Error message)
+	LOG EVENT(Into system standard outputs; "compiled run:"+Char(Line feed)+$output+Char(Line feed); Error message)
 End if 
 ASSERT(Position("PASS"; $output)>0)

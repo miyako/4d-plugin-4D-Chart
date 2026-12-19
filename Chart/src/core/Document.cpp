@@ -70,7 +70,7 @@ void ChartSpec::ensureSeriesStyles() {
 
 Object::Object(const Object& o)
     : id(o.id), type(o.type), bounds(o.bounds), refnum(o.refnum), selected(o.selected), text(o.text),
-      line(o.line), fill(o.fill), corner(o.corner), arrow(o.arrow), content(o.content), points(o.points),
+      line(o.line), fill(o.fill), corner(o.corner), arrow(o.arrow), content(o.content), references(o.references), points(o.points),
       image(o.image), imageWidth(o.imageWidth), imageHeight(o.imageHeight),
       chart(o.chart ? std::make_unique<ChartSpec>(*o.chart) : nullptr), children(o.children) {}
 
@@ -602,6 +602,17 @@ json::Value objectToJson(const Object& o) {
     v.set("text", textJ(o.text)); v.set("line", lineJ(o.line)); v.set("fill", fillJ(o.fill));
     v.set("corner", num(o.corner)); v.set("arrow", num(o.arrow));
     if (!o.content.empty()) v.set("content", Value(o.content));
+    if (!o.references.empty()) {
+        Value refs = Value::array();
+        for (const auto& r : o.references) {
+            Value rv = Value::object();
+            rv.set("kind", num(int32_t(r.kind))); rv.set("table", num(r.table)); rv.set("field", num(r.field));
+            rv.set("expression", Value(r.expression)); rv.set("format", Value(r.format));
+            rv.set("label", Value(r.label)); rv.set("value", Value(r.value));
+            refs.push(rv);
+        }
+        v.set("references", refs);
+    }
     if (!o.points.empty()) {
         Value pts = Value::array();
         for (auto p : o.points) { pts.push(num(p.x)); pts.push(num(p.y)); }
@@ -629,6 +640,14 @@ bool objectFromJson(const json::Value& v, Object& o) {
     o.text = textF(v["text"]); o.line = lineF(v["line"]); o.fill = fillF(v["fill"]);
     o.corner = v["corner"].asNumber(); o.arrow = v["arrow"].asInt();
     o.content = v["content"].asString();
+    for (const auto& rv : v["references"].items()) {
+        Reference r;
+        r.kind = rv["kind"].asInt(1) == 2 ? Reference::Kind::Expression : Reference::Kind::Field;
+        r.table = rv["table"].asInt(); r.field = rv["field"].asInt();
+        r.expression = rv["expression"].asString(); r.format = rv["format"].asString();
+        r.label = rv["label"].asString(); r.value = rv["value"].asString();
+        o.references.push_back(std::move(r));
+    }
     const Value& pts = v["points"];
     for (size_t i = 0; i + 1 < pts.size(); i += 2) o.points.push_back({pts[i].asNumber(), pts[i + 1].asNumber()});
     o.image = bytesF(v["image"]);
@@ -659,6 +678,7 @@ json::Value Document::toJson() const {
     std::vector<int32_t> disabled(settings.expertDisabled.begin(), settings.expertDisabled.end());
     s.set("expertDisabled", numsJ(disabled));
     s.set("eventFilter", num(settings.eventFilter));
+    s.set("showValues", num(settings.showValues));
     Value ap = Value::object();
     for (const auto& [k, d] : settings.areaProperties) ap.set(std::to_string(k), num(d));
     s.set("areaProperties", ap);
@@ -687,6 +707,7 @@ int32_t Document::fromJson(const json::Value& v) {
     d.settings.buttonMode = s["buttonMode"].asInt(); d.settings.expertMode = s["expertMode"].asInt();
     for (auto x : intsF(s["expertDisabled"])) d.settings.expertDisabled.insert(x);
     d.settings.eventFilter = s["eventFilter"].asInt();
+    d.settings.showValues = s["showValues"].asInt();
     for (const auto& [k, x] : s["areaProperties"].members()) d.settings.areaProperties[std::stoi(k)] = x.asInt();
     d.settings.defaultText = textF(s["defaultText"]); d.settings.defaultLine = lineF(s["defaultLine"]);
     d.settings.defaultFill = fillF(s["defaultFill"]); d.settings.defaultRefnum = s["defaultRefnum"].asInt();
@@ -759,5 +780,29 @@ void Document::clearHistory() {
     undo_.clear();
     redo_.clear();
 }
+
+std::string displayText(const std::string& content, const Object& object, bool values) {
+    if (object.references.empty()) return content;
+    std::string out;
+    out.reserve(content.size());
+    for (size_t i = 0; i < content.size();) {
+        unsigned char c = static_cast<unsigned char>(content[i]);
+        size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+        if (n == 3 && i + 2 < content.size()) {
+            uint32_t cp = (uint32_t(c & 0x0F) << 12) | (uint32_t(content[i + 1] & 0x3F) << 6) | uint32_t(content[i + 2] & 0x3F);
+            if (cp >= kReferenceBase && cp < kReferenceBase + object.references.size()) {
+                const Reference& r = object.references[cp - kReferenceBase];
+                out += values ? r.value : r.label;
+                i += 3;
+                continue;
+            }
+        }
+        out.append(content, i, n);
+        i += n;
+    }
+    return out;
+}
+
+std::string displayText(const Object& object, bool values) { return displayText(object.content, object, values); }
 
 }  // namespace ct

@@ -34,9 +34,10 @@ bool writeClipboardPicture(const std::vector<uint8_t>& png);
 // One page to print. macOS prints the vector PDF; Windows draws the raster callback at the
 // printer resolution (device pixels per point), which fills a BGRA premultiplied buffer.
 struct PrintJob {
-    std::vector<uint8_t> pdf;
+    std::vector<uint8_t> pdf;              // all pages
     double pageWidth = 0, pageHeight = 0;  // points
-    std::function<bool(double scale, std::vector<uint8_t>& bgra, int& width, int& height)> raster;
+    int pageCount = 1;
+    std::function<bool(int page, double scale, std::vector<uint8_t>& bgra, int& width, int& height)> raster;
     bool cancellable = false;
     bool dialog = false;
     std::string title = "4D Chart";

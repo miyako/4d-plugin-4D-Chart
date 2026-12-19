@@ -153,8 +153,36 @@ TEST(highlight_and_references) {
     CHECK_EQ(api::getHighlight(doc, first, last), kOK);
     CHECK_EQ(first, 6);
     CHECK_EQ(last, 19);
-    CHECK_EQ(api::insertReference(doc, t, 6, 32000, "World"), kOK);
-    CHECK_EQ(doc.find(t)->content, std::string("Hello World"));
+    Reference r;
+    r.table = 1;
+    r.field = 2;
+    r.label = "«[Sales]Region»";
+    r.value = "World";
+    CHECK_EQ(api::insertReference(doc, t, 6, 32000, r), kOK);
+    const Object* o = doc.find(t);
+    CHECK_EQ(o->references.size(), size_t(1));
+    CHECK_EQ(utf8Length(o->content), size_t(7));  // "Hello " + one reference character
+    CHECK_EQ(displayText(*o, false), std::string("Hello «[Sales]Region»"));
+    CHECK_EQ(displayText(*o, true), std::string("Hello World"));
+
+    // 6006 switches the display; the menu item names the mode it switches to.
+    api::Area area;
+    area.doc = doc;
+    CHECK_EQ(api::menuStatus(area, api::kCommandShowValues).name, std::string("Show Values"));
+    CHECK_EQ(api::doCommand(area, api::kCommandShowValues), kOK);
+    CHECK_EQ(area.doc.settings.showValues, 1);
+    CHECK_EQ(api::menuStatus(area, api::kCommandShowValues).name, std::string("Show References"));
+
+    // References and the display mode survive serialization.
+    Document copy;
+    CHECK_EQ(copy.deserialize(area.doc.serialize()), kOK);
+    CHECK_EQ(copy.settings.showValues, 1);
+    CHECK_EQ(displayText(*copy.find(t), true), std::string("Hello World"));
+    CHECK_EQ(copy.find(t)->references[0].label, std::string("«[Sales]Region»"));
+
+    // Undo removes the reference; deleting its character hides it.
+    CHECK(doc.undo());
+    CHECK_EQ(doc.find(t)->content, std::string("Hello 4th Dimension"));
 }
 
 TEST(chart_from_arrays_and_parts) {

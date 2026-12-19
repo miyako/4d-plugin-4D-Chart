@@ -57,9 +57,10 @@ The main ones (details in the [compatibility matrix](docs/compatibility.md)):
 - The color longint is `0x00RRGGBB`. Use `CT RGB to color` and `CT Index to color` as before.
 - Pictures are PNG with the chart document embedded, instead of PICT.
 - Documents use a versioned JSON format. Legacy 4D Chart binary documents cannot be opened.
-- `CT PRINT` prints through the system print dialog, or writes a PDF when 4D's print destination is a
-  PDF file (`SET PRINT OPTION(Destination option; 3; path)`). `CT PRINT MERGE` is not implemented yet
-  (error 59).
+- `CT PRINT` and `CT PRINT MERGE` print through the system print dialog, or write a PDF when 4D's
+  print destination is a PDF file (`SET PRINT OPTION(Destination option; 3; path)`).
+- Field and expression references are live: `CT DO COMMAND(area; 6006)` switches between their
+  labels and their values.
 - `CT INSERT FIELD` and `CT INSERT EXPRESSION` insert the current value as static text.
 
 ## Building

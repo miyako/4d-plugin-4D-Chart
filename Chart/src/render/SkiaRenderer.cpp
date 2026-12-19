@@ -454,6 +454,30 @@ bool encodePNG(const void* pixels, int width, int height, size_t rowBytes, std::
     return true;
 }
 
+bool exportPDFPages(const std::vector<Scene>& pages, const Rect& area, std::vector<uint8_t>& out) {
+    Rect a = area.normalized();
+    double w = std::max(1.0, a.width()), h = std::max(1.0, a.height());
+    SkDynamicMemoryWStream stream;
+    SkPDF::Metadata md;
+    md.fCreator = "4D Chart";
+    md.fProducer = "4D Chart (Skia)";
+    md.jpegDecoder = [](sk_sp<const SkData>) { return std::unique_ptr<SkCodec>(); };
+    md.jpegEncoder = [](SkWStream*, const SkPixmap&, int) { return false; };
+    auto doc = SkPDF::MakeDocument(&stream, md);
+    if (!doc) return false;
+    for (const Scene& scene : pages) {
+        SkCanvas* c = doc->beginPage(SkScalar(w), SkScalar(h));
+        if (!scene.transparentBackground) c->clear(skColor(scene.background));
+        c->translate(SkScalar(-a.l), SkScalar(-a.t));
+        renderScene(scene, c);
+        doc->endPage();
+    }
+    doc->close();
+    sk_sp<SkData> data = stream.detachAsData();
+    out.assign(data->bytes(), data->bytes() + data->size());
+    return true;
+}
+
 bool exportScene(const Scene& scene, const Rect& area, ExportFormat format, const ExportOptions& options,
                  const std::string& embeddedDocument, std::vector<uint8_t>& out) {
     Rect a = area.normalized();

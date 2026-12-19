@@ -93,7 +93,10 @@ int32_t setFill(Document& doc, int32_t scope, const FillStyle& in);
 
 int32_t getHighlight(Document& doc, int32_t& first, int32_t& last);
 int32_t setHighlight(Document& doc, int32_t scope, int32_t first, int32_t last);
-int32_t insertReference(Document& doc, int32_t scope, int32_t first, int32_t last, const std::string& text);
+// Inserts a live reference (one private-use character in the content) into a text object.
+int32_t insertReference(Document& doc, int32_t scope, int32_t first, int32_t last, Reference reference);
+// 6006: switches text references between their values and their labels.
+constexpr int32_t kCommandShowValues = 6006;
 
 // ---------------------------------------------------------------------------------------------
 // Charts

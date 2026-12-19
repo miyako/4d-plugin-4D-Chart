@@ -138,8 +138,6 @@ Else
 	LOG EVENT(Into system standard outputs; "CT PRINT to PDF skipped: PDF file destination not available"+Char(Line feed); Information message)
 End if 
 SET PRINT OPTION(Destination option; $destination; $previous)
-CT PRINT MERGE($area; 1; 0; 0)
-ASSERT(CT Error=59)
 
 CT DELETE OFFSCREEN AREA($copy)
 CT DELETE OFFSCREEN AREA($area)

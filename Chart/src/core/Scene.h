@@ -83,8 +83,9 @@ struct RenderOptions {
 
 // Builds the scene for a whole document, or for the objects in the given list.
 void buildDocumentScene(const Document& doc, Scene& scene, TextMeasurer& measurer, const RenderOptions& options = {});
-void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& measurer);
-void appendObject(const Object& object, Scene& scene, TextMeasurer& measurer);
+void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& measurer,
+                       bool showValues = false);
+void appendObject(const Object& object, Scene& scene, TextMeasurer& measurer, bool showValues = false);
 
 // Chart layout
 void layoutChart(const Object& chart, Scene& scene, TextMeasurer& measurer);

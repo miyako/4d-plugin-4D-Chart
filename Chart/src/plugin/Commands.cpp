@@ -209,6 +209,15 @@ int32_t dataFromSelection(const ChartSource& src, ChartData& data) {
             serIndex[fieldName(table, short(f))] = int32_t(series.size());
             series.push_back(fieldName(table, short(f)));
         }
+    // Keep the caller's current record (PA_SelectedRecordNumber is 0-based, the goto 1-based).
+    PA_long32 current = PA_SelectedRecordNumber(table);
+    struct RestoreRecord {
+        short table;
+        PA_long32 current, count;
+        ~RestoreRecord() {
+            if (current >= 0 && current < count) PA_GotoSelectedRecord(table, current + 1);
+        }
+    } restoreRecord{table, current, n};
     for (PA_long32 r = 1; r <= n; ++r) {
         PA_GotoSelectedRecord(table, r);
         double cnum = 0;
@@ -269,6 +278,7 @@ int32_t dataFromSelection(const ChartSource& src, ChartData& data) {
 // Area Control
 
 int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog);
+void refreshReferencesImpl(int32_t areaRef);
 
 void CT_DO_COMMAND(P p) {
     int32_t command = argL(p, 2);
@@ -283,7 +293,9 @@ void CT_DO_COMMAND(P p) {
         if (!available) return reportError(kErrItemDisabled);
         return reportError(printAreaImpl(argL(p, 1), true, true));
     }
-    reportError(withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, command); }));
+    int32_t err = withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, command); });
+    if (!err && command == api::kCommandShowValues) refreshReferencesImpl(argL(p, 1));
+    reportError(err);
 }
 
 void CT_MENU_STATUS(P p) {
@@ -636,42 +648,112 @@ void CT_SET_HIGHLIGHT(P p) {
     reportError(withDocument(argL(p, 1), [&](Document& d) { return api::setHighlight(d, argL(p, 2), argL(p, 3), argL(p, 4)); }));
 }
 
+std::string tableName(short table) {
+    PA_Unichar name[256] = {0};
+    PA_GetTableName(table, name);
+    size_t n = 0;
+    while (n < 255 && name[n]) ++n;
+    return utf8(name, n);
+}
+
+// Runs a project method and formats its result (CT INSERT EXPRESSION).
+std::string evaluateExpression(const std::string& expression, const std::string& format) {
+    std::string text = expression;
+    std::u16string name = utf16(expression);
+    PA_long32 id = PA_GetMethodID(reinterpret_cast<PA_Unichar*>(const_cast<char16_t*>(name.c_str())));
+    if (id <= 0) return text;
+    PA_Variable result = PA_ExecuteMethodByID(id, nullptr, 0);
+    switch (PA_GetVariableKind(result)) {
+        case eVK_Unistring:
+        case eVK_Text: {
+            PA_Unistring u = PA_GetStringVariable(result);
+            text = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
+            break;
+        }
+        case eVK_Real: text = formatNumber(PA_GetRealVariable(result), format); break;
+        case eVK_Longint:
+        case eVK_Integer: text = formatNumber(PA_GetLongintVariable(result), format); break;
+        case eVK_Boolean: text = PA_GetBooleanVariable(result) ? "True" : "False"; break;
+        case eVK_Date: {
+            short d = 0, m = 0, y = 0;
+            PA_GetDateVariable(result, &d, &m, &y);
+            text = formatDate(double(dayNumber(y, m, d)), format);
+            break;
+        }
+        default: break;
+    }
+    PA_ClearVariable(&result);
+    return text;
+}
+
+// The current value of a reference. Calls 4D: only from a 4D process on the main thread.
+std::string evaluateReference(const Reference& r) {
+    if (r.kind == Reference::Kind::Expression) return evaluateExpression(r.expression, r.format);
+    short table = short(r.table), field = short(r.field);
+    if (!validField(table, field)) return std::string();
+    return fieldText(table, field, r.format, nullptr, nullptr);
+}
+
+void collectReferences(std::vector<Object>& objects, std::vector<Reference*>& out) {
+    for (auto& o : objects) {
+        for (auto& r : o.references) out.push_back(&r);
+        collectReferences(o.children, out);
+    }
+}
+
+// Re-evaluates every reference of an area's document. 4D is called outside the area lock (an
+// expression may itself call CT commands); the values are written back under the lock.
+void refreshReferencesImpl(int32_t areaRef) {
+    if (!onMainThread()) return;
+    std::vector<Reference> refs;
+    withDocument(areaRef, [&](Document& d) {
+        std::vector<Reference*> all;
+        collectReferences(d.objects, all);
+        for (auto* r : all) refs.push_back(*r);
+        return kOK;
+    });
+    if (refs.empty()) return;
+    std::vector<std::string> values;
+    values.reserve(refs.size());
+    for (const auto& r : refs) values.push_back(evaluateReference(r));
+    withDocument(areaRef, [&](Document& d) {
+        std::vector<Reference*> all;
+        collectReferences(d.objects, all);
+        if (all.size() != values.size()) return kOK;  // changed meanwhile: keep the old values
+        bool changed = false;
+        for (size_t i = 0; i < all.size(); ++i) {
+            if (all[i]->value != values[i]) {
+                all[i]->value = values[i];
+                changed = true;
+            }
+        }
+        if (changed) d.touch();
+        return kOK;
+    });
+}
+
 void CT_INSERT_FIELD(P p) {
     short table = short(argL(p, 5)), field = short(argL(p, 6));
     if (table < 1 || table > PA_CountTables()) return reportError(kErrTable);
     if (!validField(table, field)) return reportError(kErrField);
-    std::string text = fieldText(table, field, argT(p, 7), nullptr, nullptr);
-    reportError(withDocument(argL(p, 1), [&](Document& d) { return api::insertReference(d, argL(p, 2), argL(p, 3), argL(p, 4), text); }));
+    Reference r;
+    r.kind = Reference::Kind::Field;
+    r.table = table;
+    r.field = field;
+    r.format = argT(p, 7);
+    r.label = "«[" + tableName(table) + "]" + fieldName(table, field) + "»";
+    r.value = evaluateReference(r);
+    reportError(withDocument(argL(p, 1), [&](Document& d) { return api::insertReference(d, argL(p, 2), argL(p, 3), argL(p, 4), r); }));
 }
 
 void CT_INSERT_EXPRESSION(P p) {
-    std::string expression = argT(p, 5), format = argT(p, 6), text = expression;
-    std::u16string name = utf16(expression);
-    PA_long32 id = PA_GetMethodID(reinterpret_cast<PA_Unichar*>(const_cast<char16_t*>(name.c_str())));
-    if (id > 0) {
-        PA_Variable result = PA_ExecuteMethodByID(id, nullptr, 0);
-        switch (PA_GetVariableKind(result)) {
-            case eVK_Unistring:
-            case eVK_Text: {
-                PA_Unistring u = PA_GetStringVariable(result);
-                text = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
-                break;
-            }
-            case eVK_Real: text = formatNumber(PA_GetRealVariable(result), format); break;
-            case eVK_Longint:
-            case eVK_Integer: text = formatNumber(PA_GetLongintVariable(result), format); break;
-            case eVK_Boolean: text = PA_GetBooleanVariable(result) ? "True" : "False"; break;
-            case eVK_Date: {
-                short d = 0, m = 0, y = 0;
-                PA_GetDateVariable(result, &d, &m, &y);
-                text = formatDate(double(dayNumber(y, m, d)), format);
-                break;
-            }
-            default: break;
-        }
-        PA_ClearVariable(&result);
-    }
-    reportError(withDocument(argL(p, 1), [&](Document& d) { return api::insertReference(d, argL(p, 2), argL(p, 3), argL(p, 4), text); }));
+    Reference r;
+    r.kind = Reference::Kind::Expression;
+    r.expression = argT(p, 5);
+    r.format = argT(p, 6);
+    r.label = "«" + r.expression + "»";
+    r.value = evaluateReference(r);
+    reportError(withDocument(argL(p, 1), [&](Document& d) { return api::insertReference(d, argL(p, 2), argL(p, 3), argL(p, 4), r); }));
 }
 
 void CT_SET_LINES_ATTRIBUTES(P p) {
@@ -1553,7 +1635,7 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
     printDestination(type, path);
     constexpr int32_t kPDFFile = 3;
     if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
-    job.raster = [shared, w = job.pageWidth, h = job.pageHeight](double scale, std::vector<uint8_t>& bgra, int& pw,
+    job.raster = [shared, w = job.pageWidth, h = job.pageHeight](int, double scale, std::vector<uint8_t>& bgra, int& pw,
                                                                   int& ph) {
         Scene scene;
         buildDocumentScene(*shared, scene, sharedMeasurer());
@@ -1566,7 +1648,66 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
 }
 
 void CT_PRINT(P p) { reportError(printAreaImpl(argL(p, 1), argL(p, 2) == 1, argL(p, 3) == 1)); }
-void CT_PRINT_MERGE(P) { reportError(59); }
+// One page per record of the current selection of `table`, with the text references showing
+// that record's values. The area's document is not changed; the current record is restored.
+int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, bool dialog) {
+    if (!onMainThread()) return kErrItemDisabled;
+    if (tableNumber == 0) return kErrItemDisabled;  // the Create Merge Selection dialog is not provided
+    short table = short(tableNumber);
+    if (table < 1 || table > PA_CountTables()) return kErrTable;
+    Document base;
+    double width = 0, height = 0;
+    int32_t err = withDocument(areaRef, [&](Document& d) {
+        Rect unused;
+        if (int32_t e = scopedDocument(d, -2, base, unused)) return e;
+        for (auto& o : base.objects) o.selected = false;
+        base.settings.showValues = 1;
+        width = d.settings.width;
+        height = d.settings.height;
+        return int32_t(kOK);
+    });
+    if (err) return err;
+    PA_long32 count = PA_RecordsInSelection(table);
+    if (count <= 0) return kOK;
+    // PA_SelectedRecordNumber is 0-based (the engine's value); PA_GotoSelectedRecord is 1-based.
+    PA_long32 current = PA_SelectedRecordNumber(table);
+    auto scenes = std::make_shared<std::vector<Scene>>();
+    scenes->reserve(size_t(count));
+    for (PA_long32 i = 1; i <= count; ++i) {
+        PA_GotoSelectedRecord(table, i);
+        Document page = base;
+        std::vector<Reference*> refs;
+        collectReferences(page.objects, refs);
+        for (auto* r : refs) r->value = evaluateReference(*r);
+        Scene scene;
+        buildDocumentScene(page, scene, sharedMeasurer());
+        scenes->push_back(std::move(scene));
+    }
+    if (current >= 0 && current < count) PA_GotoSelectedRecord(table, current + 1);
+
+    host::PrintJob job;
+    job.cancellable = cancellable;
+    job.dialog = dialog;
+    job.pageWidth = width;
+    job.pageHeight = height;
+    job.pageCount = int(scenes->size());
+    if (!exportPDFPages(*scenes, Rect{0, 0, width, height}, job.pdf)) return kErrPicture;
+    int32_t type = 0;
+    std::string path;
+    printDestination(type, path);
+    constexpr int32_t kPDFFile = 3;
+    if (type == kPDFFile && !path.empty()) return writeFile(path, job.pdf) ? kOK : kErrCanceled;
+    job.raster = [scenes, width, height](int page, double scale, std::vector<uint8_t>& bgra, int& pw, int& ph) {
+        if (page < 0 || size_t(page) >= scenes->size()) return false;
+        pw = std::max(1, int(std::ceil(width * scale)));
+        ph = std::max(1, int(std::ceil(height * scale)));
+        bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
+        return renderToPixels((*scenes)[size_t(page)], Rect{0, 0, width, height}, scale, bgra.data(), pw, ph, size_t(pw) * 4);
+    };
+    return host::print(job);
+}
+
+void CT_PRINT_MERGE(P p) { reportError(printMergeImpl(argL(p, 1), argL(p, 2), argL(p, 3) == 1, argL(p, 4) == 1)); }
 
 // =============================================================================================
 // Utilities
@@ -1673,5 +1814,7 @@ bool dispatchCommand(PA_long32 selector, PA_PluginParameters params) {
 int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {
     return printAreaImpl(areaRef, cancellable, dialog);
 }
+
+void refreshReferences(int32_t areaRef) { refreshReferencesImpl(areaRef); }
 
 }  // namespace ct::plugin

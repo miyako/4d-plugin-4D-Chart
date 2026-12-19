@@ -29,7 +29,7 @@ export format, so on-screen and exported output come from one drawing path.
 | 6 | Integrate Dear ImGui | Done on macOS | Menu bar, chart and object toolbars, tooltips, rendered through Skia with the ImGui 1.92+ texture protocol. Shown in a 4D form by `form_test`; Windows open (G1). |
 | 7 | Native text input adapters | Done on macOS; Windows untested | While a text object is edited, macOS routes keys through an `NSTextInputClient` view (composition inline and underlined, candidate window at the caret); Windows subclasses the focused 4D window for IMM32 `WM_IME_COMPOSITION`. The composition never enters the document or undo history (`editor_tests`). |
 | 8 | Editing and undo/redo | Done | Snapshot undo/redo in the core; `serialization_roundtrip_and_undo`, tool4d `test_objects`. |
-| 9 | Legacy command compatibility | Done (1 unsupported) | 114 commands implemented; `CT PRINT MERGE` returns error 59. Matrix: [compatibility.md](compatibility.md). tool4d tests cover every command family. |
+| 9 | Legacy command compatibility | Done | All 115 commands implemented, including live field and expression references (Show Values, 6006) and `CT PRINT MERGE`. Matrix: [compatibility.md](compatibility.md). tool4d tests cover every command family. |
 | 10 | Document persistence | Done | Versioned JSON (`com.4d.chart`, version 1); embedded in PNG `tEXt` and SVG `<metadata>` for picture round trips. |
 | 11 | Image and document export | Done | PNG, JPEG, PDF, SVG via `CT SAVE DOCUMENT`, `CT Area to picture`, `CT Get chart picture`. |
 | 12 | Remaining chart types and 3D | Done | 2.5D projection with rotation/elevation, walls, painter's ordering; 3D column, line, area, surface, triangle, spike. |
@@ -55,7 +55,7 @@ export format, so on-screen and exported output come from one drawing path.
 | G3 | macOS done: `form_test_ime` (with `CT_IME_SELFTEST=1`) sends real key events through the input view, then an input-method composition and commit, in a 4D form. Still to check by hand: typing with the Japanese IME on macOS, and the Windows IMM32 path (Microsoft IME) at 100%/150%. DESIGN §5.2 names TSF; IMM32 messages are what TSF delivers to windows without their own TSF support. |
 | G4 | Done: `test_compiled` (see POC 5), on macOS and Windows CI. |
 | G5 | Production signing. macOS needs the `release-signing` environment and Apple secrets. Windows Artifact Signing needs this repository enrolled in the central signing policy. The signed **Build** workflow is dispatched only with explicit authorization. |
-| G6 | `CT PRINT` and File > Print are done: vector PDF to the macOS print system, printer-resolution raster on Windows, or a PDF file when 4D's print destination is one (tested in tool4d on both platforms through that destination; real printers checked by hand only). Open: `CT PRINT MERGE` and live field references in text objects, Page Setup, printing a form that contains the area (`eAE_PrintBand`), legacy binary document import (needs sample files). |
+| G6 | Done: `CT PRINT`, File > Print, live references and `CT PRINT MERGE` (one page per record). Tested in tool4d through a PDF file destination, which 4D accepts on macOS only; on Windows the print checks are skipped and real printers are checked by hand only. `test_records` runs in a second tool4d with a data file (the runner is dataless). Open: Page Setup, printing a form that contains the area (`eAE_PrintBand`), legacy binary document import (needs sample files). |
 
 ## Checking the area in a real 4D form
 

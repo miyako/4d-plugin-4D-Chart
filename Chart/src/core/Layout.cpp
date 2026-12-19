@@ -1316,7 +1316,7 @@ bool hitTestChart(const Object& o, Point p, TextMeasurer& m, int32_t& partType, 
     return false;
 }
 
-void appendObject(const Object& o, Scene& scene, TextMeasurer& m) {
+void appendObject(const Object& o, Scene& scene, TextMeasurer& m, bool showValues) {
     Rect b = o.bounds.normalized();
     switch (o.type) {
         case ObjectType::Rectangle: {
@@ -1352,7 +1352,7 @@ void appendObject(const Object& o, Scene& scene, TextMeasurer& m) {
             t.kind = DrawOp::Kind::Text;
             t.boxed = true;
             t.rect = b;
-            t.text = o.content;
+            t.text = displayText(o, showValues);
             t.textStyle = o.text;
             t.hAlign = o.text.justification;
             t.object = o.id;
@@ -1370,20 +1370,20 @@ void appendObject(const Object& o, Scene& scene, TextMeasurer& m) {
         }
         case ObjectType::Chart: layoutChart(o, scene, m); break;
         case ObjectType::Group:
-            for (const auto& c : o.children) appendObject(c, scene, m);
+            for (const auto& c : o.children) appendObject(c, scene, m, showValues);
             break;
     }
 }
 
-void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& m) {
-    for (const Object* o : objects) appendObject(*o, scene, m);
+void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& m, bool showValues) {
+    for (const Object* o : objects) appendObject(*o, scene, m, showValues);
 }
 
 void buildDocumentScene(const Document& doc, Scene& scene, TextMeasurer& m, const RenderOptions& options) {
     scene.width = doc.settings.width;
     scene.height = doc.settings.height;
     scene.transparentBackground = options.transparent;
-    for (const auto& o : doc.objects) appendObject(o, scene, m);
+    for (const auto& o : doc.objects) appendObject(o, scene, m, doc.settings.showValues != 0);
     if (options.drawSelection) {
         FillStyle black{kPatternSolid, kBlack};
         for (const auto& o : doc.objects) {

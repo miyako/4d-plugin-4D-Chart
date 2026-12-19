@@ -76,29 +76,31 @@ int32_t print(const PrintJob& job) {
     info.cbSize = sizeof(info);
     info.lpszDocName = title.c_str();
     if (StartDocW(dc, &info) > 0) {
-        if (StartPage(dc) > 0) {
-            // Fit the page into the printable area, keeping the aspect ratio.
-            double dpiX = GetDeviceCaps(dc, LOGPIXELSX), dpiY = GetDeviceCaps(dc, LOGPIXELSY);
-            double printableW = GetDeviceCaps(dc, HORZRES), printableH = GetDeviceCaps(dc, VERTRES);
-            double fit = std::min(1.0, std::min(printableW / (job.pageWidth * dpiX / 72.0),
-                                                printableH / (job.pageHeight * dpiY / 72.0)));
-            double scale = dpiX / 72.0 * fit;
+        // Fit each page into the printable area, keeping the aspect ratio.
+        double dpiX = GetDeviceCaps(dc, LOGPIXELSX), dpiY = GetDeviceCaps(dc, LOGPIXELSY);
+        double printableW = GetDeviceCaps(dc, HORZRES), printableH = GetDeviceCaps(dc, VERTRES);
+        double fit = std::min(1.0, std::min(printableW / (job.pageWidth * dpiX / 72.0),
+                                            printableH / (job.pageHeight * dpiY / 72.0)));
+        double scale = dpiX / 72.0 * fit;
+        int destW = int(job.pageWidth * dpiX / 72.0 * fit), destH = int(job.pageHeight * dpiY / 72.0 * fit);
+        int left = std::max(0, (int(printableW) - destW) / 2);
+        result = 0;
+        for (int page = 0; page < job.pageCount && result == 0; ++page) {
             std::vector<uint8_t> pixels;
             int w = 0, h = 0;
-            if (job.raster(scale, pixels, w, h) && w > 0 && h > 0) {
-                BITMAPINFO bi{};
-                bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-                bi.bmiHeader.biWidth = w;
-                bi.bmiHeader.biHeight = -h;
-                bi.bmiHeader.biPlanes = 1;
-                bi.bmiHeader.biBitCount = 32;
-                bi.bmiHeader.biCompression = BI_RGB;
-                int destW = int(job.pageWidth * dpiX / 72.0 * fit), destH = int(job.pageHeight * dpiY / 72.0 * fit);
-                int left = std::max(0, (int(printableW) - destW) / 2);
-                StretchDIBits(dc, left, 0, destW, destH, 0, 0, w, h, pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
-                result = 0;
+            if (StartPage(dc) <= 0 || !job.raster(page, scale, pixels, w, h) || w <= 0 || h <= 0) {
+                result = 59;
+                break;
             }
-            EndPage(dc);
+            BITMAPINFO bi{};
+            bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+            bi.bmiHeader.biWidth = w;
+            bi.bmiHeader.biHeight = -h;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = BI_RGB;
+            StretchDIBits(dc, left, 0, destW, destH, 0, 0, w, h, pixels.data(), &bi, DIB_RGB_COLORS, SRCCOPY);
+            if (EndPage(dc) <= 0) result = 59;
         }
         if (result == 0) EndDoc(dc);
         else AbortDoc(dc);

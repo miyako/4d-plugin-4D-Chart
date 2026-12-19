@@ -2,6 +2,12 @@
 <!DOCTYPE base SYSTEM "http://www.4d.com/dtd/2007/base.dtd" >
 <base name="Chart" uuid="971D1B8CE2364B16AD638696E41CA549" collation_locale="en-gb">
     <schema name="DEFAULT_SCHEMA"/>
+    <table name="Sales" uuid="5A1E5000000000000000000000000001" id="1">
+        <field name="ID" uuid="5A1E5000000000000000000000000101" type="4" unique="true" autosequence="true" not_null="true" id="1"/>
+        <field name="region" uuid="5A1E5000000000000000000000000102" type="10" limiting_length="80" id="2"/>
+        <field name="amount" uuid="5A1E5000000000000000000000000103" type="6" id="3"/>
+        <primary_key field_name="ID" field_uuid="5A1E5000000000000000000000000101"/>
+    </table>
     <base_extra>
         <journal_file journal_file_enabled="false"/>
     </base_extra>

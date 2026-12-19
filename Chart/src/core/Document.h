@@ -234,6 +234,21 @@ struct ChartSpec {
     void ensureSeriesStyles();
 };
 
+// A live reference in a text object (CT INSERT FIELD, CT INSERT EXPRESSION). The object's content
+// holds one private-use character, kReferenceBase + index, where the reference appears; it shows
+// its label in Show References mode and its last evaluated value in Show Values mode. Values are
+// refreshed by the plugin layer in a 4D process, never while rendering.
+struct Reference {
+    enum class Kind { Field = 1, Expression = 2 };
+    Kind kind = Kind::Field;
+    int32_t table = 0, field = 0;
+    std::string expression;  // method name
+    std::string format;
+    std::string label;       // e.g. «[Sales]Amount»
+    std::string value;       // last evaluated value
+};
+constexpr uint32_t kReferenceBase = 0xE000;
+
 struct Object {
     ObjectId id = 0;
     ObjectType type = ObjectType::Rectangle;
@@ -246,6 +261,7 @@ struct Object {
     double corner = 0;
     int32_t arrow = 0;  // 0 none, 1 start, 2 end, 3 both
     std::string content;                 // text objects, UTF-8
+    std::vector<Reference> references;   // live references in content (text objects)
     std::vector<Point> points;           // polygons and lines (absolute)
     std::vector<uint8_t> image;          // encoded picture bytes (PNG/JPEG/...)
     int32_t imageWidth = 0, imageHeight = 0;
@@ -262,6 +278,11 @@ struct Object {
     void resizeTo(double width, double height);
 };
 
+// The text an object shows: content with each reference replaced by its value or its label.
+// The second form maps a slice of the object's content (for caret placement).
+std::string displayText(const Object& object, bool values);
+std::string displayText(const std::string& content, const Object& object, bool values);
+
 struct DocumentSettings {
     double width = 588, height = 768;
     std::map<int32_t, int32_t> display{{1, 1}, {2, 1}, {3, 1}, {6, 1}, {9, 0}};
@@ -270,6 +291,7 @@ struct DocumentSettings {
     int32_t expertMode = 0;
     std::set<int32_t> expertDisabled;
     int32_t eventFilter = 0;
+    int32_t showValues = 0;  // 6006: text references show their values (1) or their labels (0)
     std::map<int32_t, int32_t> areaProperties;
     TextStyle defaultText;
     LineStyle defaultLine;

@@ -151,8 +151,12 @@ void deliverEvents(AreaView& v) {
                 reportError(printArea(v.area->id, true, true));
                 continue;
             }
-            std::lock_guard<std::mutex> lock(v.area->mutex);
-            api::doCommand(*v.area, c);
+            int32_t err;
+            {
+                std::lock_guard<std::mutex> lock(v.area->mutex);
+                err = api::doCommand(*v.area, c);
+            }
+            if (!err && c == api::kCommandShowValues) refreshReferences(v.area->id);
         }
     }
 }
@@ -450,6 +454,10 @@ void areaEvent(PA_PluginParameters params) {
                               api::menuStatus(a, 2006).available, api::menuStatus(a, 2009).available);
             break;
         }
+        case eAE_LoadRecord:
+            refreshReferences(v->area->id);
+            redraw = true;
+            break;
         case eAE_Idle:
         case eAE_EndExecutionCycle:
             break;
