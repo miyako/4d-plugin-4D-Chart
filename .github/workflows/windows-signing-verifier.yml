@@ -1,0 +1,41 @@
+name: Windows signing verifier
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build unsigned binary
+        shell: pwsh
+        run: ./tools/build-windows.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: unsigned
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            Chart/Chart-test/Plugins/Chart/Contents/Windows64/Chart.4DX
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+  sign:
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.build.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.build.outputs.artifact-digest }}

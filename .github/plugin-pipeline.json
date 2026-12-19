@@ -2,7 +2,8 @@
   "build_dir": "Chart/build",
   "bundle_identifier": "com.4d.chart",
   "consumer_workflows": [
-    "canonical-checks.yml"
+    "canonical-checks.yml",
+    "windows-signing-verifier.yml"
   ],
   "dependencies": {
     "allowed_licenses": [
