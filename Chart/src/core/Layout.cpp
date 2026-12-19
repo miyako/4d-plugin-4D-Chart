@@ -1,0 +1,1405 @@
+// Document and chart layout: converts the document model into a renderer-independent Scene.
+#include "Format.h"
+#include "Scene.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numeric>
+
+namespace ct {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+
+// --------------------------------------------------------------------------------------------
+// UTF-8 helpers
+
+size_t nextCodepoint(const std::string& s, size_t i) {
+    if (i >= s.size()) return s.size();
+    unsigned char c = (unsigned char)s[i];
+    size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+    return std::min(s.size(), i + n);
+}
+
+Color shade(Color c, double factor) {
+    auto f = [factor](int v) { return std::clamp(int(std::lround(v * factor)), 0, 255); };
+    return makeColor(f(red(c)), f(green(c)), f(blue(c)));
+}
+
+Color tint(Color c, double amount) {
+    auto f = [amount](int v) { return std::clamp(int(std::lround(v + (255 - v) * amount)), 0, 255); };
+    return makeColor(f(red(c)), f(green(c)), f(blue(c)));
+}
+
+DrawOp textOp(const std::string& text, const TextStyle& style, Point anchor, int hAlign, int vAlign,
+              double rotation, ObjectId id, int32_t partType, int32_t partSpecifics) {
+    DrawOp op;
+    op.kind = DrawOp::Kind::Text;
+    op.text = text;
+    op.textStyle = style;
+    op.anchor = anchor;
+    op.hAlign = hAlign;
+    op.vAlign = vAlign;
+    op.rotation = rotation;
+    op.object = id;
+    op.partType = partType;
+    op.partSpecifics = partSpecifics;
+    return op;
+}
+
+DrawOp rectOp(const Rect& r, const FillStyle* fill, const LineStyle* stroke, ObjectId id, int32_t pt = 0,
+              int32_t ps = 0) {
+    DrawOp op;
+    op.kind = DrawOp::Kind::Rect;
+    op.rect = r;
+    if (fill && fill->pattern != kPatternNone) {
+        op.hasFill = true;
+        op.fill = *fill;
+    }
+    if (stroke && stroke->pattern != kPatternNone && stroke->width > 0) {
+        op.hasStroke = true;
+        op.stroke = *stroke;
+    }
+    op.object = id;
+    op.partType = pt;
+    op.partSpecifics = ps;
+    return op;
+}
+
+DrawOp polyOp(const std::vector<Point>& pts, bool closed, const FillStyle* fill, const LineStyle* stroke,
+              ObjectId id, int32_t pt = 0, int32_t ps = 0) {
+    DrawOp op;
+    op.kind = DrawOp::Kind::Path;
+    for (size_t i = 0; i < pts.size(); ++i)
+        op.path.push_back({i == 0 ? PathCommand::Move : PathCommand::Line, pts[i]});
+    if (closed) op.path.push_back({PathCommand::Close, {}});
+    if (fill && fill->pattern != kPatternNone) {
+        op.hasFill = true;
+        op.fill = *fill;
+    }
+    if (stroke && stroke->pattern != kPatternNone && stroke->width > 0) {
+        op.hasStroke = true;
+        op.stroke = *stroke;
+    }
+    op.object = id;
+    op.partType = pt;
+    op.partSpecifics = ps;
+    return op;
+}
+
+DrawOp lineOp(Point a, Point b, const LineStyle& s, ObjectId id, int32_t pt = 0, int32_t ps = 0) {
+    DrawOp op;
+    op.kind = DrawOp::Kind::Line;
+    op.a = a;
+    op.b = b;
+    op.hasStroke = s.pattern != kPatternNone && s.width > 0;
+    op.stroke = s;
+    op.object = id;
+    op.partType = pt;
+    op.partSpecifics = ps;
+    return op;
+}
+
+// --------------------------------------------------------------------------------------------
+// Chart context
+
+struct Axis {
+    double min = 0, max = 1, major = 1, minor = 0;
+    bool reverse = false;
+    bool isDate = false;
+    double map(double v, double from, double to) const {
+        double t = (max == min) ? 0 : (v - min) / (max - min);
+        if (reverse) t = 1 - t;
+        return from + (to - from) * t;
+    }
+};
+
+std::vector<double> ticks(const Axis& a, double step) {
+    std::vector<double> out;
+    if (!(step > 0) || !std::isfinite(step)) return out;
+    double first = std::ceil(a.min / step - 1e-9) * step;
+    for (double v = first; v <= a.max + step * 1e-9 && out.size() < 500; v += step) out.push_back(v);
+    return out;
+}
+
+struct Ctx {
+    const Object& obj;
+    const ChartSpec& c;
+    Scene& scene;
+    TextMeasurer& m;
+    Rect bounds;
+    Rect plot;
+    ObjectId id;
+    int nc, ns;
+};
+
+std::string seriesName(const ChartSpec& c, int s) {
+    if (s >= 0 && s < c.data.seriesCount()) return c.data.series[size_t(s)];
+    return "";
+}
+
+std::string categoryName(const ChartSpec& c, int i) {
+    if (i < 0 || i >= c.data.categoryCount()) return "";
+    const auto& axis = c.axes[0];
+    if (c.data.categoryKind == ChartData::Kind::Date && size_t(i) < c.data.categoryValues.size())
+        return formatDate(c.data.categoryValues[size_t(i)], axis.labelFormat);
+    if (c.data.categoryKind == ChartData::Kind::Number && size_t(i) < c.data.categoryValues.size() &&
+        !axis.labelFormat.empty())
+        return formatNumber(c.data.categoryValues[size_t(i)], axis.labelFormat);
+    return c.data.categories[size_t(i)];
+}
+
+std::string valueLabel(const ChartSpec& c, double v, bool dateAxis = false) {
+    const auto& fmt = c.axes[2].labelFormat;
+    if (dateAxis || c.data.valuesAreDates) return formatDate(v, fmt);
+    return formatNumber(v, fmt);
+}
+
+const SeriesStyle& seriesStyle(const ChartSpec& c, int i) {
+    static const SeriesStyle fallback;
+    if (c.series.empty()) return fallback;
+    return c.series[size_t(i) % c.series.size()];
+}
+
+std::vector<std::string> legendItems(const ChartSpec& c) {
+    std::vector<std::string> items;
+    bool pie = c.type == kPie;
+    int n = pie ? c.data.categoryCount() : c.data.seriesCount();
+    for (int i = 0; i < n; ++i) {
+        auto it = c.legend.texts.find(i + 1);
+        items.push_back(it != c.legend.texts.end() ? it->second : (pie ? categoryName(c, i) : seriesName(c, i)));
+    }
+    if (c.legend.reverseOrder) std::reverse(items.begin(), items.end());
+    return items;
+}
+
+// Text drawn with an orientation code: 0 normal, 1 vertical (stacked), 2 rotated right, 3 rotated left.
+void orientedText(Ctx& x, const std::string& text, const TextStyle& st, Point at, int orientation, int pt,
+                  int ps, int hAlign = 1, int vAlign = 1) {
+    if (text.empty()) return;
+    if (orientation == 1) {
+        std::vector<std::string> chars;
+        for (size_t i = 0; i < text.size();) {
+            size_t j = nextCodepoint(text, i);
+            chars.push_back(text.substr(i, j - i));
+            i = j;
+        }
+        double lh = x.m.lineHeight(st);
+        double y = at.y - lh * (double(chars.size()) - 1) / 2;
+        for (const auto& ch : chars) {
+            x.scene.add(textOp(ch, st, {at.x, y}, 1, 1, 0, x.id, pt, ps));
+            y += lh;
+        }
+        return;
+    }
+    double rot = orientation == 2 ? -90 : orientation == 3 ? 90 : 0;
+    x.scene.add(textOp(text, st, at, hAlign, vAlign, rot, x.id, pt, ps));
+}
+
+double orientedExtent(Ctx& x, const std::string& text, const TextStyle& st, int orientation, bool horizontal) {
+    if (text.empty()) return 0;
+    double w = x.m.width(text, st), h = x.m.lineHeight(st);
+    if (orientation == 1) {
+        double n = double(utf8Length(text));
+        return horizontal ? h * n : w / std::max(1.0, n) * 1.4;
+    }
+    bool rotated = orientation == 2 || orientation == 3;
+    return horizontal ? (rotated ? w : h) : (rotated ? h : w);
+}
+
+// --------------------------------------------------------------------------------------------
+// Legend
+
+Rect layoutLegend(Ctx& x, Rect& avail, bool draw) {
+    const auto& L = x.c.legend;
+    if (!L.display) return {};
+    auto items = legendItems(x.c);
+    if (items.empty()) return {};
+    double lh = x.m.lineHeight(L.text), key = std::max(8.0, L.text.size * 0.9), pad = 4;
+    double itemW = 0;
+    for (const auto& s : items) itemW = std::max(itemW, x.m.width(s, L.text));
+    itemW += key + pad * 2;
+    bool vertical = L.orientation == 1;
+    double w = vertical ? itemW + pad * 2 : (itemW + pad) * double(items.size()) + pad;
+    double h = vertical ? lh * double(items.size()) + pad * 2 : lh + pad * 2;
+    w = std::min(w, std::max(20.0, avail.width()));
+    h = std::min(h, std::max(12.0, avail.height()));
+    Rect r;
+    double gap = 6;
+    switch (L.location) {
+        case 0: r = {x.bounds.l + L.hOffset, x.bounds.t + L.vOffset, x.bounds.l + L.hOffset + w, x.bounds.t + L.vOffset + h}; break;
+        case 1: r = {avail.l, avail.t, avail.l + w, avail.t + h}; avail.l += w + gap; break;
+        case 2: r = {avail.l, avail.b - h, avail.l + w, avail.b}; avail.l += w + gap; break;
+        case 3: r = {avail.r - w, avail.t, avail.r, avail.t + h}; avail.r -= w + gap; break;
+        case 4: r = {avail.r - w, avail.b - h, avail.r, avail.b}; avail.r -= w + gap; break;
+        case 5: r = {avail.l, (avail.t + avail.b - h) / 2, avail.l + w, (avail.t + avail.b + h) / 2}; avail.l += w + gap; break;
+        case 7: r = {(avail.l + avail.r - w) / 2, avail.t, (avail.l + avail.r + w) / 2, avail.t + h}; avail.t += h + gap; break;
+        case 8: r = {(avail.l + avail.r - w) / 2, avail.b - h, (avail.l + avail.r + w) / 2, avail.b}; avail.b -= h + gap; break;
+        default: r = {avail.r - w, (avail.t + avail.b - h) / 2, avail.r, (avail.t + avail.b + h) / 2}; avail.r -= w + gap; break;
+    }
+    if (!draw) return r;
+    x.scene.add(rectOp(r, &L.fill, &L.line, x.id, kPartLegend, 0));
+    bool pie = x.c.type == kPie;
+    bool lineKey = x.c.type == kLine || x.c.type == kXY || x.c.type == kPolar || x.c.type == k3DLine;
+    for (size_t i = 0; i < items.size(); ++i) {
+        size_t index = L.reverseOrder ? items.size() - 1 - i : i;
+        const SeriesStyle& st = seriesStyle(x.c, int(index));
+        double cx = vertical ? r.l + pad : r.l + pad + double(i) * (itemW + pad);
+        double cy = vertical ? r.t + pad + double(i) * lh : r.t + pad;
+        double keyX = L.reverseKey ? cx + itemW - pad - key : cx;
+        double textX = L.reverseKey ? cx : cx + key + pad;
+        Rect k{keyX, cy + (lh - key) / 2, keyX + key, cy + (lh + key) / 2};
+        int32_t spec = int32_t(index + 1) * 100;
+        if (lineKey && !pie) {
+            LineStyle ls = st.line;
+            x.scene.add(lineOp({k.l, (k.t + k.b) / 2}, {k.r, (k.t + k.b) / 2}, ls, x.id, kPartSeries, spec));
+        } else {
+            LineStyle border{kPatternSolid, shade(st.fill.color, 0.6), 0.5};
+            x.scene.add(rectOp(k, &st.fill, &border, x.id, kPartSeries, spec));
+        }
+        x.scene.add(textOp(items[i], L.text, {textX, cy + lh / 2}, 0, 1, 0, x.id, kPartLegend, 0));
+    }
+    return r;
+}
+
+// --------------------------------------------------------------------------------------------
+// Axis titles reserve space and are drawn around the plot.
+
+struct TitleBox {
+    int axis;
+    int position;
+    double extent;
+};
+
+void reserveTitles(Ctx& x, Rect& avail, std::vector<TitleBox>& boxes) {
+    for (int a = 0; a < 3; ++a) {
+        const auto& ax = x.c.axes[size_t(a)];
+        if (ax.titlePosition <= 0 || ax.title.empty()) continue;
+        bool vertical = ax.titlePosition == 2 || ax.titlePosition == 4;
+        double e = orientedExtent(x, ax.title, ax.titleText, ax.titleOrientation, !vertical) + 4;
+        if (vertical) e = orientedExtent(x, ax.title, ax.titleText, ax.titleOrientation, false) + 4;
+        switch (ax.titlePosition) {
+            case 1: avail.t += e; break;
+            case 2: avail.l += e; break;
+            case 3: avail.b -= e; break;
+            case 4: avail.r -= e; break;
+        }
+        boxes.push_back({a, ax.titlePosition, e});
+    }
+}
+
+void drawTitles(Ctx& x, const Rect& outer, const std::vector<TitleBox>& boxes) {
+    double top = outer.t, left = outer.l, bottom = outer.b, right = outer.r;
+    for (const auto& b : boxes) {
+        const auto& ax = x.c.axes[size_t(b.axis)];
+        Point at;
+        switch (b.position) {
+            case 1: at = {(x.plot.l + x.plot.r) / 2, top + b.extent / 2}; top += b.extent; break;
+            case 2: at = {left + b.extent / 2, (x.plot.t + x.plot.b) / 2}; left += b.extent; break;
+            case 3: at = {(x.plot.l + x.plot.r) / 2, bottom - b.extent / 2}; bottom -= b.extent; break;
+            default: at = {right - b.extent / 2, (x.plot.t + x.plot.b) / 2}; right -= b.extent; break;
+        }
+        orientedText(x, ax.title, ax.titleText, at, ax.titleOrientation, kPartTitle, b.axis);
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Scales
+
+void dataRange(const ChartSpec& c, int stacked, double& lo, double& hi) {
+    lo = 0;
+    hi = 0;
+    bool any = false;
+    int nc = c.data.categoryCount(), ns = c.data.seriesCount();
+    if (stacked == 2) {
+        lo = 0;
+        hi = 100;
+        return;
+    }
+    for (int i = 0; i < nc; ++i) {
+        double pos = 0, neg = 0;
+        for (int s = 0; s < ns; ++s) {
+            if (!c.data.has(s, i)) continue;
+            double v = c.data.value(s, i);
+            if (stacked == 1) {
+                (v >= 0 ? pos : neg) += v;
+            } else {
+                if (!any) lo = hi = v;
+                lo = std::min(lo, v);
+                hi = std::max(hi, v);
+                any = true;
+            }
+        }
+        if (stacked == 1) {
+            if (!any) lo = neg, hi = pos;
+            lo = std::min(lo, neg);
+            hi = std::max(hi, pos);
+            any = true;
+        }
+    }
+}
+
+Axis valueAxis(const ChartSpec& c, int stacked, bool includeZero, int axisIndex = 2) {
+    Axis a;
+    const auto& spec = c.axes[size_t(axisIndex)];
+    double lo, hi;
+    dataRange(c, stacked, lo, hi);
+    if (includeZero) {
+        lo = std::min(lo, 0.0);
+        hi = std::max(hi, 0.0);
+    }
+    double nmin, nmax, nmajor;
+    niceScale(lo, hi, 6, nmin, nmax, nmajor);
+    a.min = spec.scale.minAuto ? nmin : spec.scale.minimum;
+    a.max = spec.scale.maxAuto ? nmax : spec.scale.maximum;
+    if (a.max <= a.min) a.max = a.min + 1;
+    a.major = spec.scale.majorAuto ? nmajor : spec.scale.major;
+    if (!(a.major > 0) || (a.max - a.min) / a.major > 200) a.major = nmajor;
+    a.minor = spec.scale.minorAuto ? a.major / 5 : spec.scale.minor;
+    if (!(a.minor > 0) || (a.max - a.min) / a.minor > 1000) a.minor = 0;
+    a.reverse = spec.reverse != 0;
+    a.isDate = c.data.valuesAreDates;
+    return a;
+}
+
+Axis xAxisNumeric(const ChartSpec& c) {
+    Axis a;
+    const auto& spec = c.axes[0];
+    double lo = 0, hi = 1;
+    bool any = false;
+    for (size_t i = 0; i < c.data.categoryValues.size(); ++i) {
+        double v = c.data.categoryValues[i];
+        if (!any) lo = hi = v;
+        lo = std::min(lo, v);
+        hi = std::max(hi, v);
+        any = true;
+    }
+    if (!any) {
+        lo = 1;
+        hi = std::max(1, c.data.categoryCount());
+    }
+    a.isDate = c.data.categoryKind == ChartData::Kind::Date;
+    if (a.isDate) {
+        const auto& d = spec.dateScale;
+        a.min = d.minAuto ? lo : d.minimum;
+        a.max = d.maxAuto ? hi : d.maximum;
+        if (a.max <= a.min) a.max = a.min + 1;
+        double nmin, nmax, nmajor;
+        niceScale(a.min, a.max, 6, nmin, nmax, nmajor);
+        double unit = d.majorType == 2 ? 30.4375 : d.majorType == 3 ? 365.25 : d.majorType == 4 ? 7 : 1;
+        a.major = d.majorAuto ? std::max(1.0, nmajor) : std::max(1.0, d.majorIncrement * unit);
+        a.minor = 0;
+    } else {
+        double nmin, nmax, nmajor;
+        niceScale(lo, hi, 6, nmin, nmax, nmajor);
+        a.min = spec.scale.minAuto ? nmin : spec.scale.minimum;
+        a.max = spec.scale.maxAuto ? nmax : spec.scale.maximum;
+        if (a.max <= a.min) a.max = a.min + 1;
+        a.major = spec.scale.majorAuto ? nmajor : spec.scale.major;
+        if (!(a.major > 0) || (a.max - a.min) / a.major > 200) a.major = nmajor;
+        a.minor = spec.scale.minorAuto ? a.major / 5 : spec.scale.minor;
+        if (!(a.minor > 0) || (a.max - a.min) / a.minor > 1000) a.minor = 0;
+    }
+    a.reverse = spec.reverse != 0;
+    return a;
+}
+
+double categoryX(const ChartSpec& c, int i) {
+    if (size_t(i) < c.data.categoryValues.size() && c.data.categoryKind != ChartData::Kind::Text)
+        return c.data.categoryValues[size_t(i)];
+    return double(i + 1);
+}
+
+void tickMark(Ctx& x, Point p, bool horizontalAxis, int kind, double len, const LineStyle& ls, int axis) {
+    if (kind <= 0) return;
+    double in = (kind == 1 || kind == 3) ? len : 0, out = (kind == 2 || kind == 3) ? len : 0;
+    if (horizontalAxis) x.scene.add(lineOp({p.x, p.y - in}, {p.x, p.y + out}, ls, x.id, kPartAxis, axis));
+    else x.scene.add(lineOp({p.x - out, p.y}, {p.x + in, p.y}, ls, x.id, kPartAxis, axis));
+}
+
+// Value (numeric) axis along the plot edge. `vertical` means the axis runs vertically.
+void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double crossAt, bool grid = true) {
+    const auto& spec = x.c.axes[size_t(axisIndex)];
+    const Rect& p = x.plot;
+    if (grid && spec.minorGrid && a.minor > 0)
+        for (double v : ticks(a, a.minor)) {
+            if (vertical) { double y = a.map(v, p.b, p.t); x.scene.add(lineOp({p.l, y}, {p.r, y}, spec.minorGridLine, x.id, kPartMinorGrid, axisIndex)); }
+            else { double xx = a.map(v, p.l, p.r); x.scene.add(lineOp({xx, p.t}, {xx, p.b}, spec.minorGridLine, x.id, kPartMinorGrid, axisIndex)); }
+        }
+    if (grid && spec.majorGrid)
+        for (double v : ticks(a, a.major)) {
+            if (vertical) { double y = a.map(v, p.b, p.t); x.scene.add(lineOp({p.l, y}, {p.r, y}, spec.majorGridLine, x.id, kPartMajorGrid, axisIndex)); }
+            else { double xx = a.map(v, p.l, p.r); x.scene.add(lineOp({xx, p.t}, {xx, p.b}, spec.majorGridLine, x.id, kPartMajorGrid, axisIndex)); }
+        }
+    // Axis line
+    if (vertical) x.scene.add(lineOp({crossAt, p.t}, {crossAt, p.b}, spec.line, x.id, kPartAxis, axisIndex));
+    else x.scene.add(lineOp({p.l, crossAt}, {p.r, crossAt}, spec.line, x.id, kPartAxis, axisIndex));
+    if (a.minor > 0)
+        for (double v : ticks(a, a.minor)) {
+            Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
+            tickMark(x, pt, !vertical, spec.minorTick, 2.5, spec.line, axisIndex);
+        }
+    for (double v : ticks(a, a.major)) {
+        Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
+        tickMark(x, pt, !vertical, spec.majorTick, 4, spec.line, axisIndex);
+        if (spec.labelPosition == 0) continue;
+        std::string label = a.isDate ? formatDate(v, spec.labelFormat) : formatNumber(v, spec.labelFormat);
+        if (vertical) orientedText(x, label, spec.labelText, {p.l - 6, pt.y}, spec.labelOrientation, kPartLabel, axisIndex, 2, 1);
+        else orientedText(x, label, spec.labelText, {pt.x, p.b + 4}, spec.labelOrientation, kPartLabel, axisIndex, 1, 0);
+    }
+}
+
+double maxLabelExtent(Ctx& x, const std::vector<std::string>& labels, const TextStyle& st, int orientation, bool horizontal) {
+    double e = 0;
+    for (const auto& s : labels) e = std::max(e, orientedExtent(x, s, st, orientation, horizontal));
+    return e;
+}
+
+std::vector<std::string> valueTickLabels(const Axis& a, const AxisSpec& spec) {
+    std::vector<std::string> out;
+    for (double v : ticks(a, a.major))
+        out.push_back(a.isDate ? formatDate(v, spec.labelFormat) : formatNumber(v, spec.labelFormat));
+    return out;
+}
+
+// --------------------------------------------------------------------------------------------
+// Value labels for data points
+
+std::string dataLabel(const ChartSpec& c, int s, int i) {
+    double v = c.data.value(s, i);
+    double total = 0;
+    if (c.type == kPie) {
+        for (int k = 0; k < c.data.categoryCount(); ++k)
+            if (c.data.has(s, k)) total += std::fabs(c.data.value(s, k));
+    } else {
+        for (int k = 0; k < c.data.seriesCount(); ++k)
+            if (c.data.has(k, i)) total += std::fabs(c.data.value(k, i));
+    }
+    std::string value = c.data.valuesAreDates ? formatDate(v, c.values.format) : formatNumber(v, c.values.format);
+    std::string pct = formatNumber(total != 0 ? std::fabs(v) / total : 0, "0%");
+    std::string cat = categoryName(c, i);
+    switch (c.values.display) {
+        case 2: return pct;
+        case 3: return cat;
+        case 4: return value + " (" + pct + ")";
+        case 5: return cat + " (" + pct + ")";
+        default: return value;
+    }
+}
+
+void pointLabel(Ctx& x, int s, int i, const Rect& bar, bool vertical) {
+    int pos = x.c.values.position;
+    if (pos <= 0) return;
+    const TextStyle& st = seriesStyle(x.c, s).valueText;
+    std::string text = dataLabel(x.c, s, i);
+    double lh = x.m.lineHeight(st);
+    Point at{(bar.l + bar.r) / 2, (bar.t + bar.b) / 2};
+    int va = 1;
+    if (vertical) {
+        switch (pos) {
+            case 1: at.y = bar.t - 2; va = 2; break;
+            case 2: at.y = bar.b + 2; va = 0; break;
+            case 3: at.y = bar.t + 2; va = 0; break;
+            case 5: at.y = bar.b - 2; va = 2; break;
+            case 8: at.x = bar.l - 2; break;
+            case 9: at.x = bar.r + 2; break;
+            case 10: at.y = bar.b + lh; break;
+            default: break;
+        }
+    } else {
+        switch (pos) {
+            case 1: at.x = bar.r + 2 + x.m.width(text, st) / 2; break;
+            case 2: at.x = bar.l - 2 - x.m.width(text, st) / 2; break;
+            case 3: at.x = bar.r - 2 - x.m.width(text, st) / 2; break;
+            case 5: at.x = bar.l + 2 + x.m.width(text, st) / 2; break;
+            default: break;
+        }
+    }
+    orientedText(x, text, st, at, x.c.values.orientation, kPartValueLabels, (s + 1) * 100, 1, va);
+}
+
+// --------------------------------------------------------------------------------------------
+// 2D category charts: area, column, picture, line, scatter
+
+void layoutCategoryChart(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    bool horizontal = c.option(1, 0) == 1;
+    int stacked = c.option(2, 0);
+    if (c.type == kXY || c.type == kPolar || c.type == kPie) stacked = 0;
+    bool includeZero = c.type == kColumn || c.type == kArea || c.type == kPictureChart;
+    Axis va = valueAxis(c, stacked, includeZero);
+    const auto& catSpec = c.axes[0];
+    const auto& valSpec = c.axes[2];
+
+    std::vector<std::string> catLabels;
+    for (int i = 0; i < x.nc; ++i) catLabels.push_back(categoryName(c, i));
+    auto valLabels = valueTickLabels(va, valSpec);
+    double catExtent = catSpec.labelPosition ? maxLabelExtent(x, catLabels, catSpec.labelText, catSpec.labelOrientation, horizontal) + 6 : 0;
+    double valExtent = valSpec.labelPosition ? maxLabelExtent(x, valLabels, valSpec.labelText, valSpec.labelOrientation, !horizontal) + 8 : 0;
+    double depthH = c.depthH, depthV = c.depthV;
+    Rect plot = avail;
+    if (horizontal) {
+        plot.l += catExtent;
+        plot.b -= valExtent;
+    } else {
+        plot.l += valExtent;
+        plot.b -= catExtent;
+    }
+    plot.r -= std::max(0.0, depthH);
+    plot.t += std::max(0.0, depthV);
+    plot.r = std::max(plot.r, plot.l + 10);
+    plot.b = std::max(plot.b, plot.t + 10);
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = plot;
+
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+
+    // Value axis (with grid). In horizontal orientation values run along x.
+    double zeroPos = horizontal ? va.map(std::clamp(0.0, va.min, va.max), plot.l, plot.r)
+                                : va.map(std::clamp(0.0, va.min, va.max), plot.b, plot.t);
+    if (horizontal) drawValueAxis(x, va, false, 2, plot.b);
+    else drawValueAxis(x, va, true, 2, plot.l);
+
+    // Category axis
+    int n = std::max(1, x.nc);
+    double slot = (horizontal ? plot.height() : plot.width()) / n;
+    auto slotStart = [&](int i) {
+        int k = catSpec.reverse ? n - 1 - i : i;
+        return horizontal ? plot.b - slot * (k + 1) : plot.l + slot * k;
+    };
+    double catLine = includeZero ? zeroPos : (horizontal ? plot.l : plot.b);
+    if (catSpec.location != 0) {
+        Axis ca = va;
+        catLine = horizontal ? ca.map(catSpec.location, plot.l, plot.r) : ca.map(catSpec.location, plot.b, plot.t);
+    }
+    if (catSpec.majorGrid)
+        for (int i = 0; i <= n; ++i) {
+            double p = horizontal ? plot.b - slot * i : plot.l + slot * i;
+            if (horizontal) x.scene.add(lineOp({plot.l, p}, {plot.r, p}, catSpec.majorGridLine, x.id, kPartMajorGrid, 0));
+            else x.scene.add(lineOp({p, plot.t}, {p, plot.b}, catSpec.majorGridLine, x.id, kPartMajorGrid, 0));
+        }
+    if (horizontal) x.scene.add(lineOp({catLine, plot.t}, {catLine, plot.b}, catSpec.line, x.id, kPartAxis, 0));
+    else x.scene.add(lineOp({plot.l, catLine}, {plot.r, catLine}, catSpec.line, x.id, kPartAxis, 0));
+    for (int i = 0; i < n; ++i) {
+        double s0 = slotStart(i);
+        double mid = horizontal ? s0 + slot / 2 : s0 + slot / 2;
+        Point tick = horizontal ? Point{catLine, s0} : Point{s0, catLine};
+        tickMark(x, tick, !horizontal, catSpec.majorTick, 4, catSpec.line, 0);
+        if (catSpec.labelPosition && i < x.nc) {
+            if (horizontal) orientedText(x, catLabels[size_t(i)], catSpec.labelText, {plot.l - 6, mid}, catSpec.labelOrientation, kPartLabel, 0, 2, 1);
+            else orientedText(x, catLabels[size_t(i)], catSpec.labelText, {mid, plot.b + 4}, catSpec.labelOrientation, kPartLabel, 0, 1, 0);
+        }
+    }
+
+    auto valPos = [&](double v) { return horizontal ? va.map(v, plot.l, plot.r) : va.map(v, plot.b, plot.t); };
+    auto catMid = [&](int i) { return slotStart(i) + slot / 2; };
+    auto pt = [&](int i, double v) { return horizontal ? Point{valPos(v), catMid(i)} : Point{catMid(i), valPos(v)}; };
+
+    // Stacking helpers
+    std::vector<double> posBase(size_t(x.nc), 0), negBase(size_t(x.nc), 0), totals(size_t(x.nc), 0);
+    for (int i = 0; i < x.nc; ++i)
+        for (int s = 0; s < x.ns; ++s)
+            if (c.data.has(s, i)) totals[size_t(i)] += std::fabs(c.data.value(s, i));
+    auto stackedValue = [&](int s, int i, double& base) {
+        double v = c.data.has(s, i) ? c.data.value(s, i) : 0;
+        if (stacked == 2 && totals[size_t(i)] != 0) v = v / totals[size_t(i)] * 100;
+        double& b = v >= 0 ? posBase[size_t(i)] : negBase[size_t(i)];
+        base = b;
+        b += v;
+        return base + v;
+    };
+
+    if (c.type == kColumn || c.type == kPictureChart) {
+        double overlap = std::clamp(c.option(3, 0), 0, 100) / 100.0;
+        double gap = std::clamp(c.option(4, 30), 0, 100) / 100.0;
+        double groupWidth = slot / (1 + gap);
+        int bars = stacked ? 1 : std::max(1, x.ns);
+        double barWidth = groupWidth / (bars - (bars - 1) * overlap);
+        for (int s = 0; s < x.ns; ++s) {
+            const SeriesStyle& st = seriesStyle(c, s);
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i)) continue;
+                double lo, hi;
+                if (stacked) {
+                    double base;
+                    hi = stackedValue(s, i, base);
+                    lo = base;
+                } else {
+                    lo = std::clamp(0.0, va.min, va.max);
+                    hi = c.data.value(s, i);
+                }
+                double offset = stacked ? 0 : s * barWidth * (1 - overlap);
+                double a0 = slotStart(i) + (slot - groupWidth) / 2 + offset;
+                Rect bar;
+                if (horizontal) bar = Rect{valPos(lo), a0, valPos(hi), a0 + barWidth}.normalized();
+                else bar = Rect{a0, valPos(hi), a0 + barWidth, valPos(lo)}.normalized();
+                int32_t spec = (s + 1) * 100;
+                if (depthH > 0 || depthV > 0) {
+                    FillStyle side{st.fill.pattern, shade(st.fill.color, 0.7)};
+                    FillStyle top{st.fill.pattern, tint(st.fill.color, 0.25)};
+                    x.scene.add(polyOp({{bar.r, bar.t}, {bar.r + depthH, bar.t - depthV}, {bar.r + depthH, bar.b - depthV}, {bar.r, bar.b}}, true, &side, &st.line, x.id, kPartSeries, spec + 3));
+                    x.scene.add(polyOp({{bar.l, bar.t}, {bar.l + depthH, bar.t - depthV}, {bar.r + depthH, bar.t - depthV}, {bar.r, bar.t}}, true, &top, &st.line, x.id, kPartSeries, spec + 4));
+                }
+                LineStyle border = st.line;
+                border.width = std::min(border.width, 1.0);
+                if (c.type == kPictureChart && !st.picture.empty()) {
+                    DrawOp img;
+                    img.kind = DrawOp::Kind::Image;
+                    img.rect = bar;
+                    img.image = std::make_shared<std::vector<uint8_t>>(st.picture);
+                    img.imageMode = c.option(8, 2) == 2 || c.option(7, 1) == 2 ? 1 : 0;
+                    img.object = x.id;
+                    img.partType = kPartSeries;
+                    img.partSpecifics = spec;
+                    x.scene.add(std::move(img));
+                    x.scene.add(rectOp(bar, nullptr, &border, x.id, kPartSeries, spec));
+                } else {
+                    x.scene.add(rectOp(bar, &st.fill, &border, x.id, kPartSeries, spec + 1));
+                }
+                pointLabel(x, s, i, bar, !horizontal);
+            }
+        }
+    } else if (c.type == kArea) {
+        for (int s = 0; s < x.ns; ++s) {
+            const SeriesStyle& st = seriesStyle(c, s);
+            std::vector<Point> top, bottom;
+            for (int i = 0; i < x.nc; ++i) {
+                double base = 0, v;
+                if (stacked) v = stackedValue(s, i, base);
+                else { v = c.data.has(s, i) ? c.data.value(s, i) : 0; base = std::clamp(0.0, va.min, va.max); }
+                top.push_back(pt(i, v));
+                bottom.push_back(pt(i, base));
+            }
+            std::vector<Point> poly = top;
+            for (size_t k = bottom.size(); k-- > 0;) poly.push_back(bottom[k]);
+            LineStyle border = st.line;
+            border.width = 1;
+            border.color = shade(st.fill.color, 0.7);
+            if (depthH > 0 || depthV > 0) {
+                FillStyle topFill{st.fill.pattern, tint(st.fill.color, 0.25)};
+                for (size_t k = 0; k + 1 < top.size(); ++k)
+                    x.scene.add(polyOp({top[k], top[k + 1], {top[k + 1].x + depthH, top[k + 1].y - depthV}, {top[k].x + depthH, top[k].y - depthV}}, true, &topFill, &border, x.id, kPartSeries, (s + 1) * 100 + 4));
+            }
+            x.scene.add(polyOp(poly, true, &st.fill, &border, x.id, kPartSeries, (s + 1) * 100 + 1));
+            for (int i = 0; i < x.nc; ++i) pointLabel(x, s, i, Rect{top[size_t(i)].x, top[size_t(i)].y, top[size_t(i)].x, top[size_t(i)].y}, !horizontal);
+        }
+    } else {  // line, scatter
+        bool markers = c.type == kScatter || c.option(3, 1) == 1;
+        for (int s = 0; s < x.ns; ++s) {
+            const SeriesStyle& st = seriesStyle(c, s);
+            std::vector<Point> run;
+            auto flush = [&]() {
+                if (run.size() >= 2 && c.type == kLine) x.scene.add(polyOp(run, false, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
+                run.clear();
+            };
+            std::vector<Point> points;
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i)) { flush(); continue; }
+                double base = 0;
+                double v = stacked ? stackedValue(s, i, base) : c.data.value(s, i);
+                Point p = pt(i, v);
+                run.push_back(p);
+                points.push_back(p);
+            }
+            flush();
+            if (markers) {
+                double r = std::max(2.5, st.line.width * 1.8);
+                FillStyle mf{kPatternSolid, st.line.color};
+                for (auto p : points) {
+                    x.scene.add(rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, (s + 1) * 100 + 1));
+                }
+            }
+            for (int i = 0, k = 0; i < x.nc; ++i)
+                if (c.data.has(s, i)) {
+                    Point p = points[size_t(k++)];
+                    pointLabel(x, s, i, Rect{p.x, p.y, p.x, p.y}, !horizontal);
+                }
+        }
+    }
+    (void)depthV;
+}
+
+// --------------------------------------------------------------------------------------------
+// XY chart
+
+void star(std::vector<Point>& pts, Point c, double r) {
+    for (int k = 0; k < 10; ++k) {
+        double a = -kPi / 2 + k * kPi / 5;
+        double rr = (k % 2) ? r * 0.45 : r;
+        pts.push_back({c.x + rr * std::cos(a), c.y + rr * std::sin(a)});
+    }
+}
+
+void layoutXY(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    Axis xa = xAxisNumeric(c);
+    Axis ya = valueAxis(c, 0, false);
+    const auto& xs = c.axes[0];
+    const auto& ys = c.axes[2];
+    double valExtent = ys.labelPosition ? maxLabelExtent(x, valueTickLabels(ya, ys), ys.labelText, ys.labelOrientation, false) + 8 : 0;
+    double catExtent = xs.labelPosition ? x.m.lineHeight(xs.labelText) + 8 : 0;
+    Rect plot = avail;
+    plot.l += valExtent;
+    plot.b -= catExtent;
+    plot.r -= 8;
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = plot;
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+    double xCross = xa.map(std::clamp(0.0, xa.min, xa.max), plot.l, plot.r);
+    double yCross = ya.map(std::clamp(0.0, ya.min, ya.max), plot.b, plot.t);
+    if (xa.isDate || xa.min > 0 || xa.max < 0) xCross = plot.l;
+    if (ya.min > 0 || ya.max < 0) yCross = plot.b;
+    drawValueAxis(x, ya, true, 2, xCross);
+    // X axis drawn with axis spec 0 but labels at plot bottom
+    Ctx& cx = x;
+    drawValueAxis(cx, xa, false, 0, yCross);
+    int form = c.option(1, 1), lineType = c.option(2, 1), regression = c.option(3, 0);
+    for (int s = 0; s < x.ns; ++s) {
+        const SeriesStyle& st = seriesStyle(c, s);
+        std::vector<Point> pts;
+        double sx = 0, sy = 0, sxx = 0, sxy = 0;
+        int count = 0;
+        for (int i = 0; i < x.nc; ++i) {
+            if (!c.data.has(s, i)) continue;
+            double xv = categoryX(c, i), yv = c.data.value(s, i);
+            pts.push_back({xa.map(xv, plot.l, plot.r), ya.map(yv, plot.b, plot.t)});
+            sx += xv; sy += yv; sxx += xv * xv; sxy += xv * yv; ++count;
+        }
+        int32_t spec = (s + 1) * 100 + 1;
+        if (lineType >= 1 && pts.size() >= 2) {
+            DrawOp op = polyOp(pts, false, nullptr, &st.line, x.id, kPartSeries, spec);
+            x.scene.add(op);
+            if (lineType == 2)
+                for (size_t k = 1; k < pts.size(); ++k) {
+                    DrawOp seg = lineOp(pts[k - 1], pts[k], st.line, x.id, kPartSeries, spec);
+                    seg.arrow = 2;
+                    x.scene.add(seg);
+                }
+        }
+        double r = std::max(2.5, st.line.width * 1.8);
+        FillStyle mf{kPatternSolid, st.line.color};
+        for (auto p : pts) {
+            if (form == 1) {
+                DrawOp o = rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, spec);
+                o.kind = DrawOp::Kind::Oval;
+                x.scene.add(o);
+            } else if (form == 2) {
+                x.scene.add(rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, spec));
+            } else if (form == 3) {
+                std::vector<Point> sp;
+                star(sp, p, r * 1.6);
+                x.scene.add(polyOp(sp, true, &mf, nullptr, x.id, kPartSeries, spec));
+            }
+        }
+        if (regression && count >= 2) {
+            double denom = count * sxx - sx * sx;
+            if (std::fabs(denom) > 1e-12) {
+                double slope = (count * sxy - sx * sy) / denom, icpt = (sy - slope * sx) / count;
+                LineStyle rl = st.line;
+                rl.pattern = 7;
+                rl.width = std::max(1.0, rl.width * 0.75);
+                x.scene.add(lineOp({plot.l, ya.map(icpt + slope * xa.min, plot.b, plot.t)},
+                                   {plot.r, ya.map(icpt + slope * xa.max, plot.b, plot.t)}, rl, x.id, kPartSeries, spec));
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Pie
+
+void wedge(std::vector<Point>& pts, Point c, double r, double a0, double a1) {
+    pts.push_back(c);
+    int steps = std::max(2, int(std::ceil(std::fabs(a1 - a0) / (kPi / 90))));
+    for (int k = 0; k <= steps; ++k) {
+        double a = a0 + (a1 - a0) * k / steps;
+        pts.push_back({c.x + r * std::cos(a), c.y + r * std::sin(a)});
+    }
+}
+
+void layoutPie(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    int pies = std::max(1, x.ns);
+    x.plot = c.customPlot ? c.plotRect.offset(x.bounds.l, x.bounds.t) : avail;
+    double cell = x.plot.width() / pies;
+    double start = c.option(1, 0) * kPi / 180.0;
+    bool labels = c.values.position != 0;
+    for (int s = 0; s < pies; ++s) {
+        Rect cellR{x.plot.l + cell * s, x.plot.t, x.plot.l + cell * (s + 1), x.plot.b};
+        double labelSpace = labels ? x.m.lineHeight(c.legend.text) * 1.6 : 4;
+        double r = std::max(4.0, std::min(cellR.width(), cellR.height()) / 2 - labelSpace - 4);
+        Point center{(cellR.l + cellR.r) / 2, (cellR.t + cellR.b) / 2};
+        double total = 0;
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(s, i)) total += std::fabs(c.data.value(s, i));
+        if (total <= 0) {
+            LineStyle ls{kPatternSolid, makeColor(0x99, 0x99, 0x99), 1};
+            DrawOp o = rectOp({center.x - r, center.y - r, center.x + r, center.y + r}, nullptr, &ls, x.id, kPartPlot, 0);
+            o.kind = DrawOp::Kind::Oval;
+            x.scene.add(o);
+            continue;
+        }
+        double a = -kPi / 2 + start;
+        for (int i = 0; i < x.nc; ++i) {
+            if (!c.data.has(s, i)) continue;
+            double sweep = std::fabs(c.data.value(s, i)) / total * 2 * kPi;
+            double mid = a + sweep / 2;
+            auto ex = c.explode.find(i + 1);
+            double off = ex != c.explode.end() ? r * std::clamp(ex->second, 0, 100) / 100.0 : 0;
+            Point cc{center.x + off * std::cos(mid), center.y + off * std::sin(mid)};
+            std::vector<Point> pts;
+            wedge(pts, cc, r, a, a + sweep);
+            const SeriesStyle& st = seriesStyle(c, i);
+            LineStyle border{kPatternSolid, kWhite, 1};
+            if (st.line.pattern != kPatternNone) border = st.line, border.width = std::min(border.width, 1.0);
+            if (c.depthV > 0) {
+                FillStyle side{st.fill.pattern, shade(st.fill.color, 0.7)};
+                std::vector<Point> rim;
+                double lo = std::max(a, 0.0 - 0.0), hi = a + sweep;
+                (void)lo;
+                for (int k = 0; k <= 24; ++k) {
+                    double t = a + sweep * k / 24;
+                    if (std::sin(t) < 0) continue;
+                    rim.push_back({cc.x + r * std::cos(t), cc.y + r * std::sin(t)});
+                }
+                if (rim.size() >= 2) {
+                    std::vector<Point> band = rim;
+                    for (size_t k = rim.size(); k-- > 0;) band.push_back({rim[k].x, rim[k].y + c.depthV});
+                    x.scene.add(polyOp(band, true, &side, &border, x.id, kPartSeries, (i + 1) * 100 + 1));
+                }
+                (void)hi;
+            }
+            x.scene.add(polyOp(pts, true, &st.fill, &border, x.id, kPartSeries, (i + 1) * 100));
+            if (labels) {
+                std::string text = dataLabel(c, s, i);
+                const TextStyle& ts = st.valueText;
+                double lr = (c.values.position >= 3 && c.values.position <= 5) ? r * 0.62 : r + 6;
+                Point lp{cc.x + lr * std::cos(mid), cc.y + lr * std::sin(mid)};
+                int ha = (c.values.position >= 3 && c.values.position <= 5) ? 1 : (std::cos(mid) >= 0 ? 0 : 2);
+                x.scene.add(textOp(text, ts, lp, ha, 1, 0, x.id, kPartValueLabels, (i + 1) * 100));
+            }
+            a += sweep;
+        }
+        if (pies > 1 && s < x.ns) {
+            x.scene.add(textOp(seriesName(c, s), c.axes[1].labelText, {center.x, cellR.b - 2}, 1, 2, 0, x.id, kPartLabel, 1));
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Polar (radar)
+
+void layoutPolar(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    Axis va = valueAxis(c, 0, true);
+    const auto& cat = c.axes[0];
+    double lh = x.m.lineHeight(cat.labelText);
+    Rect plot = c.customPlot ? c.plotRect.offset(x.bounds.l, x.bounds.t) : avail.inset(lh * 3, lh * 1.5);
+    x.plot = plot;
+    Point center{(plot.l + plot.r) / 2, (plot.t + plot.b) / 2};
+    double r = std::max(4.0, std::min(plot.width(), plot.height()) / 2);
+    int n = std::max(1, x.nc);
+    auto at = [&](int i, double v) {
+        double ang = -kPi / 2 + 2 * kPi * i / n;
+        double rr = va.map(v, 0, r);
+        return Point{center.x + rr * std::cos(ang), center.y + rr * std::sin(ang)};
+    };
+    const auto& vs = c.axes[2];
+    for (double v : ticks(va, va.major)) {
+        std::vector<Point> ring;
+        for (int i = 0; i < n; ++i) ring.push_back(at(i, v));
+        x.scene.add(polyOp(ring, true, nullptr, &vs.majorGridLine, x.id, kPartMajorGrid, 2));
+        if (vs.labelPosition)
+            x.scene.add(textOp(formatNumber(v, vs.labelFormat), vs.labelText, {center.x + 3, at(0, v).y}, 0, 1, 0, x.id, kPartLabel, 2));
+    }
+    for (int i = 0; i < n; ++i) {
+        Point e = at(i, va.max);
+        x.scene.add(lineOp(center, e, cat.line, x.id, kPartAxis, 0));
+        if (cat.labelPosition && i < x.nc) {
+            double ang = -kPi / 2 + 2 * kPi * i / n;
+            Point lp{center.x + (r + 6) * std::cos(ang), center.y + (r + 6) * std::sin(ang)};
+            int ha = std::fabs(std::cos(ang)) < 0.2 ? 1 : (std::cos(ang) > 0 ? 0 : 2);
+            x.scene.add(textOp(categoryName(c, i), cat.labelText, lp, ha, 1, 0, x.id, kPartLabel, 0));
+        }
+    }
+    for (int s = 0; s < x.ns; ++s) {
+        const SeriesStyle& st = seriesStyle(c, s);
+        std::vector<Point> poly;
+        for (int i = 0; i < x.nc; ++i) poly.push_back(at(i, c.data.has(s, i) ? c.data.value(s, i) : va.min));
+        DrawOp op = polyOp(poly, true, &st.fill, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1);
+        op.opacity = 1.0;
+        op.hasFill = true;
+        op.fill = st.fill;
+        op.opacity = 0.35;
+        x.scene.add(op);
+        x.scene.add(polyOp(poly, true, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Pseudo-3D charts (2.5D projection with rotation and elevation)
+
+struct P3 {
+    double x, y, z;
+};
+
+struct Projector {
+    double cr, sr, ce, se;
+    double scaleX = 1, scaleY = 1, offX = 0, offY = 0;
+    Projector(double rotationDeg, double elevationDeg) {
+        double r = std::clamp(rotationDeg, 0.0, 90.0) * kPi / 180, e = std::clamp(elevationDeg, 0.0, 90.0) * kPi / 180;
+        cr = std::cos(r); sr = std::sin(r); ce = std::cos(e); se = std::sin(e);
+    }
+    Point raw(P3 p) const {
+        double depth = -p.x * sr + p.z * cr;
+        return {p.x * cr + p.z * sr, -(p.y * ce + depth * se)};
+    }
+    double depth(P3 p) const { return -p.x * sr + p.z * cr - p.y * 1e-6; }
+    Point operator()(P3 p) const {
+        Point q = raw(p);
+        return {offX + q.x * scaleX, offY + q.y * scaleY};
+    }
+    void fit(const std::vector<P3>& corners, const Rect& r) {
+        double minX = 1e300, maxX = -1e300, minY = 1e300, maxY = -1e300;
+        for (auto c : corners) {
+            Point q = raw(c);
+            minX = std::min(minX, q.x); maxX = std::max(maxX, q.x);
+            minY = std::min(minY, q.y); maxY = std::max(maxY, q.y);
+        }
+        scaleX = r.width() / std::max(1e-9, maxX - minX);
+        scaleY = r.height() / std::max(1e-9, maxY - minY);
+        offX = r.l - minX * scaleX;
+        offY = r.t - minY * scaleY;
+    }
+};
+
+struct Face {
+    std::vector<P3> pts;
+    FillStyle fill;
+    LineStyle line;
+    int32_t partType, partSpecifics;
+    double depth;
+};
+
+void layout3D(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    int nc = std::max(1, x.nc), ns = std::max(1, x.ns);
+    Axis va = valueAxis(c, 0, true);
+    const auto& cs = c.axes[0];
+    const auto& ss = c.axes[1];
+    const auto& vs = c.axes[2];
+    double lh = x.m.lineHeight(vs.labelText);
+    Rect plot = c.customPlot ? c.plotRect.offset(x.bounds.l, x.bounds.t) : avail;
+    double valW = vs.labelPosition ? maxLabelExtent(x, valueTickLabels(va, vs), vs.labelText, 0, false) + 8 : 0;
+    double serW = ss.labelPosition ? 0 : 0;
+    for (int s = 0; ss.labelPosition && s < x.ns; ++s) serW = std::max(serW, x.m.width(seriesName(c, s), ss.labelText));
+    plot.l += valW;
+    plot.r -= serW + 8;
+    plot.b -= cs.labelPosition ? lh * 2 : 4;
+    plot.t += 4;
+    x.plot = plot;
+    // World units: x in [0,nc], z in [0, ns * zscale], y in [0, H]
+    double zScale = 1.0, H = std::max(1.0, nc * 0.75);
+    Projector pr(c.rotation, c.elevation);
+    double W = nc, D = ns * zScale;
+    pr.fit({{0, 0, 0}, {W, 0, 0}, {0, H, 0}, {W, H, 0}, {0, 0, D}, {W, 0, D}, {0, H, D}, {W, H, D}}, plot);
+    auto yOf = [&](double v) { return std::clamp(va.map(v, 0, H), 0.0, H); };
+    double y0 = yOf(std::clamp(0.0, va.min, va.max));
+
+    // Walls: back (z = D), side (x = 0), floor (y = 0)
+    LineStyle wallLine{kPatternSolid, makeColor(0x88, 0x88, 0x88), 0.5};
+    auto face2D = [&](const std::vector<P3>& pts, const FillStyle& f, const LineStyle& l, int32_t pt, int32_t ps) {
+        std::vector<Point> q;
+        for (auto p : pts) q.push_back(pr(p));
+        x.scene.add(polyOp(q, true, &f, &l, x.id, pt, ps));
+    };
+    face2D({{0, 0, D}, {W, 0, D}, {W, H, D}, {0, H, D}}, c.wallFills[0], wallLine, kPartPlot, 1);
+    face2D({{0, 0, 0}, {0, 0, D}, {0, H, D}, {0, H, 0}}, c.wallFills[1], wallLine, kPartPlot, 2);
+    face2D({{0, 0, 0}, {W, 0, 0}, {W, 0, D}, {0, 0, D}}, c.wallFills[2], wallLine, kPartPlot, 3);
+    // Value grid lines on back and side walls + labels
+    for (double v : ticks(va, va.major)) {
+        double y = yOf(v);
+        if (vs.majorGrid || true) {
+            x.scene.add(lineOp(pr({0, y, D}), pr({W, y, D}), vs.majorGridLine, x.id, kPartMajorGrid, 2));
+            x.scene.add(lineOp(pr({0, y, 0}), pr({0, y, D}), vs.majorGridLine, x.id, kPartMajorGrid, 2));
+        }
+        if (vs.labelPosition) {
+            Point p = pr({0, y, 0});
+            x.scene.add(textOp(formatNumber(v, vs.labelFormat), vs.labelText, {p.x - 4, p.y}, 2, 1, 0, x.id, kPartLabel, 2));
+        }
+    }
+    if (cs.labelPosition)
+        for (int i = 0; i < x.nc; ++i) {
+            Point p = pr({i + 0.5, 0, 0});
+            x.scene.add(textOp(categoryName(c, i), cs.labelText, {p.x, p.y + 3}, 1, 0, 0, x.id, kPartLabel, 0));
+        }
+    if (ss.labelPosition)
+        for (int s = 0; s < x.ns; ++s) {
+            Point p = pr({W, 0, (s + 0.5) * zScale});
+            x.scene.add(textOp(seriesName(c, s), ss.labelText, {p.x + 4, p.y}, 0, 1, 0, x.id, kPartLabel, 1));
+        }
+
+    std::vector<Face> faces;
+    auto addFace = [&](std::vector<P3> pts, FillStyle f, LineStyle l, int32_t pt, int32_t ps) {
+        double d = 0;
+        for (auto p : pts) d += pr.depth(p);
+        faces.push_back({std::move(pts), f, l, pt, ps, d / double(faces.empty() ? 1 : 1) / 1.0});
+        faces.back().depth = d / double(faces.back().pts.size());
+    };
+    double catPct = std::clamp(c.option(3, 70), 1, 100) / 100.0;
+    double serPct = c.type == k3DColumn ? std::clamp(c.option(4, 70), 1, 100) / 100.0
+                    : c.type == k3DTriangle ? std::clamp(c.option(4, 70), 1, 100) / 100.0
+                    : std::clamp(c.option(2, 70), 1, 100) / 100.0;
+    bool topsOnly = (c.type == k3DColumn && c.option(5, 0) == 1) || (c.type == k3DSurface && c.option(1, 0) == 1);
+    for (int s = x.ns - 1; s >= 0; --s) {
+        const SeriesStyle& st = seriesStyle(c, s);
+        FillStyle front = st.fill, side{st.fill.pattern, shade(st.fill.color, 0.72)}, top{st.fill.pattern, tint(st.fill.color, 0.3)};
+        LineStyle edge{kPatternSolid, shade(st.fill.color, 0.5), 0.5};
+        double z0 = (s + (1 - serPct) / 2) * zScale, z1 = (s + 1 - (1 - serPct) / 2) * zScale;
+        int32_t spec = (s + 1) * 100;
+        if (c.type == k3DColumn) {
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i)) continue;
+                double x0 = i + (1 - catPct) / 2, x1 = i + 1 - (1 - catPct) / 2;
+                double ya = y0, yb = yOf(c.data.value(s, i));
+                double lo = std::min(ya, yb), hi = std::max(ya, yb);
+                if (!topsOnly) {
+                    addFace({{x0, lo, z0}, {x1, lo, z0}, {x1, hi, z0}, {x0, hi, z0}}, front, edge, kPartSeries, spec + 1);
+                    addFace({{x1, lo, z0}, {x1, lo, z1}, {x1, hi, z1}, {x1, hi, z0}}, side, edge, kPartSeries, spec + 3);
+                }
+                addFace({{x0, hi, z0}, {x1, hi, z0}, {x1, hi, z1}, {x0, hi, z1}}, top, edge, kPartSeries, spec + 4);
+            }
+        } else if (c.type == k3DLine || c.type == k3DArea) {
+            for (int i = 0; i + 1 < x.nc; ++i) {
+                if (!c.data.has(s, i) || !c.data.has(s, i + 1)) continue;
+                double xa = i + 0.5, xb = i + 1.5;
+                double ya = yOf(c.data.value(s, i)), yb = yOf(c.data.value(s, i + 1));
+                addFace({{xa, ya, z0}, {xb, yb, z0}, {xb, yb, z1}, {xa, ya, z1}}, top, edge, kPartSeries, spec + 4);
+                if (c.type == k3DArea) addFace({{xa, y0, z0}, {xb, y0, z0}, {xb, yb, z0}, {xa, ya, z0}}, front, edge, kPartSeries, spec + 1);
+                else addFace({{xa, ya - 0.04 * H, z0}, {xb, yb - 0.04 * H, z0}, {xb, yb, z0}, {xa, ya, z0}}, front, edge, kPartSeries, spec + 1);
+            }
+            if (c.type == k3DArea && x.nc > 0 && c.data.has(s, x.nc - 1)) {
+                double xe = x.nc - 0.5, ye = yOf(c.data.value(s, x.nc - 1));
+                addFace({{xe, y0, z0}, {xe, y0, z1}, {xe, ye, z1}, {xe, ye, z0}}, side, edge, kPartSeries, spec + 3);
+            }
+        } else if (c.type == k3DSurface) {
+            if (s + 1 >= x.ns) continue;
+            for (int i = 0; i + 1 < x.nc; ++i) {
+                double za = (s + 0.5) * zScale, zb = (s + 1.5) * zScale;
+                double xa = i + 0.5, xb = i + 1.5;
+                auto yv = [&](int ss2, int ii) { return c.data.has(ss2, ii) ? yOf(c.data.value(ss2, ii)) : y0; };
+                double avg = (yv(s, i) + yv(s, i + 1) + yv(s + 1, i) + yv(s + 1, i + 1)) / 4 / H;
+                Color base = seriesStyle(c, 0).fill.color;
+                FillStyle f{kPatternSolid, avg > 0.5 ? tint(base, (avg - 0.5)) : shade(base, 0.6 + avg * 0.8)};
+                addFace({{xa, yv(s, i), za}, {xb, yv(s, i + 1), za}, {xb, yv(s + 1, i + 1), zb}, {xa, yv(s + 1, i), zb}}, f, edge, kPartSeries, spec + 4);
+            }
+        } else if (c.type == k3DTriangle) {
+            bool flipped = c.option(1, 0) == 1, plotZero = c.option(2, 0) == 1;
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i)) continue;
+                double v = c.data.value(s, i);
+                if (v == 0 && !plotZero) continue;
+                double x0 = i + 0.1, x1 = i + 0.9, xm = i + 0.5, zm = (z0 + z1) / 2;
+                double yb = yOf(v);
+                if (flipped) {
+                    addFace({{x0, yb, zm}, {x1, yb, zm}, {xm, y0, zm}}, front, edge, kPartSeries, spec + 1);
+                } else {
+                    addFace({{x0, y0, z0}, {x1, y0, z0}, {xm, yb, zm}}, front, edge, kPartSeries, spec + 1);
+                    addFace({{x1, y0, z0}, {x1, y0, z1}, {xm, yb, zm}}, side, edge, kPartSeries, spec + 3);
+                }
+            }
+        } else if (c.type == k3DSpike) {
+            bool square = c.option(1, 0) == 1;
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i)) continue;
+                double xm = i + 0.5, zm = (s + 0.5) * zScale;
+                Face f{{{xm, y0, zm}, {xm, yOf(c.data.value(s, i)), zm}}, front, st.line, kPartSeries, spec + 1, 0};
+                f.depth = pr.depth({xm, 0, zm});
+                f.line.width = std::max(1.5, f.line.width);
+                f.fill.pattern = square ? -2 : -1;  // marker head encoded in pattern
+                faces.push_back(f);
+            }
+        }
+    }
+    std::stable_sort(faces.begin(), faces.end(), [](const Face& a, const Face& b) { return a.depth > b.depth; });
+    for (const auto& f : faces) {
+        if (f.pts.size() == 2) {  // spike
+            Point a = pr(f.pts[0]), b = pr(f.pts[1]);
+            x.scene.add(lineOp(a, b, f.line, x.id, f.partType, f.partSpecifics));
+            double r = 3.5;
+            FillStyle head{kPatternSolid, f.line.color};
+            DrawOp h = rectOp({b.x - r, b.y - r, b.x + r, b.y + r}, &head, nullptr, x.id, f.partType, f.partSpecifics);
+            if (f.fill.pattern == -1) h.kind = DrawOp::Kind::Oval;
+            x.scene.add(h);
+            continue;
+        }
+        std::vector<Point> q;
+        for (auto p : f.pts) q.push_back(pr(p));
+        x.scene.add(polyOp(q, true, &f.fill, &f.line, x.id, f.partType, f.partSpecifics));
+    }
+}
+
+}  // namespace
+
+// --------------------------------------------------------------------------------------------
+// Public API
+
+double EstimatingMeasurer::width(const std::string& utf8, const TextStyle& style) {
+    double w = 0;
+    for (size_t i = 0; i < utf8.size();) {
+        unsigned char ch = (unsigned char)utf8[i];
+        size_t j = nextCodepoint(utf8, i);
+        w += (ch >= 0xE0) ? 1.0 : (ch == ' ' ? 0.3 : 0.56);
+        i = j;
+    }
+    return w * style.size * ((style.style & kStyleBold) ? 1.06 : 1.0);
+}
+
+size_t utf8Length(const std::string& s) {
+    size_t n = 0;
+    for (size_t i = 0; i < s.size(); i = nextCodepoint(s, i)) ++n;
+    return n;
+}
+
+std::string utf8Substr(const std::string& s, size_t start, size_t count) {
+    size_t i = 0, k = 0;
+    while (i < s.size() && k < start) {
+        i = nextCodepoint(s, i);
+        ++k;
+    }
+    size_t j = i;
+    size_t m = 0;
+    while (j < s.size() && m < count) {
+        j = nextCodepoint(s, j);
+        ++m;
+    }
+    return s.substr(i, j - i);
+}
+
+std::vector<std::string> wrapText(const std::string& utf8, double width, const TextStyle& style, TextMeasurer& m) {
+    std::vector<std::string> lines;
+    std::string para;
+    auto flushPara = [&](const std::string& p) {
+        if (p.empty()) {
+            lines.push_back("");
+            return;
+        }
+        std::string line;
+        size_t i = 0;
+        size_t lastBreak = std::string::npos;
+        while (i < p.size()) {
+            size_t j = nextCodepoint(p, i);
+            std::string candidate = line + p.substr(i, j - i);
+            if (!line.empty() && m.width(candidate, style) > width) {
+                if (lastBreak != std::string::npos && lastBreak > 0) {
+                    lines.push_back(line.substr(0, lastBreak));
+                    line = line.substr(lastBreak + 1) + p.substr(i, j - i);
+                } else {
+                    lines.push_back(line);
+                    line = p.substr(i, j - i);
+                }
+                lastBreak = std::string::npos;
+            } else {
+                line = candidate;
+            }
+            if (p[i] == ' ') lastBreak = line.size() - 1;
+            i = j;
+        }
+        lines.push_back(line);
+    };
+    for (char ch : utf8) {
+        if (ch == '\r' || ch == '\n') {
+            flushPara(para);
+            para.clear();
+        } else {
+            para += ch;
+        }
+    }
+    flushPara(para);
+    return lines;
+}
+
+static Rect chartLayoutInternal(const Object& o, Scene& scene, TextMeasurer& m) {
+    const ChartSpec& spec = *o.chart;
+    ChartSpec c = spec;
+    c.ensureSeriesStyles();
+    Ctx x{o, c, scene, m, o.bounds.normalized(), {}, o.id, c.data.categoryCount(), c.data.seriesCount()};
+    // Chart background and frame
+    x.scene.add(rectOp(x.bounds, &o.fill, &o.line, o.id, 0, 0));
+    Rect avail = x.bounds.inset(8, 8);
+    Rect legendProbe = avail;
+    std::vector<TitleBox> titles;
+    reserveTitles(x, avail, titles);
+    Rect outerForTitles = x.bounds.inset(8, 8);
+    // Legend after titles (legend reduces the available area further)
+    Rect beforeLegend = avail;
+    layoutLegend(x, avail, false);
+    (void)legendProbe;
+    switch (c.type) {
+        case kPie: layoutPie(x, avail); break;
+        case kPolar: layoutPolar(x, avail); break;
+        case kXY: layoutXY(x, avail); break;
+        default:
+            if (is3D(c.type)) layout3D(x, avail);
+            else layoutCategoryChart(x, avail);
+            break;
+    }
+    drawTitles(x, outerForTitles, titles);
+    Rect legendAvail = beforeLegend;
+    layoutLegend(x, legendAvail, true);
+    return x.plot;
+}
+
+void layoutChart(const Object& o, Scene& scene, TextMeasurer& m) {
+    if (!o.chart) return;
+    chartLayoutInternal(o, scene, m);
+}
+
+Rect chartPlotRect(const Object& o, TextMeasurer& m) {
+    if (!o.chart) return {};
+    Scene scratch;
+    return chartLayoutInternal(o, scratch, m);
+}
+
+static bool inPolygon(const std::vector<PathCommand>& path, Point p) {
+    bool inside = false;
+    std::vector<Point> pts;
+    for (const auto& c : path)
+        if (c.verb != PathCommand::Close) pts.push_back(c.p);
+    for (size_t i = 0, j = pts.size() - 1; i < pts.size(); j = i++) {
+        if (((pts[i].y > p.y) != (pts[j].y > p.y)) &&
+            (p.x < (pts[j].x - pts[i].x) * (p.y - pts[i].y) / (pts[j].y - pts[i].y + 1e-12) + pts[i].x))
+            inside = !inside;
+    }
+    return inside;
+}
+
+static double segDistance(Point p, Point a, Point b) {
+    double dx = b.x - a.x, dy = b.y - a.y;
+    double len = dx * dx + dy * dy;
+    double t = len > 0 ? std::clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len, 0.0, 1.0) : 0;
+    double qx = a.x + t * dx - p.x, qy = a.y + t * dy - p.y;
+    return std::sqrt(qx * qx + qy * qy);
+}
+
+bool hitTestChart(const Object& o, Point p, TextMeasurer& m, int32_t& partType, int32_t& partSpecifics) {
+    if (!o.chart) return false;
+    Scene scene;
+    chartLayoutInternal(o, scene, m);
+    for (size_t k = scene.ops.size(); k-- > 0;) {
+        const DrawOp& op = scene.ops[k];
+        if (op.partType == 0) continue;
+        bool hit = false;
+        switch (op.kind) {
+            case DrawOp::Kind::Path:
+                hit = (op.hasFill && op.path.size() > 2) ? inPolygon(op.path, p) : false;
+                if (!hit)
+                    for (size_t i = 1; i < op.path.size() && !hit; ++i)
+                        if (op.path[i].verb == PathCommand::Line) hit = segDistance(p, op.path[i - 1].p, op.path[i].p) < 3;
+                break;
+            case DrawOp::Kind::Line: hit = segDistance(p, op.a, op.b) < 3; break;
+            case DrawOp::Kind::Text: {
+                double w = m.width(op.text, op.textStyle), h = m.lineHeight(op.textStyle);
+                double l = op.anchor.x - (op.hAlign == 1 ? w / 2 : op.hAlign == 2 ? w : 0);
+                double t = op.anchor.y - (op.vAlign == 1 ? h / 2 : op.vAlign == 2 ? h : 0);
+                if (op.rotation != 0) {
+                    hit = Rect{op.anchor.x - h, op.anchor.y - w / 2, op.anchor.x + h, op.anchor.y + w / 2}.contains(p);
+                } else {
+                    hit = Rect{l, t, l + w, t + h}.contains(p);
+                }
+                break;
+            }
+            default: hit = op.rect.normalized().inset(-1, -1).contains(p); break;
+        }
+        if (hit) {
+            partType = op.partType;
+            partSpecifics = op.partSpecifics;
+            // Series faces map to "all sides" when queried by part (side numbers kept).
+            return true;
+        }
+    }
+    return false;
+}
+
+void appendObject(const Object& o, Scene& scene, TextMeasurer& m) {
+    Rect b = o.bounds.normalized();
+    switch (o.type) {
+        case ObjectType::Rectangle: {
+            DrawOp op = rectOp(b, &o.fill, &o.line, o.id);
+            if (o.corner > 0) {
+                op.kind = DrawOp::Kind::RoundRect;
+                op.radius = o.corner;
+            }
+            scene.add(op);
+            break;
+        }
+        case ObjectType::Oval: {
+            DrawOp op = rectOp(b, &o.fill, &o.line, o.id);
+            op.kind = DrawOp::Kind::Oval;
+            scene.add(op);
+            break;
+        }
+        case ObjectType::Line: {
+            Point a = o.points.size() >= 2 ? o.points[0] : Point{o.bounds.l, o.bounds.t};
+            Point c = o.points.size() >= 2 ? o.points[1] : Point{o.bounds.r, o.bounds.b};
+            DrawOp op = lineOp(a, c, o.line, o.id);
+            op.arrow = o.arrow;
+            scene.add(op);
+            break;
+        }
+        case ObjectType::Polygon:
+            scene.add(polyOp(o.points, true, &o.fill, &o.line, o.id));
+            break;
+        case ObjectType::Text: {
+            DrawOp bg = rectOp(b, &o.fill, &o.line, o.id);
+            if (bg.hasFill || bg.hasStroke) scene.add(bg);
+            DrawOp t;
+            t.kind = DrawOp::Kind::Text;
+            t.boxed = true;
+            t.rect = b;
+            t.text = o.content;
+            t.textStyle = o.text;
+            t.hAlign = o.text.justification;
+            t.object = o.id;
+            scene.add(t);
+            break;
+        }
+        case ObjectType::Picture: {
+            DrawOp op;
+            op.kind = DrawOp::Kind::Image;
+            op.rect = b;
+            op.image = std::make_shared<std::vector<uint8_t>>(o.image);
+            op.object = o.id;
+            scene.add(op);
+            break;
+        }
+        case ObjectType::Chart: layoutChart(o, scene, m); break;
+        case ObjectType::Group:
+            for (const auto& c : o.children) appendObject(c, scene, m);
+            break;
+    }
+}
+
+void buildObjectsScene(const std::vector<const Object*>& objects, Scene& scene, TextMeasurer& m) {
+    for (const Object* o : objects) appendObject(*o, scene, m);
+}
+
+void buildDocumentScene(const Document& doc, Scene& scene, TextMeasurer& m, const RenderOptions& options) {
+    scene.width = doc.settings.width;
+    scene.height = doc.settings.height;
+    scene.transparentBackground = options.transparent;
+    for (const auto& o : doc.objects) appendObject(o, scene, m);
+    if (options.drawSelection) {
+        FillStyle black{kPatternSolid, kBlack};
+        for (const auto& o : doc.objects) {
+            if (!o.selected) continue;
+            Rect b = o.bounds.normalized();
+            const double h = 2.5;
+            for (Point p : {Point{b.l, b.t}, Point{b.r, b.t}, Point{b.l, b.b}, Point{b.r, b.b}})
+                scene.add(rectOp({p.x - h, p.y - h, p.x + h, p.y + h}, &black, nullptr, o.id));
+        }
+    }
+}
+
+}  // namespace ct

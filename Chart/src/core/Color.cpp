@@ -1,0 +1,149 @@
+#include "Color.h"
+
+#include <array>
+#include <climits>
+
+namespace ct {
+
+namespace {
+
+int clamp16(int32_t v) { return v < 0 ? 0 : (v > 65535 ? 65535 : v); }
+
+const std::array<Color, 256>& palette() {
+    static const std::array<Color, 256> table = [] {
+        std::array<Color, 256> p{};
+        int i = 0;
+        for (int r = 5; r >= 0; --r)
+            for (int g = 5; g >= 0; --g)
+                for (int b = 5; b >= 0; --b)
+                    if (i < 215) p[i++] = makeColor(r * 0x33, g * 0x33, b * 0x33);
+        const int ramp[10] = {0xEE, 0xDD, 0xBB, 0xAA, 0x88, 0x77, 0x55, 0x44, 0x22, 0x11};
+        for (int k = 0; k < 10; ++k) p[215 + k] = makeColor(ramp[k], 0, 0);
+        for (int k = 0; k < 10; ++k) p[225 + k] = makeColor(0, ramp[k], 0);
+        for (int k = 0; k < 10; ++k) p[235 + k] = makeColor(0, 0, ramp[k]);
+        for (int k = 0; k < 10; ++k) p[245 + k] = makeColor(ramp[k], ramp[k], ramp[k]);
+        p[255] = kBlack;
+        return p;
+    }();
+    return table;
+}
+
+}  // namespace
+
+Color rgbToColor(int32_t r16, int32_t g16, int32_t b16) {
+    return makeColor(clamp16(r16) >> 8, clamp16(g16) >> 8, clamp16(b16) >> 8);
+}
+
+void colorToRgb(Color c, int32_t& r16, int32_t& g16, int32_t& b16) {
+    r16 = red(c) * 257;
+    g16 = green(c) * 257;
+    b16 = blue(c) * 257;
+}
+
+bool isValidIndex(int32_t index) { return index >= 1 && index <= 256; }
+
+Color indexToColor(int32_t index) { return isValidIndex(index) ? palette()[size_t(index - 1)] : kBlack; }
+
+int32_t colorToIndex(Color c) {
+    const auto& p = palette();
+    int best = 0;
+    long bestDistance = LONG_MAX;
+    for (int i = 0; i < 256; ++i) {
+        long dr = long(red(c)) - red(p[i]), dg = long(green(c)) - green(p[i]), db = long(blue(c)) - blue(p[i]);
+        long d = dr * dr + dg * dg + db * db;
+        if (d < bestDistance) {
+            bestDistance = d;
+            best = i;
+            if (d == 0) break;
+        }
+    }
+    return best + 1;
+}
+
+FontTable& FontTable::shared() {
+    static FontTable table;
+    return table;
+}
+
+FontTable::FontTable() {
+    // Number 0 is the default face; the following are registered in a fixed order so that
+    // common faces have the same numbers on every platform and in every session.
+    const char* initial[] = {"", "Helvetica", "Arial", "Times New Roman", "Courier New",
+                             "Verdana", "Georgia", "Menlo", "Segoe UI", "Hiragino Sans",
+                             "Yu Gothic UI", "Meiryo"};
+    for (const char* n : initial) {
+        numbers_[n] = int32_t(names_.size());
+        names_.push_back(n);
+    }
+}
+
+std::string FontTable::name(int32_t number) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (number < 0 || size_t(number) >= names_.size()) return {};
+    return names_[size_t(number)];
+}
+
+int32_t FontTable::number(const std::string& name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = numbers_.find(name);
+    if (it != numbers_.end()) return it->second;
+    int32_t n = int32_t(names_.size());
+    names_.push_back(name);
+    numbers_[name] = n;
+    return n;
+}
+
+std::vector<std::string> FontTable::names() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return names_;
+}
+
+static const uint8_t kPatterns[33][8] = {
+    // 4..6: light, medium and dark gray
+    {0x88, 0x00, 0x22, 0x00, 0x88, 0x00, 0x22, 0x00},
+    {0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55},
+    {0x77, 0xFF, 0xDD, 0xFF, 0x77, 0xFF, 0xDD, 0xFF},
+    // 7..12: diagonal (down-right) of varying weight
+    {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01},
+    {0xC1, 0xE0, 0x70, 0x38, 0x1C, 0x0E, 0x07, 0x83},
+    {0x88, 0x44, 0x22, 0x11, 0x88, 0x44, 0x22, 0x11},
+    {0xCC, 0x66, 0x33, 0x99, 0xCC, 0x66, 0x33, 0x99},
+    {0xEE, 0x77, 0xBB, 0xDD, 0xEE, 0x77, 0xBB, 0xDD},
+    {0x80, 0x00, 0x20, 0x00, 0x08, 0x00, 0x02, 0x00},
+    // 13..18: diagonal (up-right) of varying weight
+    {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80},
+    {0x83, 0x07, 0x0E, 0x1C, 0x38, 0x70, 0xE0, 0xC1},
+    {0x11, 0x22, 0x44, 0x88, 0x11, 0x22, 0x44, 0x88},
+    {0x99, 0x33, 0x66, 0xCC, 0x99, 0x33, 0x66, 0xCC},
+    {0xDD, 0xBB, 0x77, 0xEE, 0xDD, 0xBB, 0x77, 0xEE},
+    {0x02, 0x00, 0x08, 0x00, 0x20, 0x00, 0x80, 0x00},
+    // 19..21: horizontal lines
+    {0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00},
+    {0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00},
+    {0xAA, 0x00, 0x00, 0x00, 0xAA, 0x00, 0x00, 0x00},
+    // 22..24: vertical lines
+    {0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88},
+    {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA},
+    {0x80, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80, 0x00},
+    // 25..30: grids, bricks, weaves and diamonds
+    {0xFF, 0x88, 0x88, 0x88, 0xFF, 0x88, 0x88, 0x88},
+    {0xFF, 0x80, 0x80, 0x80, 0xFF, 0x08, 0x08, 0x08},
+    {0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81},
+    {0xAA, 0x44, 0xAA, 0x11, 0xAA, 0x44, 0xAA, 0x11},
+    {0x82, 0x44, 0x28, 0x10, 0x28, 0x44, 0x82, 0x01},
+    {0x10, 0x28, 0x44, 0x82, 0x44, 0x28, 0x10, 0x00},
+    // 31..36: scales, checks and dotted grids
+    {0x18, 0x24, 0x42, 0x81, 0x81, 0x42, 0x24, 0x18},
+    {0x80, 0x41, 0x22, 0x14, 0x08, 0x00, 0x00, 0x00},
+    {0x00, 0x22, 0x00, 0x88, 0x00, 0x22, 0x00, 0x88},
+    {0xF0, 0xF0, 0xF0, 0xF0, 0x0F, 0x0F, 0x0F, 0x0F},
+    {0xFF, 0xAA, 0xFF, 0x88, 0xFF, 0xAA, 0xFF, 0x88},
+    {0xCC, 0xCC, 0x33, 0x33, 0xCC, 0xCC, 0x33, 0x33},
+};
+
+const uint8_t* patternBits(int32_t pattern) {
+    if (pattern < 4 || pattern > kPatternCount) return nullptr;
+    return kPatterns[pattern - 4];
+}
+
+}  // namespace ct

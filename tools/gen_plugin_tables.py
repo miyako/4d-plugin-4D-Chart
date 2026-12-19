@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Generate manifest.json, the C++ selector table and docs/compatibility.md from
+Chart/commands.json (the command inventory extracted from the 4D Chart 2004 Language
+Reference). Run with --check to verify that the generated files are current."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+INVENTORY = ROOT / "Chart" / "commands.json"
+MANIFEST = ROOT / "Chart" / "manifest.json"
+TABLE = ROOT / "Chart" / "src" / "plugin" / "CommandTable.inc"
+DOC = ROOT / "docs" / "compatibility.md"
+
+AREA_NAME = "%Chart"
+
+TOKENS = {
+    "Longint": "&L", "Integer": "&L", "Real": "&8", "Text": "&T", "String": "&T", "Alpha": "&T",
+    "Picture": "&P", "Date": "&D", "Array": "&Y", "Integer array": "&Y", "Longint array": "&Y",
+    "Real array": "&Y",
+}
+RETURNS = {"Longint": "L", "Integer": "L", "Text": "T", "String": "T", "Picture": "P"}
+
+# Commands that must run in a cooperative process: they touch records, fields, printing,
+# the system clipboard, dialogs, or install methods that run from interface events.
+NOT_THREAD_SAFE = {
+    "CT ON EVENT", "CT ON MENU", "CT INSERT FIELD", "CT INSERT EXPRESSION", "CT AREA TO FIELD",
+    "CT FIELD TO AREA", "CT Chart selection", "CT Chart data", "CT UPDATE CHART", "CT PRINT",
+    "CT PRINT MERGE", "CT Clipboard to picture", "CT PICTURE TO CLIPBOARD", "CT OPEN DOCUMENT",
+    "CT SAVE DOCUMENT",
+}
+
+ADAPTED = {
+    "CT RGB to color": "Color longint is 0x00RRGGBB; 16-bit components are reduced to 8 bits.",
+    "CT COLOR TO RGB": "Returns 8-bit components scaled to 0..65535 (value * 257).",
+    "CT Index to color": "Index palette is the classic Macintosh 256-color system palette (1 = white, 256 = black).",
+    "CT Color to index": "Returns the nearest index in the 256-color palette.",
+    "CT Font name": "Font numbers are stable per process; 0 is the platform UI font.",
+    "CT Font number": "Unknown names are registered and given a new number.",
+    "CT Area to picture": "Returns PNG. The native document is embedded in a PNG text chunk so CT PICTURE TO AREA can restore it.",
+    "CT PICTURE TO AREA": "Restores a document embedded by CT Area to picture; any other picture is placed as a picture object.",
+    "CT Get chart picture": "Returns the chart rendered as PNG when no picture was assigned to the part.",
+    "CT SAVE DOCUMENT": "Writes the versioned native format (JSON). Types: \"\" or \"4DCT\" native, \"PNG\", \"JPEG\", \"PDF\", \"SVG\" export.",
+    "CT OPEN DOCUMENT": "Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 18).",
+    "CT AREA TO FIELD": "Stores PNG with the embedded document; saveOption 2 stores the native document only.",
+    "CT FIELD TO AREA": "Reads documents stored by CT AREA TO FIELD or CT Area to picture.",
+    "CT INSERT FIELD": "Inserts the field value of the current record as text (no live reference).",
+    "CT INSERT EXPRESSION": "Inserts the result of a project method, or the expression text, as static text.",
+    "CT SET TEXT ATTRIBUTES": "Scope -3 applies to the whole text object being edited (styles are per object).",
+    "CT GET TEXT ATTRIBUTES": "Scope -3 reads the text object being edited.",
+    "CT DO COMMAND": "Signature inferred (page missing from the 2004 reference). File, print, database and dialog commands return error 4.",
+    "CT MENU STATUS": "Menu names are English; unavailable commands report 0.",
+    "CT SET ENTERABLE": "Areas are never shown as a button.",
+    "CT SET REFNUM": "Signature inferred (page missing from the 2004 reference).",
+    "CT NEW DOCUMENT": "Signature inferred (page missing from the 2004 reference).",
+    "CT GET LABEL ATTRIBUTES": "Signature inferred from usage examples (page missing from the 2004 reference).",
+    "CT SET LABEL ATTRIBUTES": "Signature inferred from usage examples (page missing from the 2004 reference).",
+    "CT GET PROPERTIES": "Values are stored and returned; alerts are not shown.",
+    "CT SET PROPERTIES": "Values are stored; alerts are not shown.",
+    "CT GET AREA PROPERTY": "Client/server template properties are stored only.",
+    "CT SET AREA PROPERTY": "Client/server template properties are stored only.",
+    "CT GET TIPS ATTRIBUTES": "Stored; tips are shown in the interactive area as a hover label.",
+    "CT SET TIPS ATTRIBUTES": "Stored; tips are shown in the interactive area as a hover label.",
+    "CT EXPERT COMMAND": "Applies to commands reachable through the area toolbar and CT DO COMMAND.",
+    "CT Clipboard to picture": "Reads PNG, TIFF or PDF from the system clipboard and returns PNG.",
+    "CT PICTURE TO CLIPBOARD": "Writes PNG to the system clipboard.",
+    "CT SET DISPLAY": "Menu bar, chart tools and object tools map to the area toolbar; rulers are not drawn.",
+    "CT Get display": "See CT SET DISPLAY.",
+}
+
+UNSUPPORTED = {
+    "CT PRINT": "Not yet implemented; returns error 59. Use CT SAVE DOCUMENT with \"PDF\" and print the file.",
+    "CT PRINT MERGE": "Not yet implemented; returns error 59.",
+}
+
+
+def syntax(cmd):
+    params = ";".join(TOKENS[p["type"]] for p in cmd["params"])
+    ret = RETURNS.get(cmd["returns"] or "", "")
+    return f"{cmd['name']}({params})" + (f":{ret}" if ret else "")
+
+
+def original_syntax(cmd):
+    params = "; ".join(p["name"] for p in cmd["params"])
+    ret = f" → {cmd['returns']}" if cmd["returns"] else ""
+    return f"{cmd['name']} ({params}){ret}"
+
+
+def render(commands):
+    manifest = {
+        "name": "4D Chart",
+        "id": 28400,
+        "commands": [{"theme": "", "syntax": AREA_NAME, "threadSafe": False}]
+        + [{"theme": f"4D Chart: {c['theme']}", "syntax": syntax(c), "threadSafe": c["name"] not in NOT_THREAD_SAFE}
+           for c in commands],
+    }
+    manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+
+    lines = ["// Generated by tools/gen_plugin_tables.py from Chart/commands.json. Do not edit.",
+             "// Selector 1 is the plugin area; commands follow in manifest order.", ""]
+    for index, c in enumerate(commands, start=2):
+        ident = "CT_" + "".join(ch if ch.isalnum() else "_" for ch in c["name"][3:])
+        lines.append(f"CT_COMMAND({index}, {ident}, \"{c['name']}\")")
+    table_text = "\n".join(lines) + "\n"
+
+    doc = ["# 4D Chart command compatibility", "",
+           "Generated by `tools/gen_plugin_tables.py` from `Chart/commands.json`, the inventory of all",
+           f"{len(commands)} commands of the *4D Chart 2004 Language Reference*. Do not edit by hand.", "",
+           "Modernization applied to every command: text is Unicode (UTF-16 in 4D, UTF-8 in the engine);",
+           "Integer parameters are declared as Longint (`&L`, 32-bit); Real parameters use `&8`; QuickDraw",
+           "PICT is replaced by PNG/JPEG/PDF/SVG. The error sentinel -32000 is kept in output parameters.", "",
+           "Compatibility: **exact** (same semantics), **adapted** (works, with the documented difference),",
+           "**unsupported** (present for API completeness; returns an error).", "",
+           "| # | Original syntax | 4D syntax token | Thread-safe | Compatibility | Notes |",
+           "|---|---|---|---|---|---|"]
+    for index, c in enumerate(commands, start=2):
+        if c["name"] in UNSUPPORTED:
+            status, note = "unsupported", UNSUPPORTED[c["name"]]
+        elif c["name"] in ADAPTED:
+            status, note = "adapted", ADAPTED[c["name"]]
+        else:
+            status, note = "exact", ""
+        if c.get("inferredSignature") and "inferred" not in note:
+            note = ("Signature inferred. " + note).strip()
+        ts = "no" if c["name"] in NOT_THREAD_SAFE else "yes"
+        doc.append(f"| {index} | `{original_syntax(c)}` | `{syntax(c)}` | {ts} | {status} | {note} |")
+    doc_text = "\n".join(doc) + "\n"
+    return {MANIFEST: manifest_text, TABLE: table_text, DOC: doc_text}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    commands = json.loads(INVENTORY.read_text(encoding="utf-8"))
+    names = [c["name"] for c in commands]
+    if len(names) != len(set(names)):
+        sys.exit("Duplicate command names in inventory")
+    for c in commands:
+        for p in c["params"]:
+            if p["type"] not in TOKENS:
+                sys.exit(f"Unknown parameter type {p['type']} in {c['name']}")
+    outputs = render(commands)
+    stale = []
+    for path, text in outputs.items():
+        current = path.read_text(encoding="utf-8") if path.exists() else None
+        if current != text:
+            stale.append(path)
+            if not args.check:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(text.encode("utf-8"))
+    if args.check and stale:
+        sys.exit("Generated files are stale: " + ", ".join(str(p.relative_to(ROOT)) for p in stale))
+    print("Tables verified." if args.check else f"Generated {len(outputs)} files for {len(commands)} commands.")
+
+
+if __name__ == "__main__":
+    main()

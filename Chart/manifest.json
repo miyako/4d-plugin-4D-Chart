@@ -1,0 +1,586 @@
+{
+  "name": "4D Chart",
+  "id": 28400,
+  "commands": [
+    {
+      "theme": "",
+      "syntax": "%Chart",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT DO COMMAND(&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT MENU STATUS(&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT ON ERROR(&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT ON EVENT(&T)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT ON MENU(&L;&T)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT Error(&T):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT EVENT FILTER(&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT EXPERT COMMAND(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT EXPERT MODE(&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT Last event(&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT SET ENTERABLE(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT Get display(&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT SET DISPLAY(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT GET DOCUMENT SIZE(&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT SET DOCUMENT SIZE(&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT GET PROPERTIES(&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT SET PROPERTIES(&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT GET AREA PROPERTY(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area Control",
+      "syntax": "CT SET AREA PROPERTY(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Draw text(&L;&8;&8;&8;&8;&T):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Draw line(&L;&8;&8;&8;&8;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Draw rectangle(&L;&8;&8;&8;&8;&8):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Draw oval(&L;&8;&8;&8;&8):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Array to polygon(&L;&Y;&Y):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Place picture(&L;&P;&8;&8):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Get ID(&L;&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Get object type(&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Get refnum(&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET REFNUM(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT GET BOUNDARY(&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT GET TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT GET LINE ATTRIBUTES(&L;&L;&L;&L;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET LINE ATTRIBUTES(&L;&L;&L;&L;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT GET FILL ATTRIBUTES(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET FILL ATTRIBUTES(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SELECT(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT MOVE(&L;&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SIZE(&L;&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT Count(&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT ALIGN(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT GET HIGHLIGHT(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET HIGHLIGHT(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT INSERT FIELD(&L;&L;&L;&L;&L;&L;&T)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT INSERT EXPRESSION(&L;&L;&L;&L;&T;&T)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET LINES ATTRIBUTES(&L;&Y;&Y;&Y;&Y)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Objects",
+      "syntax": "CT SET FILLS ATTRIBUTES(&L;&Y;&Y;&Y)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT AREA TO AREA(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT AREA TO FIELD(&L;&L;&L;&L;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT FIELD TO AREA(&L;&L;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT Area to picture(&L;&L):P",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT PICTURE TO AREA(&L;&P)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT NEW DOCUMENT(&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT OPEN DOCUMENT(&L;&T;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT SAVE DOCUMENT(&L;&T;&T;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT New offscreen area():L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT DELETE OFFSCREEN AREA(&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Area",
+      "syntax": "CT GET AREA BOUNDARY(&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Chart arrays(&L;&L;&L;&Y;&Y;&Y):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Chart selection(&L;&L;&L;&L;&L;&L;&Y):L",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Chart data(&L;&L;&L;&L;&L;&L;&L;&L;&L):L",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART FILL ATTRIBUTES(&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART FILL ATTRIBUTES(&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART LINE ATTRIBUTES(&L;&L;&L;&L;&L;&L;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART LINE ATTRIBUTES(&L;&L;&L;&L;&L;&L;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET VALUE ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET VALUE ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SHOW GRID LINES(&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET AXIS ATTRIBUTES(&L;&L;&L;&L;&L;&8;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET AXIS ATTRIBUTES(&L;&L;&L;&L;&L;&8;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET LABEL ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET TITLE ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET TITLE ATTRIBUTES(&L;&L;&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET LEGEND ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET LEGEND ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Get legend text(&L;&L;&L):T",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET LEGEND TEXT(&L;&L;&L;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET REAL SCALE(&L;&L;&L;&L;&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET REAL SCALE(&L;&L;&L;&L;&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET X REAL SCALE(&L;&L;&L;&L;&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET X REAL SCALE(&L;&L;&L;&L;&L;&L;&8;&8;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET DATE SCALE(&L;&L;&L;&L;&L;&L;&D;&D;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET DATE SCALE(&L;&L;&L;&L;&L;&L;&D;&D;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET X DATE SCALE(&L;&L;&L;&L;&L;&L;&D;&D;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET X DATE SCALE(&L;&L;&L;&L;&L;&L;&D;&D;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET DEPTH(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET DEPTH(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET 3D VIEW(&L;&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET 3D VIEW(&L;&L;&8;&8)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART PART(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART OPTIONS(&L;&L;&Y)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART OPTIONS(&L;&L;&Y)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Get chart type(&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART TYPE(&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT UPDATE CHART(&L;&L;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT Get chart picture(&L;&L;&L;&L):P",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART PICTURE(&L;&L;&L;&L;&P)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT EXPLODE PIE(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET TIPS ATTRIBUTES(&L;&L;&L;&L;&L;&L;&T;&T;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET TIPS ATTRIBUTES(&L;&L;&L;&L;&L;&L;&T;&T;&T)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT GET CHART COORDINATES(&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Chart",
+      "syntax": "CT SET CHART COORDINATES(&L;&L;&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Printing",
+      "syntax": "CT PRINT(&L;&L;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Printing",
+      "syntax": "CT PRINT MERGE(&L;&L;&L;&L)",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT RGB to color(&L;&L;&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT COLOR TO RGB(&L;&L;&L;&L)",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT Index to color(&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT Color to index(&L):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT Font name(&L):T",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT Font number(&T):L",
+      "threadSafe": true
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT Clipboard to picture():P",
+      "threadSafe": false
+    },
+    {
+      "theme": "4D Chart: Utilities",
+      "syntax": "CT PICTURE TO CLIPBOARD(&P)",
+      "threadSafe": false
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+#include "test.h"
+
+#include "core/Api.h"
+#include "core/Color.h"
+#include "core/Format.h"
+#include "core/Json.h"
+#include "core/Scene.h"
+
+using namespace ct;
+
+static ChartData sampleData() {
+    // Lang Ref example: categories Sunnyoaks/Valley, series 1990/1992/1994, series-major values.
+    ChartData d;
+    d.categories = {"Sunnyoaks", "Valley"};
+    d.series = {"1990", "1992", "1994"};
+    d.values = {1000, 600, 1250, 975, 800, 1100};
+    return d;
+}
+
+TEST(color_conversions) {
+    Color c = rgbToColor(65535, 0, 0);
+    CHECK_EQ(c, makeColor(255, 0, 0));
+    int32_t r, g, b;
+    colorToRgb(c, r, g, b);
+    CHECK_EQ(r, 65535);
+    CHECK_EQ(g, 0);
+    CHECK_EQ(indexToColor(1), kWhite);
+    CHECK_EQ(indexToColor(256), kBlack);
+    CHECK_EQ(colorToIndex(kBlack), 256);
+    CHECK_EQ(colorToIndex(kWhite), 1);
+    for (int i = 1; i <= 256; ++i) CHECK_EQ(indexToColor(colorToIndex(indexToColor(i))), indexToColor(i));
+}
+
+TEST(font_table_is_stable) {
+    int32_t n = FontTable::shared().number("Arial");
+    CHECK_EQ(FontTable::shared().name(n), std::string("Arial"));
+    int32_t m = FontTable::shared().number("Some Custom Face");
+    CHECK(m > n);
+    CHECK_EQ(FontTable::shared().number("Some Custom Face"), m);
+}
+
+TEST(number_formats) {
+    CHECK_EQ(formatNumber(1234567, "###,##0"), std::string("1,234,567"));
+    CHECK_EQ(formatNumber(1234.5, "$###,##0.00"), std::string("$1,234.50"));
+    CHECK_EQ(formatNumber(0.25, "0%"), std::string("25%"));
+    CHECK_EQ(formatNumber(3, ""), std::string("3"));
+    CHECK_EQ(formatNumber(-2.5, "#.#"), std::string("-2.5"));
+}
+
+TEST(date_roundtrip) {
+    int64_t d = dayNumber(1995, 12, 30);
+    int32_t y, m, dd;
+    dayToDate(d, y, m, dd);
+    CHECK_EQ(y, 1995);
+    CHECK_EQ(m, 12);
+    CHECK_EQ(dd, 30);
+    CHECK_EQ(dayNumber(1, 1, 1), 1);
+    CHECK_EQ(formatDate(double(dayNumber(1990, 1, 2)), "##/##/##"), std::string("01/02/90"));
+}
+
+TEST(nice_scale) {
+    double lo, hi, step;
+    niceScale(3, 97, 6, lo, hi, step);
+    CHECK_EQ(lo, 0.0);
+    CHECK_EQ(hi, 100.0);
+    CHECK_EQ(step, 20.0);
+}
+
+TEST(json_roundtrip) {
+    json::Value v = json::Value::object();
+    v.set("text", json::Value("日本語 \"quoted\"\n"));
+    v.set("n", json::Value(1.5));
+    json::Value back;
+    std::string err;
+    CHECK(json::Value::parse(v.dump(), back, &err));
+    CHECK_EQ(back["text"].asString(), std::string("日本語 \"quoted\"\n"));
+    CHECK_EQ(back["n"].asNumber(), 1.5);
+    CHECK(!json::Value::parse("{\"a\":", back, &err));
+    std::vector<uint8_t> bytes = {0, 1, 2, 250, 251, 252, 253};
+    std::vector<uint8_t> decoded;
+    CHECK(json::base64Decode(json::base64Encode(bytes), decoded));
+    CHECK(decoded == bytes);
+}
+
+TEST(objects_and_scopes) {
+    Document doc;
+    ObjectId t, r, o;
+    CHECK_EQ(api::drawText(doc, {10, 10, 100, 30}, "Hello", t), kOK);
+    CHECK_EQ(api::drawRectangle(doc, {0, 0, 50, 50}, 5, r), kOK);
+    CHECK_EQ(api::drawOval(doc, {60, 60, 90, 80}, o), kOK);
+    int32_t n;
+    CHECK_EQ(api::count(doc, -1, n), kOK);
+    CHECK_EQ(n, 3);
+    CHECK_EQ(api::count(doc, 0, n), kOK);
+    CHECK_EQ(n, 0);
+    ObjectId id;
+    CHECK_EQ(api::getId(doc, -1, 2, id), kOK);
+    CHECK_EQ(id, r);
+    CHECK_EQ(api::getId(doc, -1, 9, id), kErrObjectIndex);
+    int32_t type;
+    CHECK_EQ(api::objectType(doc, o, type), kOK);
+    CHECK_EQ(type, int32_t(ObjectType::Oval));
+    CHECK_EQ(api::objectType(doc, 0, type), kErrNoSelection);
+    CHECK_EQ(api::select(doc, r, 1), kOK);
+    CHECK_EQ(api::count(doc, 0, n), kOK);
+    CHECK_EQ(n, 1);
+    CHECK_EQ(api::move(doc, 0, 100, 200), kOK);
+    Rect b;
+    CHECK_EQ(api::boundary(doc, r, b), kOK);
+    CHECK_EQ(b.l, 100.0);
+    CHECK_EQ(b.t, 200.0);
+    CHECK_EQ(api::size(doc, r, 20, -1), kOK);
+    CHECK_EQ(api::boundary(doc, r, b), kOK);
+    CHECK_EQ(b.width(), 20.0);
+    CHECK_EQ(b.height(), 50.0);
+    CHECK_EQ(api::boundary(doc, 999, b), kErrObjectId);
+}
+
+TEST(attributes_merge_and_defaults) {
+    Document doc;
+    ObjectId a, b;
+    api::drawRectangle(doc, {0, 0, 10, 10}, 0, a);
+    api::drawRectangle(doc, {0, 0, 10, 10}, 0, b);
+    CHECK_EQ(api::setFill(doc, a, {kPatternSolid, makeColor(255, 0, 0)}), kOK);
+    FillStyle f;
+    CHECK_EQ(api::getFill(doc, -1, f), kOK);
+    CHECK_EQ(f.color, -1);  // differing values
+    CHECK_EQ(f.pattern, kPatternSolid);
+    CHECK_EQ(api::setFill(doc, -1, {-1, makeColor(0, 0, 255)}), kOK);
+    CHECK_EQ(api::getFill(doc, -1, f), kOK);
+    CHECK_EQ(f.color, makeColor(0, 0, 255));
+    CHECK_EQ(api::setLine(doc, -2, {kPatternSolid, kBlack, 3}), kOK);
+    ObjectId c;
+    api::drawOval(doc, {0, 0, 5, 5}, c);
+    LineStyle l;
+    CHECK_EQ(api::getLine(doc, c, l), kOK);
+    CHECK_EQ(l.width, 3.0);
+    TextStyle ts{-1, 18, kStyleBold, -1, -1};
+    CHECK_EQ(api::setText(doc, -1, ts), kOK);
+    TextStyle got;
+    CHECK_EQ(api::getText(doc, a, got), kOK);
+    CHECK_EQ(got.size, 18);
+    CHECK_EQ(got.style, int32_t(kStyleBold));
+    CHECK_EQ(api::getText(doc, -3, got), kErrNotEditing);
+}
+
+TEST(highlight_and_references) {
+    Document doc;
+    ObjectId t;
+    api::drawText(doc, {0, 0, 100, 20}, "Hello 4th Dimension", t);
+    CHECK_EQ(api::setHighlight(doc, t, 6, 19), kOK);
+    int32_t first, last;
+    CHECK_EQ(api::getHighlight(doc, first, last), kOK);
+    CHECK_EQ(first, 6);
+    CHECK_EQ(last, 19);
+    CHECK_EQ(api::insertReference(doc, t, 6, 32000, "World"), kOK);
+    CHECK_EQ(doc.find(t)->content, std::string("Hello World"));
+}
+
+TEST(chart_from_arrays_and_parts) {
+    Document doc;
+    ObjectId id;
+    CHECK_EQ(api::chartFromData(doc, 2, 1, sampleData(), {}, id), kOK);
+    Object* chart;
+    CHECK_EQ(api::chartObject(doc, id, chart), kOK);
+    CHECK_EQ(chart->chart->data.value(0, 1), 600.0);  // series 1990, Valley
+    CHECK_EQ(chart->chart->data.value(2, 0), 800.0);  // series 1994, Sunnyoaks
+    CHECK_EQ(api::chartFromData(doc, 99, 1, sampleData(), {}, id), kErrChartType);
+    CHECK_EQ(api::chartFromData(doc, 2, 7, sampleData(), {}, id), kErrChartSizing);
+    ChartData bad = sampleData();
+    bad.values.pop_back();
+    CHECK_EQ(api::chartFromData(doc, 2, 1, bad, {}, id), kErrArrayType);
+    api::PartStyles ps;
+    CHECK_EQ(api::partStyles(*chart->chart, kPartSeries, 200, ps), kOK);
+    CHECK(ps.fill != nullptr);
+    ps.fill->color = makeColor(1, 2, 3);
+    CHECK_EQ(chart->chart->series[1].fill.color, makeColor(1, 2, 3));
+    CHECK_EQ(api::partStyles(*chart->chart, kPartAxis, 7, ps), kErrAxis);
+    CHECK_EQ(api::changeChartType(doc, chart->id, kPie), kOK);
+    CHECK_EQ(chart->chart->type, int32_t(kPie));
+}
+
+TEST(layout_every_chart_type) {
+    EstimatingMeasurer m;
+    const int32_t types[] = {1, 2, 3, 4, 5, 6, 7, 8, 100, 101, 102, 103, 104, 105};
+    for (int32_t t : types) {
+        Document doc;
+        ObjectId id;
+        CHECK_EQ(api::chartFromData(doc, t, 1, sampleData(), {}, id), kOK);
+        Object* chart = doc.find(id);
+        chart->chart->values.position = 1;
+        chart->chart->axes[2].majorGrid = true;
+        chart->chart->axes[0].titlePosition = 3;
+        chart->chart->axes[0].title = "Category";
+        Scene scene;
+        buildDocumentScene(doc, scene, m);
+        CHECK(scene.ops.size() > 5);
+        int32_t pt = 0, ps = 0;
+        Rect plot = chartPlotRect(*chart, m);
+        CHECK(!plot.empty());
+        hitTestChart(*chart, {(plot.l + plot.r) / 2, (plot.t + plot.b) / 2}, m, pt, ps);
+        CHECK(pt >= 0);
+    }
+}
+
+TEST(serialization_roundtrip_and_undo) {
+    Document doc;
+    ObjectId id, t;
+    api::chartFromData(doc, 4, 1, sampleData(), {}, id);
+    api::drawText(doc, {0, 0, 100, 30}, "Ünïcödé テキスト", t);
+    doc.find(id)->chart->legend.texts[1] = "Custom";
+    std::string s = doc.serialize();
+    Document back;
+    CHECK_EQ(back.deserialize(s), kOK);
+    CHECK_EQ(back.objects.size(), size_t(2));
+    CHECK_EQ(back.find(t)->content, std::string("Ünïcödé テキスト"));
+    CHECK_EQ(back.find(id)->chart->legend.texts[1], std::string("Custom"));
+    CHECK_EQ(back.serialize(), s);
+    CHECK_EQ(back.deserialize("{\"format\":\"other\"}"), kErrFileType);
+    CHECK_EQ(back.deserialize("{\"format\":\"com.4d.chart\",\"version\":99}"), kErrNewerVersion);
+
+    doc.checkpoint();
+    api::deleteObjects(doc, -1);
+    CHECK(doc.objects.empty());
+    CHECK(doc.undo());
+    CHECK_EQ(doc.objects.size(), size_t(2));
+    CHECK(doc.redo());
+    CHECK(doc.objects.empty());
+}
+
+TEST(groups_and_arrangement) {
+    Document doc;
+    ObjectId a, b, c;
+    api::drawRectangle(doc, {0, 0, 10, 10}, 0, a);
+    api::drawOval(doc, {20, 20, 30, 30}, b);
+    api::drawOval(doc, {40, 40, 50, 50}, c);
+    ObjectId g = doc.group({a, b});
+    CHECK(g > 0);
+    int32_t n;
+    CHECK_EQ(api::count(doc, -1, n), kOK);
+    CHECK_EQ(n, 2);
+    CHECK_EQ(api::count(doc, g, n), kOK);
+    CHECK_EQ(n, 2);
+    ObjectId inner;
+    CHECK_EQ(api::getId(doc, g, 2, inner), kOK);
+    CHECK_EQ(inner, b);
+    doc.sendToBack({c});
+    CHECK_EQ(doc.objects.front().id, c);
+    auto ids = doc.ungroup(g);
+    CHECK_EQ(ids.size(), size_t(2));
+    CHECK_EQ(api::count(doc, -1, n), kOK);
+    CHECK_EQ(n, 3);
+}
+
+TEST(area_registry_and_commands) {
+    auto& reg = api::Registry::shared();
+    int32_t id = reg.create(true);
+    auto area = reg.get(id);
+    CHECK(area != nullptr);
+    ObjectId r;
+    api::drawRectangle(area->doc, {0, 0, 10, 10}, 0, r);
+    CHECK_EQ(api::doCommand(*area, 2009), kOK);  // select all
+    CHECK_EQ(api::doCommand(*area, 2007), kOK);  // duplicate
+    CHECK_EQ(area->doc.objects.size(), size_t(2));
+    CHECK_EQ(api::doCommand(*area, 2001), kOK);  // undo
+    CHECK_EQ(area->doc.objects.size(), size_t(1));
+    CHECK_EQ(api::doCommand(*area, 99999), kErrCommand);
+    area->doc.deselectAll();
+    CHECK_EQ(api::doCommand(*area, 2006), kErrItemDisabled);
+    area->doc.settings.expertMode = 1;
+    area->doc.settings.expertDisabled.insert(2009);
+    CHECK(!api::menuStatus(*area, 2009).available);
+    CHECK(reg.destroy(id));
+    CHECK(reg.get(id) == nullptr);
+    api::setError(7, 12);
+    CHECK_EQ(api::lastError(7), 12);
+    CHECK_EQ(api::errorMessage(12), std::string("Invalid object ID."));
+}
+
+TEST(area_to_area) {
+    Document a, b;
+    ObjectId id;
+    api::drawOval(a, {0, 0, 10, 10}, id);
+    a.settings.width = 1000;
+    CHECK_EQ(api::areaToArea(a, b, 3), kOK);
+    CHECK_EQ(b.objects.size(), size_t(1));
+    CHECK_EQ(b.settings.width, 1000.0);
+    CHECK_EQ(api::areaToArea(a, b, 0), kErrAreaToAreaScope);
+}
