@@ -125,6 +125,11 @@ elseif(WIN32)
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
     target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32)
     target_link_options(${PLUGIN_NAME} PRIVATE "/MAP:${CMAKE_BINARY_DIR}/Chart.map")
+    add_custom_command(TARGET ${PLUGIN_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND}
+            "-DCANDIDATES=${PLUGIN_OUT_DIR}/${PLUGIN_NAME}.map;$<TARGET_FILE_DIR:${PLUGIN_NAME}>/${PLUGIN_NAME}.map"
+            "-DDESTINATION=${CMAKE_BINARY_DIR}/Chart.map"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CollectMap.cmake")
 else()
     message(FATAL_ERROR "Only macOS and Windows plugins are supported")
 endif()
@@ -140,8 +145,8 @@ if(Python3_Interpreter_FOUND)
     if(APPLE)
         set(CLOSURE_INPUT "$<TARGET_FILE:${PLUGIN_NAME}>")
     else()
-        set(CLOSURE_INPUT "${CMAKE_BINARY_DIR}/Chart.map")
+        set(CLOSURE_INPUT "${CMAKE_BINARY_DIR}/Chart.map" "--search" "${CMAKE_BINARY_DIR}")
     endif()
     add_test(NAME link_closure COMMAND "${Python3_EXECUTABLE}"
-             "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_link_closure.py" "${CLOSURE_INPUT}")
+             "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_link_closure.py" ${CLOSURE_INPUT})
 endif()

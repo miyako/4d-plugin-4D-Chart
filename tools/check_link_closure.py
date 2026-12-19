@@ -43,9 +43,22 @@ def symbols(path):
 
 
 def main():
-    if len(sys.argv) != 2:
-        sys.exit("usage: check_link_closure.py <binary or .map>")
-    path = Path(sys.argv[1])
+    args = sys.argv[1:]
+    search = None
+    if len(args) == 3 and args[1] == "--search":
+        search = Path(args[2])
+        args = args[:1]
+    if len(args) != 1:
+        sys.exit("usage: check_link_closure.py <binary or .map> [--search <dir>]")
+    path = Path(args[0])
+    if not path.exists() and search is not None:
+        # MSBuild can place the /MAP output under an intermediate directory.
+        maps = sorted(search.rglob(path.name)) or sorted(search.rglob("*.map"))
+        if len(maps) != 1:
+            sys.exit(f"{path} not found; map files under {search}: "
+                     + (", ".join(str(m) for m in maps) or "none"))
+        path = maps[0]
+        print(f"using linker map {path}")
     config = json.loads((ROOT / ".github/plugin-pipeline.json").read_text(encoding="utf-8"))
     platform = "windows" if path.suffix == ".map" else "macos"
     declared = {name for name, c in config["dependencies"]["components"].items() if platform in c["platforms"]}
