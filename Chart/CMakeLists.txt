@@ -114,7 +114,7 @@ elseif(WIN32)
     set(RESOURCE_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins/${PLUGIN_NAME}/Contents/Resources")
     set_target_properties(${PLUGIN_NAME} PROPERTIES
         SUFFIX ".4DX"
-        LINK_FLAGS "/DEF:\"${SDK_DIR}/4DPluginAPI.def\" /OPT:REF /OPT:ICF /MAP:\"${CMAKE_BINARY_DIR}/Chart.map\""
+        LINK_FLAGS "/DEF:\"${SDK_DIR}/4DPluginAPI.def\" /OPT:REF /OPT:ICF"
         RUNTIME_OUTPUT_DIRECTORY "${PLUGIN_OUT_DIR}"
         RUNTIME_OUTPUT_DIRECTORY_DEBUG "${PLUGIN_OUT_DIR}"
         RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PLUGIN_OUT_DIR}")
@@ -124,6 +124,7 @@ elseif(WIN32)
             "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
     target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32)
+    target_link_options(${PLUGIN_NAME} PRIVATE "/MAP:${CMAKE_BINARY_DIR}/Chart.map")
 else()
     message(FATAL_ERROR "Only macOS and Windows plugins are supported")
 endif()

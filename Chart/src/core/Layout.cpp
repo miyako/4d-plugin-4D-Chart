@@ -150,12 +150,6 @@ std::string categoryName(const ChartSpec& c, int i) {
     return c.data.categories[size_t(i)];
 }
 
-std::string valueLabel(const ChartSpec& c, double v, bool dateAxis = false) {
-    const auto& fmt = c.axes[2].labelFormat;
-    if (dateAxis || c.data.valuesAreDates) return formatDate(v, fmt);
-    return formatNumber(v, fmt);
-}
-
 const SeriesStyle& seriesStyle(const ChartSpec& c, int i) {
     static const SeriesStyle fallback;
     if (c.series.empty()) return fallback;
