@@ -27,7 +27,7 @@ export format, so on-screen and exported output come from one drawing path.
 | 4 | Core chart layout | Done | All 14 chart types; `layout_every_chart_type`, `render_every_type_to_png`. |
 | 5 | Integrate Skia | Done | Universal static link; system-only imports; `export_all_formats`. |
 | 6 | Integrate Dear ImGui | Done on macOS | Menu bar, chart and object toolbars, tooltips, rendered through Skia with the ImGui 1.92+ texture protocol. Shown in a 4D form by `form_test`; Windows open (G1). |
-| 7 | Native text input adapters | Partial | Text objects are edited from 4D key events (committed Unicode characters, caret, selection, Backspace/Delete/arrows). Native `NSTextInputClient` / TSF adapters for marked text and candidate windows are not implemented (G3). |
+| 7 | Native text input adapters | Done on macOS; Windows untested | While a text object is edited, macOS routes keys through an `NSTextInputClient` view (composition inline and underlined, candidate window at the caret); Windows subclasses the focused 4D window for IMM32 `WM_IME_COMPOSITION`. The composition never enters the document or undo history (`editor_tests`). |
 | 8 | Editing and undo/redo | Done | Snapshot undo/redo in the core; `serialization_roundtrip_and_undo`, tool4d `test_objects`. |
 | 9 | Legacy command compatibility | Done (1 unsupported) | 114 commands implemented; `CT PRINT MERGE` returns error 59. Matrix: [compatibility.md](compatibility.md). tool4d tests cover every command family. |
 | 10 | Document persistence | Done | Versioned JSON (`com.4d.chart`, version 1); embedded in PNG `tEXt` and SVG `<metadata>` for picture round trips. |
@@ -42,7 +42,7 @@ export format, so on-screen and exported output come from one drawing path.
 | 1 SDK external-area lifecycle | Done on macOS (4D 21.3 form); Windows open (G1). |
 | 2 Skia rendering inside 4D | Done on macOS: 4D hands the area a flipped CGContext (top-left origin) at the Retina backing scale, for window updates and `FORM SCREENSHOT` alike; `present` reads the context transform and handles either orientation. Windows HDC path open (G1). |
 | 3 Dear ImGui integration | Done on macOS, one ImGui context per area; Windows open (G1). |
-| 4 Native Unicode text input | **Open** (G3). |
+| 4 Native Unicode text input | Done on macOS (`form_test_ime`); Windows IMM32 path built but not yet run with an IME (G3). |
 | 5 Thread-safe offscreen rendering | Done: per-area mutex, no global mutable chart state, `concurrent_offscreen_rendering` test. Commands are declared `threadSafe` except record, field, clipboard, file-dialog, printing and callback commands. `test_compiled` (part of `test_all`) compiles the project, so the 4D compiler checks every preemptive method against the manifest's thread-safety flags, then runs `test_preemptive` in a second tool4d opened in compiled mode: 4 preemptive workers create, export and re-import charts concurrently. |
 | 6 Export parity | Done: one `Scene` feeds raster and vector backends. |
 
@@ -52,7 +52,7 @@ export format, so on-screen and exported output come from one drawing path.
 |---|---|
 | G1 | macOS (Retina) done by `form_test`: drawing position and orientation, clipping, scale, a posted click selecting the chart, Backspace deleting it, a double-click opening a text object and typed characters (including CJK) inserted, `CT ON EVENT`. Still to check by hand: macOS non-Retina, the Edit menu in a form, drags with a real mouse, and all of it on Windows (100%/150%). |
 | G2 | Done: **Build and Test** on PR #1 builds with ClangCL, passes the native tests, the link-closure check, the tool4d suites and Windows staging. |
-| G3 | IME: native `NSTextInputClient` (macOS) and TSF (Windows) adapters, as DESIGN §5.2 requires; the SDK exposes no marked-text events. |
+| G3 | macOS done: `form_test_ime` (with `CT_IME_SELFTEST=1`) sends real key events through the input view, then an input-method composition and commit, in a 4D form. Still to check by hand: typing with the Japanese IME on macOS, and the Windows IMM32 path (Microsoft IME) at 100%/150%. DESIGN §5.2 names TSF; IMM32 messages are what TSF delivers to windows without their own TSF support. |
 | G4 | Done: `test_compiled` (see POC 5), on macOS and Windows CI. |
 | G5 | Production signing. macOS needs the `release-signing` environment and Apple secrets. Windows Artifact Signing needs this repository enrolled in the central signing policy. The signed **Build** workflow is dispatched only with explicit authorization. |
 | G6 | `CT PRINT` and File > Print are done: vector PDF to the macOS print system, printer-resolution raster on Windows, or a PDF file when 4D's print destination is one (tested in tool4d on both platforms through that destination; real printers checked by hand only). Open: `CT PRINT MERGE` and live field references in text objects, Page Setup, printing a form that contains the area (`eAE_PrintBand`), legacy binary document import (needs sample files). |
@@ -69,7 +69,12 @@ to the 4D Logs folder (in dataless mode, `~/Library/Application Support/4D/Chart
 open -W -n -a "/Applications/4D 21.3 LTS (100719)/4D.app" --args --project "$PWD/Chart/Chart-test/Project/Chart.4DProject" --opening-mode interpreted --dataless --user-param form_test
 ```
 
-`open` makes 4D the active application, which `POST CLICK` needs. Set `CT_TRACE=1` in the
+For the native text input path, run the same with `--env CT_IME_SELFTEST=1` and
+`--user-param form_test_ime`: the plugin then posts real key events and makes an input-method
+composition (にほん) and commit (日本) once editing starts; the result must read `Helloab日本`.
+
+`open` makes 4D the active application, which `POST CLICK` and `POST KEY` need: keep other windows
+from taking the focus while it runs. Set `CT_TRACE=1` in the
 environment (`open --env CT_TRACE=1 --stderr <file>`) to log area events and drawing to stderr.
 Findings from the first run: form areas are initialized with `eAE_InitAdvancedProperties`, not
 `eAE_InitArea`; the context is flipped; 4D may not send `eAE_MouseUp`, so the area ends a press when
