@@ -1,0 +1,49 @@
+{
+	"$4d": {
+		"version": "1",
+		"kind": "form"
+	},
+	"width": 640,
+	"height": 480,
+	"events": [
+		"onPrintingDetail"
+	],
+	"method": "method.4dm",
+	"pageFormat": {
+		"paperName": "A4",
+		"paperWidth": "842pt",
+		"paperHeight": "595pt"
+	},
+	"pages": [
+		null,
+		{
+			"objects": {
+				"printArea": {
+					"type": "plugin",
+					"left": 20,
+					"top": 30,
+					"width": 600,
+					"height": 420,
+					"pluginAreaKind": "%Chart",
+					"dataSource": "printArea",
+					"borderStyle": "none",
+					"events": [
+						"onPluginArea"
+					]
+				},
+				"label": {
+					"type": "text",
+					"text": "Form printing",
+					"left": 20,
+					"top": 5,
+					"width": 300,
+					"height": 20
+				}
+			}
+		}
+	],
+	"markerHeader": 0,
+	"markerBody": 470,
+	"markerBreak": 470,
+	"markerFooter": 470
+}

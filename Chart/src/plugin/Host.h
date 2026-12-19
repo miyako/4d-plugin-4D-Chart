@@ -14,6 +14,7 @@ struct DrawTarget {
     void* context = nullptr;  // CGContextRef (macOS) or HDC (Windows)
     double portHeight = 0;    // macOS: height of the port, for the flipped coordinate system
     double left = 0, top = 0, width = 0, height = 0;  // area rectangle in port coordinates (points)
+    bool printing = false;  // eAE_PrintBand: Windows maps points to the printer's dpi first
 };
 
 // Device pixels per point for the drawing context (1.0 when unknown).

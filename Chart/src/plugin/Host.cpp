@@ -37,7 +37,14 @@ void present(const DrawTarget& target, const void* pixels, int width, int height
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
     int saved = SaveDC(dc);
-    SetStretchBltMode(dc, COLORONCOLOR);
+    if (target.printing) {
+        // 4D's print DC is in device pixels; area coordinates are points (as arealist-pro does).
+        SetMapMode(dc, MM_ANISOTROPIC);
+        SetWindowExtEx(dc, 72, 72, nullptr);
+        SetViewportExtEx(dc, GetDeviceCaps(dc, LOGPIXELSX), GetDeviceCaps(dc, LOGPIXELSY), nullptr);
+    }
+    SetStretchBltMode(dc, target.printing ? HALFTONE : COLORONCOLOR);
+    if (target.printing) SetBrushOrgEx(dc, 0, 0, nullptr);
     StretchDIBits(dc, int(target.left), int(target.top), int(target.width + 0.5), int(target.height + 0.5), 0, 0, width,
                   height, pixels, &bmi, DIB_RGB_COLORS, SRCCOPY);
     RestoreDC(dc, saved);

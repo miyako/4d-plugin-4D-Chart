@@ -52,6 +52,7 @@ struct AreaView {
     bool focused = false;
     bool created = false;
     bool buttonDown = false;  // a mouse-down was delivered and no mouse-up yet
+    bool printing = false;    // 4D created this instance to print a form (fPrintingMode != 0)
     double mouseX = 0, mouseY = 0;
     AreaInput input;
     ~AreaView() { host::endTextInput(&input); }
@@ -224,6 +225,30 @@ void update(PA_PluginParameters params, AreaView& v) {
     host::present(target, v.pixels.data(), pw, ph, rowBytes);
 }
 
+// Draws the document (without the editor toolbar) into the print context 4D passes with
+// eAE_PrintBand. The printed form gets a fresh area instance: its document is what the form
+// method put there (for instance in On Printing Detail).
+void printBand(PA_PluginParameters params, AreaView& v) {
+    void* context = reinterpret_cast<void*>(rawEvent(params)->fMessage);
+    if (!context) return;
+    PA_Rect r = PA_GetAreaRect(params);
+    PA_Rect port = PA_GetAreaPortBounds(params);
+    double w = std::max(1, r.fRight - r.fLeft), h = std::max(1, r.fBottom - r.fTop);
+    host::DrawTarget target{context, double(port.fBottom - port.fTop), double(r.fLeft), double(r.fTop), w, h, true};
+    // Raster at no less than 300 dpi whatever the context reports (a PDF context reports 1).
+    double scale = std::min(8.0, std::max(host::backingScale(target), 300.0 / 72.0));
+    int pw = int(std::ceil(w * scale)), ph = int(std::ceil(h * scale));
+    std::vector<uint8_t> pixels(size_t(pw) * size_t(ph) * 4, 0);
+    Scene scene;
+    {
+        std::lock_guard<std::mutex> lock(v.area->mutex);
+        buildDocumentScene(v.area->doc, scene, sharedMeasurer());
+    }
+    if (tracing()) std::fprintf(stderr, "CT printBand %dx%d scale=%.2f ops=%zu\n", pw, ph, scale, scene.ops.size());
+    if (renderToPixels(scene, {0, 0, w, h}, scale, pixels.data(), pw, ph, size_t(pw) * 4))
+        host::present(target, pixels.data(), pw, ph, size_t(pw) * 4);
+}
+
 ui::Key keyOf(PA_KeyCode code, PA_Unichar ch) {
     switch (code) {
         case KEY_BACKSPACE: return ui::Key::Backspace;
@@ -268,6 +293,11 @@ void areaEvent(PA_PluginParameters params) {
             view->area = api::Registry::shared().get(id);
             view->editor = std::make_unique<ui::Editor>(view->area);
             view->input.view = view.get();
+            // The init event carries the area properties; read them directly, because
+            // PA_GetPluginProperties also marks the event handled (fModifiers), which stops 4D
+            // from delivering mouse events to the area.
+            if (auto* props = reinterpret_cast<PA_PluginProperties*>(rawEvent(params)->fMessage))
+                view->printing = props->fPrintingMode != 0;
             PA_SetAreaReference(params, reinterpret_cast<void*>(intptr_t(id)));
             {
                 std::lock_guard<std::mutex> lock(gViewsMutex);
@@ -308,6 +338,24 @@ void areaEvent(PA_PluginParameters params) {
         y = vv - r.fTop;
     };
     bool redraw = false;
+    if (v->printing) {
+        switch (event) {
+            case eAE_TestPrintSize:
+                return;  // fixed frame: keep the size 4D proposes
+            case eAE_GetPrintSize:
+                ev->fMessage = r.fBottom - r.fTop;  // the height to print
+                return;
+            case eAE_PrintBand:
+            case eAE_Update:
+                printBand(params, *v);
+                return;
+            case eAE_Deinit:
+                break;
+            default:
+                PA_DontTakeEvent(params);
+                return;
+        }
+    }
     switch (event) {
         case eAE_Deinit: {
             int32_t id = v->area->id;
