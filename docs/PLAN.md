@@ -48,6 +48,9 @@ export format, so on-screen and exported output come from one drawing path.
 
 ## Open gates
 
+The Windows parts of G1, G3 and G6 need a Windows machine with 4D: see
+[WINDOWS-HANDOVER.md](WINDOWS-HANDOVER.md) for the steps, the known gaps and what done means.
+
 | Gate | What is needed |
 |---|---|
 | G1 | macOS (Retina) done by `form_test`: drawing position and orientation, clipping, scale, a posted click selecting the chart, Backspace deleting it, a double-click opening a text object and typed characters (including CJK) inserted, `CT ON EVENT`. Still to check by hand: macOS non-Retina, the Edit menu in a form, drags with a real mouse, and all of it on Windows (100%/150%). |
