@@ -130,8 +130,10 @@ void Editor::emit(int32_t event) {
 }
 
 void Editor::runCommand(int32_t command) {
-    if (!area_->menuMethod.empty()) {
-        menuQueue_.push_back(command);  // the host calls the CT ON MENU method
+    // The host calls the CT ON MENU method, or carries out the commands that need system
+    // dialogs or printing (Page Setup, Print) itself.
+    if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint) {
+        menuQueue_.push_back(command);
         return;
     }
     size_t before = area_->doc.objects.size();
@@ -599,6 +601,9 @@ void Editor::menuBar() {
     if (!ImGui::BeginMenuBar()) return;
     if (ImGui::BeginMenu("File")) {
         item("New", 1001);
+        ImGui::Separator();
+        item("Page Setup...", api::kCommandPageSetup);
+        item("Print...", api::kCommandPrint);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Edit")) {

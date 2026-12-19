@@ -892,13 +892,29 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
-    } else if (command == kCommandPrint) {
-        m.available = true;  // performed by the plugin layer (system printing)
+    } else if (command == kCommandPrint || command == kCommandPageSetup) {
+        m.available = true;  // performed by the plugin layer (system dialogs and printing)
     } else {
         m.available = false;  // dialogs, files, page setup and database items are not available here
     }
     if (doc.settings.expertMode && doc.settings.expertDisabled.count(command)) m.available = false;
     return m;
+}
+
+void applyPageSetup(Document& doc, const PageSetup& page) {
+    doc.checkpoint();
+    doc.settings.page = page;
+    if (page.valid()) {
+        doc.settings.width = std::max(1.0, page.paperWidth - page.left - page.right);
+        doc.settings.height = std::max(1.0, page.paperHeight - page.top - page.bottom);
+    }
+    doc.touch();
+}
+
+Rect printPageRect(const Document& doc) {
+    const PageSetup& page = doc.settings.page;
+    if (!page.valid()) return {0, 0, doc.settings.width, doc.settings.height};
+    return {-page.left, -page.top, page.paperWidth - page.left, page.paperHeight - page.top};
 }
 
 int32_t doCommand(Area& area, int32_t command) {

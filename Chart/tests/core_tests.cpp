@@ -1,4 +1,5 @@
 #include "test.h"
+#include <cmath>
 
 #include "core/Api.h"
 #include "core/Color.h"
@@ -314,4 +315,38 @@ TEST(area_to_area) {
     CHECK_EQ(b.objects.size(), size_t(1));
     CHECK_EQ(b.settings.width, 1000.0);
     CHECK_EQ(api::areaToArea(a, b, 0), kErrAreaToAreaScope);
+}
+
+TEST(page_setup) {
+    Document d;
+    // No page setup: a printed page is the document itself.
+    Rect r = api::printPageRect(d);
+    CHECK_EQ(r.l, 0.0);
+    CHECK_EQ(r.r, d.settings.width);
+    // Landscape A4 with 18/20 pt margins: the document becomes the printable area and a printed
+    // page is the whole sheet, the document's origin at the top-left margin.
+    PageSetup page{841.89, 595.28, 2, 18, 20, 18, 20};
+    api::applyPageSetup(d, page);
+    CHECK(std::abs(d.settings.width - 805.89) < 1e-9);
+    CHECK(std::abs(d.settings.height - 555.28) < 1e-9);
+    r = api::printPageRect(d);
+    CHECK_EQ(r.l, -18.0);
+    CHECK_EQ(r.t, -20.0);
+    CHECK(std::abs(r.width() - 841.89) < 1e-9);
+    CHECK(std::abs(r.height() - 595.28) < 1e-9);
+    // Saved with the document.
+    Document back;
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK(back.settings.page.valid());
+    CHECK_EQ(back.settings.page.orientation, 2);
+    CHECK_EQ(back.settings.page.top, 20.0);
+    CHECK_EQ(back.settings.width, d.settings.width);
+    // Undoable: the size and the page setup come back together.
+    CHECK(d.undo());
+    CHECK(!d.settings.page.valid());
+    CHECK_EQ(d.settings.width, 588.0);
+    // Available in the menu; carried out by the plugin layer.
+    api::Area area;
+    CHECK(api::menuStatus(area, api::kCommandPageSetup).available);
+    CHECK_EQ(api::menuStatus(area, api::kCommandPageSetup).name, std::string("Page Setup"));
 }

@@ -152,6 +152,10 @@ void deliverEvents(AreaView& v) {
                 reportError(printArea(v.area->id, true, true));
                 continue;
             }
+            if (c == api::kCommandPageSetup) {
+                reportError(pageSetupArea(v.area->id));
+                continue;
+            }
             int32_t err;
             {
                 std::lock_guard<std::mutex> lock(v.area->mutex);
