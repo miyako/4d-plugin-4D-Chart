@@ -92,6 +92,15 @@ of each dialog is derived from the attributes the language can set, and those ch
   documents use `.4dct`. `CT_SELECTDOC_SELFTEST` answers the dialog for `file_commands_test`
   (tool4d). Still to do in phase 2: New chart 4002, the Display items and the Text and Object
   menu codes. Full window and button mode (phase 6) are also done.
+- **Alerts: done.** `changeAlert` and `saveAlert` show the `chart_alert` form of the dialog
+  component (its titles come from the plugin's string tables) before a chart type change, and
+  before New or Open replaces unsaved changes; Save saves first (Save as without a path). They
+  apply to commands the user chooses in the area, not to `CT DO COMMAND`. New now leaves a
+  clean document without a path. 4D gives no way to stop a form from closing, so closing a form
+  shows no alert. `CT_ALERT_SELFTEST` drives `alert_test` (real 4D) unattended: it opens each
+  alert and closes it with a given answer. `alert_click_test` (answers `click`) waits for a
+  person instead: verified on macOS with real clicks. The clicked button is read from its
+  variable (`chartAlertSave`, `chartAlertDontSave`); `PA_Dial4DGetLastObject` returns nothing here.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.

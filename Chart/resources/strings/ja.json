@@ -1,4 +1,9 @@
 {
+ "alert.cancel": "キャンセル",
+ "alert.changeType": "グラフのタイプを{type}に変更しますか？",
+ "alert.continue": "続ける",
+ "alert.dontSave": "保存しない",
+ "alert.save": "「{name}」への変更を保存しますか？保存しないと変更内容は失われます。",
  "arrow.both": "両端",
  "arrow.end": "終点",
  "arrow.none": "なし",

@@ -1,4 +1,9 @@
 {
+ "alert.cancel": "Cancel",
+ "alert.changeType": "Change the chart type to {type}?",
+ "alert.continue": "Continue",
+ "alert.dontSave": "Don’t Save",
+ "alert.save": "Do you want to save the changes to “{name}”? Your changes will be lost if you don’t save them.",
  "arrow.both": "Both",
  "arrow.end": "End",
  "arrow.none": "None",

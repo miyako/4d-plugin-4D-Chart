@@ -7,11 +7,13 @@
 #include "Plugin.h"
 
 #include "core/Api.h"
+#include "core/Strings.h"
 #include "render/SkiaRenderer.h"
 #include "ui/Editor.h"
 
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -58,6 +60,7 @@ struct AreaView {
     bool fullWindow = false;  // the view in the Go to Full Window dialog
     bool buttonPressed = false;  // button mode: the mouse is down on the button
     bool openFullWindow = false;  // button mode: clicked; deliverEvents opens the full window
+    bool alertSelfTest = false;   // CT_ALERT_SELFTEST: its commands were issued
     std::chrono::steady_clock::time_point openedAt = std::chrono::steady_clock::now();
     double mouseX = 0, mouseY = 0;
     AreaInput input;
@@ -142,6 +145,100 @@ AreaView* viewFor(PA_PluginParameters params) {
     return it == gViews.end() ? nullptr : it->second.get();
 }
 
+enum class AlertAnswer { Primary, Secondary, Cancel, Unavailable };
+
+// CT_ALERT_SELFTEST answers, in order: the name of the alert's button the user chose, or
+// "click" to wait for a real click (System Events can click it).
+std::deque<std::string> gAlertAnswers;
+
+// The component's chart_alert dialog: a message, the default button on the right, Cancel, and
+// an optional third button on the left (Don't Save). Modal, in the main process only.
+AlertAnswer showAlert(const std::string& message, const std::string& primary, const std::string& cancel,
+                      const std::string& secondary) {
+    if (!onMainThread()) return AlertAnswer::Unavailable;
+    std::u16string form = u"chart_alert", caption = u"4D Chart";
+    PA_Dial4D dialog = PA_NewDialog();
+    dialog = PA_OpenDialog(dialog, reinterpret_cast<PA_Unichar*>(form.data()), reinterpret_cast<PA_Unichar*>(caption.data()), 0);
+    if (tracing()) std::fprintf(stderr, "CT alert open dialog=%p err=%d\n", static_cast<void*>(dialog), int(PA_GetLastError()));
+    if (!dialog) return AlertAnswer::Unavailable;
+    auto title = [&](std::u16string object, const std::string& text) {
+        std::u16string t = utf16(text);
+        PA_Dial4DSetObjectTitle(dialog, reinterpret_cast<PA_Unichar*>(object.data()), reinterpret_cast<PA_Unichar*>(t.data()));
+    };
+    title(u"message", message);
+    title(u"save", primary);
+    title(u"cancel", cancel);
+    std::u16string third = u"dontSave";
+    if (secondary.empty())
+        PA_Dial4DShowHideObject(dialog, reinterpret_cast<PA_Unichar*>(third.data()), 0);
+    else
+        title(third, secondary);
+    std::string answer;
+    if (std::getenv("CT_ALERT_SELFTEST") && !gAlertAnswers.empty() && gAlertAnswers.front() == "click") {
+        gAlertAnswers.pop_front();  // "click": wait for a real click, as without the variable
+    } else if (std::getenv("CT_ALERT_SELFTEST")) {
+        // Unattended: the dialog opened with its titles; close it with the next answer. (Events
+        // posted from here reach the dialog only after the current execution cycle.)
+        answer = gAlertAnswers.empty() ? std::string("cancel") : gAlertAnswers.front();
+        if (!gAlertAnswers.empty()) gAlertAnswers.pop_front();
+        PA_CloseDialog(dialog);
+    }
+    if (answer.empty()) {
+        // Each button has a variable (chartAlert<Name>) that 4D sets to 1 when it is clicked.
+        std::u16string save = u"chartAlertSave", dontSave = u"chartAlertDontSave";
+        PA_Dial4DSetLong(dialog, reinterpret_cast<PA_Unichar*>(save.data()), 0);
+        PA_Dial4DSetLong(dialog, reinterpret_cast<PA_Unichar*>(dontSave.data()), 0);
+        PA_Unichar variable[256] = {0};
+        while (PA_ModalDialog(dialog, variable) == 0) {
+        }
+        PA_long32 n = 0;
+        while (n < 255 && variable[n]) ++n;
+        std::string last = utf8(variable, n);
+        PA_long32 saved = PA_Dial4DGetLong(dialog, reinterpret_cast<PA_Unichar*>(save.data()));
+        PA_long32 notSaved = PA_Dial4DGetLong(dialog, reinterpret_cast<PA_Unichar*>(dontSave.data()));
+        PA_CloseDialog(dialog);
+        if (tracing()) std::fprintf(stderr, "CT alert closed by '%s' save=%d dontSave=%d\n", last.c_str(), int(saved), int(notSaved));
+        answer = saved == 1 ? "save" : notSaved == 1 ? "dontSave" : "cancel";
+    }
+    if (tracing()) std::fprintf(stderr, "CT alert answer '%s'\n", answer.c_str());
+    return answer == "save" ? AlertAnswer::Primary : answer == "dontSave" ? AlertAnswer::Secondary : AlertAnswer::Cancel;
+}
+
+// The alert a command the user chose needs (CT SET PROPERTIES changeAlert, saveAlert): false
+// when the user cancels. Save in the save alert saves first (Save as without a document path).
+bool confirmCommand(AreaView& v, int32_t command) {
+    api::Alert alert;
+    std::string type, name;
+    int32_t lang;
+    {
+        std::lock_guard<std::mutex> lock(v.area->mutex);
+        alert = api::alertFor(*v.area, command);
+        if (alert == api::Alert::ChangeType) type = api::menuStatus(*v.area, command).name;
+        lang = i18n::languageFor(v.area->doc);
+        name = v.area->path;
+    }
+    if (alert == api::Alert::None) return true;
+    auto tr = [&](const char* key) { return i18n::tr(key, lang); };
+    if (alert == api::Alert::ChangeType) {
+        AlertAnswer a = showAlert(i18n::tr("alert.changeType", lang, "type", type), tr("alert.continue"),
+                                  tr("alert.cancel"), "");
+        return a == AlertAnswer::Primary || a == AlertAnswer::Unavailable;
+    }
+    // The document's file name, else the area's name.
+    size_t sep = name.find_last_of(":/\\");
+    if (sep != std::string::npos) name = name.substr(sep + 1);
+    if (name.empty()) name = v.name.empty() ? std::string("4D Chart") : v.name;
+    AlertAnswer a = showAlert(i18n::tr("alert.save", lang, "name", name), tr("cmd.1003"), tr("alert.cancel"),
+                              tr("alert.dontSave"));
+    if (a == AlertAnswer::Cancel) return false;
+    if (a == AlertAnswer::Primary) {
+        int32_t err = fileCommand(v.key, api::kCommandSave);
+        if (err && err != kErrCanceled) reportError(err);
+        return err == kOK;
+    }
+    return true;  // Don't Save, or no dialog (as with saveAlert 0)
+}
+
 void deliverEvents(AreaView& v) {
     std::vector<int32_t> events, menus;
     std::string menuMethod;
@@ -162,6 +259,7 @@ void deliverEvents(AreaView& v) {
     }
     for (int32_t c : menus) {
         if (!callMethod(menuMethod, {v.area->id, c})) {
+            if (!confirmCommand(v, c)) continue;
             if (c == api::kCommandPrint) {
                 reportError(printArea(v.area->id, true, true));
                 continue;
@@ -580,6 +678,26 @@ void areaEvent(PA_PluginParameters params) {
             break;
         case eAE_Idle:
         case eAE_EndExecutionCycle:
+            // CT_ALERT_SELFTEST="<command>:<answer>,...": once the area has a selection, its
+            // commands are chosen as from the menu; each alert is answered save (the default
+            // button), dontSave or cancel. A real 4D test checks the result unattended.
+            if (const char* env = std::getenv("CT_ALERT_SELFTEST"); env && !v->fullWindow && !v->alertSelfTest) {
+                std::lock_guard<std::mutex> lock(v->area->mutex);
+                if (!v->area->doc.selection().empty()) {
+                    v->alertSelfTest = true;
+                    std::string list = env;
+                    for (size_t start = 0; start < list.size();) {
+                        size_t comma = list.find(',', start);
+                        std::string item = list.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+                        start = comma == std::string::npos ? list.size() : comma + 1;
+                        size_t colon = item.find(':');
+                        if (colon == std::string::npos) continue;
+                        gAlertAnswers.push_back(item.substr(colon + 1));
+                        v->editor->runCommand(std::atoi(item.c_str()));
+                    }
+                    if (tracing()) std::fprintf(stderr, "CT alert selftest: issued '%s'\n", env);
+                }
+            }
             // CT_FULLWINDOW_SELFTEST: the full window edits the shared document (a rectangle) and
             // closes itself, so a real 4D test can check the round trip unattended.
             if (v->fullWindow && std::getenv("CT_FULLWINDOW_SELFTEST") &&

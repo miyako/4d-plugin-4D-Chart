@@ -1,0 +1,70 @@
+{
+	"$4d": {
+		"version": "1",
+		"kind": "form"
+	},
+	"destination": "detailScreen",
+	"windowSizingX": "fixed",
+	"windowSizingY": "fixed",
+	"width": 460,
+	"height": 144,
+	"events": [],
+	"pages": [
+		null,
+		{
+			"objects": {
+				"message": {
+					"type": "text",
+					"left": 20,
+					"top": 20,
+					"width": 420,
+					"height": 72,
+					"text": ""
+				},
+				"dontSave": {
+					"type": "button",
+					"left": 20,
+					"top": 104,
+					"width": 130,
+					"height": 24,
+					"text": "",
+					"action": "accept",
+					"focusable": false,
+					"events": [
+						"onClick"
+					],
+					"dataSource": "chartAlertDontSave"
+				},
+				"cancel": {
+					"type": "button",
+					"left": 200,
+					"top": 104,
+					"width": 110,
+					"height": 24,
+					"text": "",
+					"action": "cancel",
+					"focusable": false,
+					"events": [
+						"onClick"
+					],
+					"dataSource": "chartAlertCancel"
+				},
+				"save": {
+					"type": "button",
+					"left": 320,
+					"top": 104,
+					"width": 120,
+					"height": 24,
+					"text": "",
+					"action": "accept",
+					"focusable": false,
+					"events": [
+						"onClick"
+					],
+					"defaultButton": true,
+					"dataSource": "chartAlertSave"
+				}
+			}
+		}
+	]
+}

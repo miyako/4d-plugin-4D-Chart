@@ -832,6 +832,18 @@ std::vector<Object> internalClipboard() {
     return gClipboard;
 }
 
+Alert alertFor(Area& area, int32_t command) {
+    Document& doc = area.doc;
+    if (area.offscreen) return Alert::None;
+    if (int32_t type = chartTypeForCommand(command)) {
+        Object* chart = selectedChart(doc);
+        return doc.settings.changeAlert && chart && chart->chart->type != type ? Alert::ChangeType : Alert::None;
+    }
+    if (command == kCommandNew || command == kCommandOpen)
+        return doc.settings.saveAlert && doc.dirty ? Alert::Save : Alert::None;
+    return Alert::None;
+}
+
 MenuItem menuStatus(Area& area, int32_t command) {
     Document& doc = area.doc;
     MenuItem m;
@@ -987,6 +999,8 @@ int32_t doCommand(Area& area, int32_t command) {
             doc.settings = settings;
             doc.editing = 0;
             doc.touch();
+            doc.dirty = false;  // a new document has no unsaved changes, and no file yet
+            area.path.clear();
             return kOK;
         }
         case 2001: return doc.undo() ? kOK : kErrItemDisabled;

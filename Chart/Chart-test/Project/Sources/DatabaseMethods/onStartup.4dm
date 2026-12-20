@@ -25,3 +25,11 @@ If ($param="button_mode_test")
 	button_mode_test
 	QUIT 4D
 End if 
+If ($param="alert_test")
+	alert_test
+	QUIT 4D
+End if 
+If ($param="alert_click_test")
+	alert_test(True)
+	QUIT 4D
+End if 
