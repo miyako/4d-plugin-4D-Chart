@@ -271,6 +271,7 @@ struct ChartSpec {
     static std::vector<int32_t> defaultOptions(int32_t type);
     static constexpr size_t kExtensionFirst = 21, kExtensionLast = 40;
     static constexpr size_t kOptionPalette = 32;  // default series colours (0-4)
+    static constexpr size_t kOption3DLighting = 33;  // 3D faces: 0 fixed shades, 1 lit by angle
     static constexpr int32_t kPaletteCount = 5;
     static Color paletteColor(int32_t palette, size_t index);
     void ensureSeriesStyles();

@@ -27,6 +27,12 @@ CT GET CHART OPTIONS($area.ref; $chart.id; $codes)
 ASSERT(($codes{1}=1) & ($codes{4}=40) & ($codes{28}=6) & ($codes{30}=2) & ($codes{32}=2))
 $chart.type("3D column").view(45; 30)
 ASSERT($area.ok & ($chart.kind=100))
+var $rotation; $elevation : Real
+$chart.view(-30; 20).options({lighting: True})
+CT GET 3D VIEW($area.ref; $chart.id; $rotation; $elevation)
+ASSERT($area.ok & ($rotation=330) & ($elevation=20))
+CT GET CHART OPTIONS($area.ref; $chart.id; $codes)
+ASSERT($codes{33}=1)
 
 $box:=$area.rectangle(10; 10; 110; 60; 4).fill("#EEF4FB").line("#1F6FB4"; 2)
 $area.text("Total"; 20; 20; 100; 40).font("Helvetica"; 14; ["bold"]; "#333333"; "center")

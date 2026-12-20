@@ -37,6 +37,11 @@ Sources:
   defaults are 1.5 × IQR whiskers with outliers shown. The heat map's legend is a five-step
   colour scale, and its diverging scale takes series 2's colour for negative values.
 
+- **3D enhancements: accepted** (see [below](#3d-enhancements-accepted)).
+  - Phase A: done. Depth order by column, rotation 0–360 with walls and labels following it,
+    lighting (option 33).
+  - Phase B: to do. Drag to rotate, surface charts, perspective, column shapes, details.
+
 ## What the legacy API already has
 
 Not new, and must keep working:
@@ -174,9 +179,11 @@ notes, and editor menu entries.
 Phases 2–5 each depend only on phase 1, and they touch mostly separate layout functions. Phase 6
 follows UI parity phase 3.
 
-### Proposed: 3D enhancements (not yet agreed)
+### 3D enhancements (accepted)
 
-The 3D types (100–105) use an orthographic projection with rotation and elevation clamped to
+Proposed after phase 3 and accepted; done in two PRs, phase A (items 1–3) and phase B (the rest).
+
+Before this work, the 3D types (100–105) used an orthographic projection with rotation and elevation clamped to
 0–90°, fixed side and top shades, and one painter's sort of all faces by their average depth.
 
 1. **Correct depth order.** Sorting single faces by average depth draws some faces of neighbouring
@@ -195,9 +202,23 @@ The 3D types (100–105) use an orthographic projection with rotation and elevat
 8. **Details.** Value labels and tips on 3D columns; hairline seams between adjacent faces
    removed; optional floor shadow and wall transparency.
 
-New settings would go in the extension block (elements 33 and up), like phases 2–3: none needs a
-new command. Suggested order: 1, 2 and 3 (correctness and the look most charts get), then 7, then
-5, then 4 and 6.
+New settings go in the extension block, like phases 2–3: none needs a new command.
+
+| Element | Meaning | Values | Phase |
+|---|---|---|---|
+| 33 | Lighting | 0 fixed shades (legacy), 1 Lambert shading from a light fixed to the view | A |
+| 34 | Projection | 0 orthographic (legacy), 1 perspective | B |
+| 35 | Column shape (3D column) | 0 box, 1 cylinder, 2 cone, 3 pyramid | B |
+| 36 | Surface colours | 0 legacy shades of series 1, 1 by value in bands of the palette | B |
+| 37 | Surface smoothing | 0 none, 1–3 subdivision levels | B |
+| 38 | Surface extras (bit mask) | 1 contour lines, 2 floor projection, 4 colour-scale legend | B |
+| 39 | Floor shadow | 0 none, 1 shadow under columns | B |
+
+Rotation 0–360 is accepted by `CT SET 3D VIEW` itself (error 66 above 360, as before above 90).
+Interactive rotation (7) needs no element: it changes the 3D view, one undo step per drag.
+Value labels, tips and seamless faces (8) need none either; wall transparency stays out.
+
+Order: 1, 2 and 3 (correctness and the look most charts get), then 7, then 5, then 4 and 6.
 
 ## Tests
 

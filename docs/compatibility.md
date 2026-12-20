@@ -109,10 +109,10 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 90 | `CT GET DEPTH (area; object; horizontal; vertical)` | `CT GET DEPTH(&L;&L;&L;&L)` | yes | exact |  |
 | 91 | `CT SET DEPTH (area; object; horizontal; vertical)` | `CT SET DEPTH(&L;&L;&L;&L)` | yes | exact |  |
 | 92 | `CT GET 3D VIEW (area; object; rotation; elevation)` | `CT GET 3D VIEW(&L;&L;&8;&8)` | yes | exact |  |
-| 93 | `CT SET 3D VIEW (area; object; rotation; elevation)` | `CT SET 3D VIEW(&L;&L;&8;&8)` | yes | exact |  |
+| 93 | `CT SET 3D VIEW (area; object; rotation; elevation)` | `CT SET 3D VIEW(&L;&L;&8;&8)` | yes | adapted | Extension: rotation accepts 0-360 degrees (legacy 0-90); elevation stays 0-90. Walls and axis labels follow the rotation (docs/chart-extensions.md). |
 | 94 | `CT GET CHART PART (area; object; partType; partSpecifics)` | `CT GET CHART PART(&L;&L;&L;&L)` | yes | exact |  |
 | 95 | `CT GET CHART OPTIONS (area; object; options)` | `CT GET CHART OPTIONS(&L;&L;&Y)` | yes | adapted | Returns the legacy length, or 40 elements when the extension block (21-40, docs/chart-extensions.md) is set. |
-| 96 | `CT SET CHART OPTIONS (area; object; options)` | `CT SET CHART OPTIONS(&L;&L;&Y)` | yes | adapted | Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette. Out-of-range extension values set error 52. |
+| 96 | `CT SET CHART OPTIONS (area; object; options)` | `CT SET CHART OPTIONS(&L;&L;&Y)` | yes | adapted | Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette, element 33 lights the faces of 3D charts. Out-of-range extension values set error 52. |
 | 97 | `CT Get chart type (area; object) → Integer` | `CT Get chart type(&L;&L):L` | yes | adapted | Extension: returns 9 and up for the extension chart types (docs/chart-extensions.md). |
 | 98 | `CT SET CHART TYPE (area; object; type)` | `CT SET CHART TYPE(&L;&L;&L)` | yes | adapted | Extension: chart types 9 and up (docs/chart-extensions.md); data that doesn't fit the new type sets error 29 or 30 and the chart is unchanged. |
 | 99 | `CT UPDATE CHART (area; object; displayAlert)` | `CT UPDATE CHART(&L;&L;&L)` | no | adapted | Extension: for the chart types 9 and up, new data that doesn't fit the type sets error 29 or 30 and the chart keeps its data. |
