@@ -11,7 +11,9 @@ var $type : Integer
 
 ASSERT(cs.Chart.Type.me.code("3D line")=101)
 ASSERT(cs.Chart.Type.me.code("column")=cs.Chart.Type.me.column)
-ASSERT(cs.Chart.Style.me.color("#FF0000")=CT RGB to color(255; 0; 0))
+ASSERT(cs.Chart.Style.me.color("#FF0000")=CT RGB to color(65535; 0; 0))
+ASSERT(cs.Chart.Style.me.color({red: 31; green: 111; blue: 180})=CT RGB to color(31*257; 111*257; 180*257))
+ASSERT(cs.Chart.Style.me.color("#1F6FB4")=0x001F6FB4)
 ASSERT(cs.Chart.Style.me.textStyle(["bold"; "italic"])=3)
 
 $area:=cs.Chart.Area.new()

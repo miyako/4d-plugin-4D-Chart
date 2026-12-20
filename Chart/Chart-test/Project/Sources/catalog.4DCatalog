@@ -6,6 +6,7 @@
         <field name="ID" uuid="5A1E5000000000000000000000000101" type="4" unique="true" autosequence="true" not_null="true" id="1"/>
         <field name="region" uuid="5A1E5000000000000000000000000102" type="10" limiting_length="80" id="2"/>
         <field name="amount" uuid="5A1E5000000000000000000000000103" type="6" id="3"/>
+        <field name="quarter" uuid="5A1E5000000000000000000000000104" type="10" limiting_length="10" id="4"/>
         <primary_key field_name="ID" field_uuid="5A1E5000000000000000000000000101"/>
     </table>
     <base_extra>

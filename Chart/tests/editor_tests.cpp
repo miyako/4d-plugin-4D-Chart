@@ -569,3 +569,38 @@ TEST(registry_alias_shares_the_area) {
     CHECK(api::Registry::shared().alias(alias) == 0);
     api::Registry::shared().destroy(id);
 }
+
+TEST(hover_tips_name_the_series_or_the_pie_slice) {
+    for (int32_t type : {kColumn, kPie}) {
+        int32_t id = api::Registry::shared().create(false);
+        auto area = api::Registry::shared().get(id);
+        for (int item : {1, 2, 3}) area->doc.settings.display[item] = 0;  // the document at the area's origin
+        ChartData data;
+        data.categories = {"Apples", "Pears", "Plums"};
+        data.series = {"2025", "2026"};
+        data.values = {3, 5, 4, 6, 2, 7};
+        ObjectId chart = 0;
+        CHECK(api::chartFromData(area->doc, type, 1, data, {}, chart) == 0);
+        Object* o = area->doc.find(chart);
+        o->chart->tips.status = 1;  // always
+        ui::Editor editor(area);
+        editor.setViewport(600, 420, 1);
+        frame(editor);
+        // Find a point over a series part (a slice of the first pie, or a bar), then hover it.
+        bool found = false;
+        int32_t pt = 0, ps = 0;
+        Point at{};
+        for (double y = 10; y < 400 && !found; y += 2)
+            for (double x = 10; x < 590 && !found; x += 2)
+                if (hitTestChart(*o, {x, y}, sharedMeasurer(), pt, ps) && pt == kPartSeries && ps % 100 == 0)
+                    found = true, at = {x, y};
+        CHECK(found);
+        ui::InputEvent move{ui::InputEvent::Type::MouseMove};
+        move.x = at.x, move.y = at.y;
+        editor.handle(move);
+        const auto& names = type == kPie ? data.categories : data.series;
+        CHECK(ps / 100 >= 1 && ps / 100 <= int32_t(names.size()));
+        if (ps / 100 >= 1 && ps / 100 <= int32_t(names.size())) CHECK(editor.tip() == names[size_t(ps / 100 - 1)]);
+        api::Registry::shared().destroy(id);
+    }
+}

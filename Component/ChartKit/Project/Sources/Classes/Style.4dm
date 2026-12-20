@@ -2,7 +2,8 @@
 shared singleton Class constructor
 	
 // A 4D Chart colour from "#RRGGBB", an object {red; green; blue} (0-255), a palette index
-// object {index} (1-256), or a colour value already made by CT RGB to color.
+// object {index} (1-256), or a colour value already made by CT RGB to color (which takes
+// 16-bit components, so 8-bit ones are scaled by 257).
 Function color($value : Variant) : Integer
 	var $hex : Text
 	Case of 
@@ -11,12 +12,12 @@ Function color($value : Variant) : Integer
 			If (Length($hex)#6)
 				return 0
 			End if 
-			return CT RGB to color(This._hex(Substring($hex; 1; 2)); This._hex(Substring($hex; 3; 2)); This._hex(Substring($hex; 5; 2)))
+			return CT RGB to color(This._hex(Substring($hex; 1; 2))*257; This._hex(Substring($hex; 3; 2))*257; This._hex(Substring($hex; 5; 2))*257)
 		: (Value type($value)=Is object)
 			If ($value.index#Null)
 				return CT Index to color(Num($value.index))
 			End if 
-			return CT RGB to color(Num($value.red); Num($value.green); Num($value.blue))
+			return CT RGB to color(Num($value.red)*257; Num($value.green)*257; Num($value.blue)*257)
 	End case 
 	return Num($value)
 	
