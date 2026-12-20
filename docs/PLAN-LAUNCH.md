@@ -112,6 +112,14 @@ Written for someone who has never used 4D Chart:
 
 Source in Markdown in `docs/manual/`, built into the site (below) and into a PDF.
 
+**Status:** written in `docs/manual/` (English): getting started, concepts, the editor, chart
+types, data, export and printing, ChartKit, troubleshooting, and the command reference generated
+by `tools/gen_manual.py` (`--check` keeps it current; it also checks samples and images). Every
+code sample is a method of the test project run by `test_manual` in `test_all`. Chart and editor
+pictures are plugin output (`tools/render_manual_images.py`, `Chart/tests/manual_screens.cpp`);
+generated illustrations are listed in `docs/manual/images/manifest.json`. Not yet done: screenshots
+in every interface language (only English and one Japanese view), the Japanese translation, the PDF.
+
 ## 5. Feature site (GitHub Pages)
 
 - **Content:** a landing page (what it is, a gallery of charts, why move from the legacy plugin),

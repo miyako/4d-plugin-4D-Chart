@@ -2214,14 +2214,14 @@ int32_t fileCommand(int32_t areaRef, int32_t command) {
             });
         }
         case api::kCommandSave:
-            if (!path.empty()) return writeDocument(areaRef, path, "4DCT", -1, true);
+            if (!path.empty()) return writeDocument(areaRef, path, "4DCT", -2, true);  // with its settings
             [[fallthrough]];
         case api::kCommandSaveAs: {
             std::string proposed = path.empty() ? name + ".4dct" : path;
             std::string chosen = selectDocument(proposed, ".4dct", title, true);
             if (chosen.empty()) return kErrCanceled;
             if (extensionOf(chosen).empty()) chosen += ".4dct";
-            return writeDocument(areaRef, chosen, "4DCT", -1, true);
+            return writeDocument(areaRef, chosen, "4DCT", -2, true);
         }
         case api::kCommandExport:
         case api::kCommandExportSelection: {

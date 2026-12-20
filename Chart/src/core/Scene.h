@@ -48,6 +48,7 @@ struct DrawOp {
     // Hit testing
     ObjectId object = 0;
     int32_t partType = 0, partSpecifics = 0;
+    int32_t category = -1;  // the data point's category (0-based) where known: 3D charts, for tips
 };
 
 struct Scene {
@@ -93,7 +94,12 @@ void layoutChart(const Object& chart, Scene& scene, TextMeasurer& measurer);
 // Returns the plot rectangle (absolute) for a chart object.
 Rect chartPlotRect(const Object& chart, TextMeasurer& measurer);
 // Finds the chart part under a point (absolute coordinates); returns false when none.
-bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t& partType, int32_t& partSpecifics);
+// category (when given) is the 0-based category of the data point hit, or -1 when unknown.
+bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t& partType, int32_t& partSpecifics,
+                  int32_t* category = nullptr);
+// A tip for a data point: "Series, Category: value", the value as the chart's tips ask (contents
+// 0 value, 1 percentage of the category, 2 both; the tips' format).
+std::string chartTipText(const ChartSpec& chart, int32_t series, int32_t category);
 
 // Text helpers
 std::vector<std::string> wrapText(const std::string& utf8, double width, const TextStyle& style, TextMeasurer& m);

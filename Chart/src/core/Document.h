@@ -267,6 +267,12 @@ struct ChartSpec {
     static constexpr size_t kExtensionFirst = 21, kExtensionLast = 40;
     static constexpr size_t kOptionPalette = 32;  // default series colours (0-4)
     static constexpr size_t kOption3DLighting = 33;  // 3D faces: 0 fixed shades, 1 lit by angle
+    static constexpr size_t kOption3DProjection = 34;     // 0 orthographic, 1 perspective
+    static constexpr size_t kOption3DShape = 35;          // 3D columns: 0 box, 1 cylinder, 2 cone, 3 pyramid
+    static constexpr size_t kOption3DSurfaceColors = 36;  // 0 legacy shades, 1 value bands of the palette
+    static constexpr size_t kOption3DSmoothing = 37;      // surface subdivision levels 0-3
+    static constexpr size_t kOption3DSurfaceExtras = 38;  // bits: 1 contours, 2 floor map, 4 colour scale
+    static constexpr size_t kOption3DShadow = 39;         // 0 none, 1 floor shadows
     static constexpr int32_t kPaletteCount = 5;
     static Color paletteColor(int32_t palette, size_t index);
     void ensureSeriesStyles();
@@ -421,6 +427,8 @@ public:
 
     // Undo / redo using whole-document snapshots.
     void checkpoint();
+    // Forgets the last checkpoint (an action that changed nothing after all).
+    void discardCheckpoint() { if (!undo_.empty()) undo_.pop_back(); }
     bool canUndo() const { return !undo_.empty(); }
     bool canRedo() const { return !redo_.empty(); }
     bool undo();

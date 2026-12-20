@@ -28,6 +28,11 @@ On Windows, 4D prints forms through Direct2D by default, which leaves plugin are
 a form that contains a chart area, turn on the GDI printing layer first:
 `SET PRINT OPTION(Legacy printing layer option; 1)`.
 
+## Documentation
+
+The [user manual](docs/manual/README.md) covers installation, concepts, the interactive editor,
+every chart type, data, export and printing, the ChartKit classes and every command.
+
 ## Example
 
 ```4d

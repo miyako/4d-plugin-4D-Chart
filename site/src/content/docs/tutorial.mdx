@@ -1,0 +1,43 @@
+---
+title: Tutorial
+description: "Learn 4D Chart in about an hour with the ChartTutorial sample project — lessons with a live chart and the code behind it."
+---
+
+import data from '../../generated/site.json';
+import Icon from '../../components/Icon.astro';
+import { href } from '../../components/url';
+
+export const project = `${data.github}/tree/main/Samples/ChartTutorial`;
+
+`Samples/ChartTutorial` is a 4D project to open and learn from. Each lesson is a form with a
+short explanation, a live chart and its code, shown twice: with the ChartKit classes and with the
+plain `CT` commands. Its sample data (sales by region and month) is created by code at first
+launch.
+
+{data.available.tutorial ? (
+  <div class="ct-actions">
+    <a class="ct-btn ct-btn-primary" href={project}><Icon name="github" /> Open Samples/ChartTutorial</a>
+    {data.available['tutorial-readme'] && <a class="ct-btn ct-btn-secondary" href={href('docs/tutorial-project/')}><Icon name="book" /> Read its guide</a>}
+  </div>
+) : (
+  <p class="ct-soon">The tutorial project is being written. It will be in the repository at
+  <a href={project}><code>Samples/ChartTutorial</code></a>, and this page will link to it.</p>
+)}
+
+## Lessons
+
+1. A column chart from a collection.
+2. A chart from an ORDA query, refreshed when the data changes.
+3. Styling: palettes, gradients, fonts and labels.
+4. Combination charts and a second values axis.
+5. The interactive area: toolbars, panels, undo, full window and button mode.
+6. Export to PNG, PDF and SVG, and printing a form with a chart.
+7. Dashboards: several offscreen charts rendered in a preemptive process.
+8. Templates and the extension options.
+
+## Running it
+
+1. [Download the release](../download/) and copy `Chart.bundle` into the project's `Plugins` folder
+   and `ChartKit.4dbase` into its `Components` folder.
+2. Open the project in 4D.
+3. Follow the lessons in order; each one's code runs as you read it.

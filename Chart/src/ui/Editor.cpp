@@ -24,6 +24,7 @@ namespace ct::ui {
 namespace {
 
 constexpr double kHandle = 3.5;
+constexpr double kDegreesPerPoint = 0.5;  // Option/Alt-drag on a 3D chart
 constexpr int32_t kEvActivated = 4, kEvDeactivated = 8, kEvCreated = 16, kEvDeleted = 32, kEvCommandClick = 64,
                   kEvMoved = 128, kEvResized = 256, kEvSelection = 1024, kEvDoubleClick = 2048;
 
@@ -288,11 +289,15 @@ bool Editor::handle(const InputEvent& e) {
                     int32_t status = o.chart->tips.status;
                     if (status == 0 || (status == 2 && !(e.modifiers & kCommand))) continue;
                     if (!o.bounds.normalized().contains(p)) continue;
-                    int32_t pt = 0, ps = 0;
-                    if (hitTestChart(o, p, sharedMeasurer(), pt, ps) && pt == kPartSeries) {
-                        int32_t s = ps / 100 - 1;
+                    int32_t pt = 0, ps = 0, category = -1;
+                    if (hitTestChart(o, p, sharedMeasurer(), pt, ps, &category) && pt == kPartSeries) {
+                        // Series parts are series x 100; a pie's slices are categories x 100.
+                        int32_t n = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
-                        if (s >= 0 && s < data.seriesCount()) tip_ = data.series[size_t(s)];
+                        const auto& names = o.chart->type == kPie ? data.categories : data.series;
+                        // With the category (3D charts) the tip shows the value too.
+                        if (n >= 0 && n < int32_t(names.size()))
+                            tip_ = category >= 0 && o.chart->type != kPie ? chartTipText(*o.chart, n, category) : names[size_t(n)];
                         tipAt_ = {e.x, e.y};
                     }
                     break;
@@ -405,6 +410,24 @@ void Editor::mouseDown(const InputEvent& e) {
             d.editing = 0;
             d.highlightFirst = d.highlightLast = kUndefined;
         }
+        if (o && o->type == ObjectType::Chart && o->chart && is3D(o->chart->type) && (e.modifiers & kAlt) &&
+            !(e.modifiers & kShift)) {
+            // Option/Alt-drag turns (left-right) and tilts (up-down) a 3D chart, previewed live;
+            // the whole drag is one undo step. The values are whole degrees, as in the 3D View
+            // panel: rotation 0-359, elevation 0-90.
+            if (!o->selected) {
+                d.deselectAll();
+                o->selected = true;
+                emit(kEvSelection);
+            }
+            d.checkpoint();
+            dragObject_ = o->id;
+            rotateFrom_ = o->chart->rotation;
+            elevateFrom_ = o->chart->elevation;
+            drag_ = Drag::Rotate;
+            d.touch();
+            return;
+        }
         if (o) {
             bool wasSelected = o->selected;
             if (e.modifiers & kShift) o->selected = !o->selected;
@@ -466,7 +489,14 @@ void Editor::mouseDrag(const InputEvent& e) {
         }
         return;
     }
-    if (drag_ == Drag::Move) {
+    if (drag_ == Drag::Rotate) {
+        if (Object* o = d.find(dragObject_); o && o->chart) {
+            double r = std::fmod(std::round(rotateFrom_ + (p.x - dragStart_.x) * kDegreesPerPoint), 360.0);
+            o->chart->rotation = r < 0 ? r + 360 : r;
+            o->chart->elevation = std::clamp(std::round(elevateFrom_ + (p.y - dragStart_.y) * kDegreesPerPoint), 0.0, 90.0);
+            d.touch();
+        }
+    } else if (drag_ == Drag::Move) {
         double dx = p.x - dragLast_.x, dy = p.y - dragLast_.y;
         if (dx != 0 || dy != 0) {
             for (auto* o : d.selection()) o->moveBy(dx, dy);
@@ -503,7 +533,12 @@ void Editor::mouseDrag(const InputEvent& e) {
 void Editor::mouseUp(const InputEvent& e) {
     Document& d = area_->doc;
     Point p = toDocument(e.x, e.y);
-    if (drag_ == Drag::Move) {
+    if (drag_ == Drag::Rotate) {
+        // A click without a turn leaves no undo step.
+        if (const Object* o = d.find(dragObject_); o && o->chart && o->chart->rotation == rotateFrom_ &&
+                                                   o->chart->elevation == elevateFrom_)
+            d.discardCheckpoint();
+    } else if (drag_ == Drag::Move) {
         if (std::fabs(p.x - dragStart_.x) > 0.5 || std::fabs(p.y - dragStart_.y) > 0.5) emit(kEvMoved);
     } else if (drag_ == Drag::Resize) {
         emit(kEvResized);

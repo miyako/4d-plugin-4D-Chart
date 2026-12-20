@@ -103,6 +103,10 @@ target_include_directories(editor_tests PRIVATE tests)
 target_link_libraries(editor_tests PRIVATE chart_ui)
 add_test(NAME editor_tests COMMAND editor_tests WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
+# Screenshots of the interactive editor for the user manual (tools/render_manual_images.py).
+add_executable(manual_screens tests/manual_screens.cpp)
+target_link_libraries(manual_screens PRIVATE chart_ui)
+
 # --------------------------------------------------------------------------------------------
 # 4D plugin
 set(PLUGIN_SOURCES

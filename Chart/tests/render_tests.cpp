@@ -109,44 +109,60 @@ TEST(concurrent_offscreen_rendering) {
     for (int v : ok) CHECK_EQ(v, 1);
 }
 
-// Contact sheets of the 3D types at many rotations, written to $CT_RENDER_DIR (when set) to be
-// looked at: one sheet per type and lighting, rows of elevations, columns of rotations.
-TEST(render_3d_views) {
+// Contact sheets of the 3D types and options at many rotations, written to $CT_RENDER_DIR (when
+// set) to be looked at: rows of elevations, columns of rotations.
+static void sheet3D(const std::string& name, int32_t type, std::vector<std::pair<int, int32_t>> options, bool labels = false) {
     const char* dir = std::getenv("CT_RENDER_DIR");
     const double rotations[] = {0, 30, 60, 90, 135, 180, 225, 270, 315};
     const double elevations[] = {10, 30, 60};
-    for (int32_t type : {100, 101, 102, 103, 104, 105}) {
-        for (int lighting = 0; lighting < 2; ++lighting) {
-            Document doc;
-            doc.settings.width = 9 * 220;
-            doc.settings.height = 3 * 200;
-            ChartData d;
-            d.categories = {"Jan", "Feb", "Mar", "Apr", "May", "Jun"};
-            d.series = {"North", "South", "East", "West"};
-            for (int s = 0; s < 4; ++s)
-                for (int i = 0; i < 6; ++i) d.values.push_back(10 + ((s * 7 + i * 5) % 11) * 4 + (type == 103 ? s * 6 + i * 3 : 0));
-            for (int row = 0; row < 3; ++row)
-                for (int col = 0; col < 9; ++col) {
-                    ObjectId id;
-                    api::chartFromData(doc, type, 1, d, {}, id);
-                    Object* o = doc.find(id);
-                    o->bounds = {col * 220.0, row * 200.0, col * 220.0 + 215, row * 200.0 + 195};
-                    o->chart->rotation = rotations[col];
-                    o->chart->elevation = elevations[row];
-                    if (lighting) {
-                        std::vector<int32_t> codes = o->chart->options;
-                        codes.resize(33, 0);
-                        codes[32] = 1;
-                        CHECK_EQ(o->chart->setOptions(codes), kOK);
-                    }
-                }
-            Scene scene;
-            buildDocumentScene(doc, scene, sharedMeasurer());
-            std::vector<uint8_t> png;
-            CHECK(exportScene(scene, {0, 0, doc.settings.width, doc.settings.height}, ExportFormat::PNG, {1.0}, "", png));
-            if (!dir) continue;
-            std::string name = std::string(dir) + "/3d-" + std::to_string(type) + (lighting ? "-lit" : "") + ".png";
-            std::ofstream(name, std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+    Document doc;
+    doc.settings.width = 9 * 220;
+    doc.settings.height = 3 * 200;
+    ChartData d;
+    d.categories = {"Jan", "Feb", "Mar", "Apr", "May", "Jun"};
+    d.series = {"North", "South", "East", "West"};
+    for (int s = 0; s < 4; ++s)
+        for (int i = 0; i < 6; ++i) d.values.push_back(10 + ((s * 7 + i * 5) % 11) * 4 + (type == 103 ? s * 6 + i * 3 : 0));
+    for (int row = 0; row < 3; ++row)
+        for (int col = 0; col < 9; ++col) {
+            ObjectId id;
+            api::chartFromData(doc, type, 1, d, {}, id);
+            Object* o = doc.find(id);
+            o->bounds = {col * 220.0, row * 200.0, col * 220.0 + 215, row * 200.0 + 195};
+            o->chart->rotation = rotations[col];
+            o->chart->elevation = elevations[row];
+            if (labels) o->chart->values.position = 1;
+            std::vector<int32_t> codes = o->chart->options;
+            codes.resize(40, 0);
+            for (auto [e, v] : options) codes[size_t(e - 1)] = v;
+            CHECK_EQ(o->chart->setOptions(codes), kOK);
         }
+    Scene scene;
+    buildDocumentScene(doc, scene, sharedMeasurer());
+    std::vector<uint8_t> png;
+    CHECK(exportScene(scene, {0, 0, doc.settings.width, doc.settings.height}, ExportFormat::PNG, {1.0}, "", png));
+    if (!dir) return;
+    std::string file = std::string(dir) + "/3d-" + name + ".png";
+    std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+}
+
+TEST(render_3d_views) {
+    for (int32_t type : {100, 101, 102, 103, 104, 105}) {
+        sheet3D(std::to_string(type), type, {});
+        sheet3D(std::to_string(type) + "-lit", type, {{33, 1}});
     }
+    sheet3D("perspective-100", 100, {{34, 1}, {33, 1}});
+    sheet3D("perspective-102", 102, {{34, 1}});
+    sheet3D("perspective-103", 103, {{34, 1}, {36, 1}, {37, 2}});
+    sheet3D("cylinder", 100, {{35, 1}});
+    sheet3D("cone", 100, {{35, 2}, {33, 1}});
+    sheet3D("pyramid", 100, {{35, 3}});
+    sheet3D("shadow", 100, {{39, 1}, {33, 1}});
+    sheet3D("shadow-cylinder", 100, {{39, 1}, {35, 1}});
+    sheet3D("labels-100", 100, {}, true);
+    sheet3D("labels-105", 105, {}, true);
+    sheet3D("surface-bands", 103, {{36, 1}, {38, 4}});
+    sheet3D("surface-smooth", 103, {{37, 3}, {33, 1}});
+    sheet3D("surface-contours", 103, {{36, 1}, {37, 2}, {38, 7}});
+    sheet3D("surface-floor", 103, {{37, 1}, {38, 3}});
 }

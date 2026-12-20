@@ -76,6 +76,12 @@ bool validExtension(size_t element, int32_t value) {
         case 30: case 31: return value >= 0;          // series bit masks (series 1-31)
         case ChartSpec::kOptionPalette: return in(0, ChartSpec::kPaletteCount - 1);
         case ChartSpec::kOption3DLighting: return in(0, 1);
+        case ChartSpec::kOption3DProjection: return in(0, 1);
+        case ChartSpec::kOption3DShape: return in(0, 3);
+        case ChartSpec::kOption3DSurfaceColors: return in(0, 1);
+        case ChartSpec::kOption3DSmoothing: return in(0, 3);
+        case ChartSpec::kOption3DSurfaceExtras: return in(0, 7);
+        case ChartSpec::kOption3DShadow: return in(0, 1);
         default: return true;                         // not yet used: stored as given
     }
 }
