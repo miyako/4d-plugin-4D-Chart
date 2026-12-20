@@ -132,8 +132,20 @@ def ownership(files):
 
 def validate_config(config):
     if (not isinstance(config, dict) or not FIELDS.issubset(config)
-            or set(config) - FIELDS - {"consumer_workflows", "bundle_resources"}):
+            or set(config) - FIELDS - {"consumer_workflows", "bundle_resources", "components"}):
         raise ValueError("Configuration must contain exactly the schema-1 fields")
+    components = config.get("components", [])
+    # Repository paths of 4D component projects (<path>/Project/<name>.4DProject), each
+    # compiled and shipped as <name>.4dbase beside the plugin.
+    if (not isinstance(components, list)
+            or any(not isinstance(path, str)
+                   or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)*", path)
+                   or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", PurePosixPath(path).name)
+                   or any(part.startswith((".", "-")) for part in path.split("/"))
+                   for path in components)
+            or components != sorted(set(components))
+            or len({PurePosixPath(path).name.casefold() for path in components}) != len(components)):
+        raise ValueError("components must be sorted unique component project paths with unique names")
     resources = config.get("bundle_resources", [])
     # Committed directories <source_dir>/resources/<name>, shipped as Contents/Resources/<name>.
     if (not isinstance(resources, list)
@@ -303,7 +315,8 @@ def validate_dependencies(config):
 
 def conditions(config):
     dependencies = config["dependencies"]
-    return {"VCPKG": isinstance(dependencies, dict) and dependencies["windows"] == "vcpkg"}
+    return {"VCPKG": isinstance(dependencies, dict) and dependencies["windows"] == "vcpkg",
+            "COMPONENTS": bool(config.get("components"))}
 
 
 def apply_conditions(text, enabled, template):
@@ -370,6 +383,11 @@ def render(config, root=ROOT):
         "/.publish-extracted/", "/.draft-upload-check/", "/.draft-extracted/",
         "/.release-notes", "__pycache__/",
     ]
+    # What compiling a component writes into its folder (compile-components, 4D tests).
+    for path in config.get("components", []):
+        ignored += [f"/{path}/Plugins/", f"/{path}/Libraries/", f"/{path}/Project/DerivedData/",
+                    f"/{path}/Resources/en.lproj/syntaxEN.json", f"/{path}/userPreferences.*/",
+                    f"/{path}/Logs/"]
     result[".gitignore"] = IGNORE_BEGIN + b"\n" + "\n".join(ignored).encode() + b"\n" + IGNORE_END + b"\n"
     attributes = [
         f"{config['source_dir']}/manifest.json text eol=lf",

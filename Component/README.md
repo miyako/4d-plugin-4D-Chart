@@ -22,8 +22,10 @@ Classes: [Area](ChartKit/Documentation/Classes/Area.md), [Chart](ChartKit/Docume
 
 ## Using it
 
-The component needs the 4D Chart plugin in the host project. Releases ship a compiled `.4DZ`
-with the same version as the plugin; a compiled host can only load a compiled component.
+The component needs the 4D Chart plugin in the host project. Each release's ZIP and DMG carry
+`ChartKit.4dbase` beside `Chart.bundle`, compiled for Apple silicon, Intel and Windows, with the
+plugin's version: put it in the host's `Components` folder (a compiled host loads only
+compiled components).
 
 ## Developing it
 

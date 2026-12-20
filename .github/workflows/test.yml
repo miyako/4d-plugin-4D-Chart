@@ -55,6 +55,9 @@ jobs:
         with:
           project: Chart/Chart-test/Project/Chart.4DProject
           startup_method: test_all
+      - name: Compile components (macOS)
+        if: runner.os == 'macOS'
+        run: python3 scripts/package.py compile-components --tool4d .local-tools/tool4d.app/Contents/MacOS/tool4d
       - name: Stage tested native input (macOS)
         if: runner.os == 'macOS'
         run: python3 scripts/package.py stage --platform macos --output .package-inputs
