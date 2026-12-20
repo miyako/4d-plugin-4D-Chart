@@ -131,6 +131,22 @@ ASSERT($available=0)
 ASSERT($name="Save as Template")
 CT DO COMMAND($area; 1006)
 ASSERT(CT Error=4)
+// File commands go through 4D's Select document dialog (file_commands_test drives them):
+// available on any area, Export selection as only with a selection.
+var $fileCodes : Collection
+var $fileNames : Collection
+var $f : Integer
+$fileCodes:=[1002; 1003; 1004; 1013; 1015]
+$fileNames:=["Open"; "Save"; "Save as"; "Import"; "Export"]
+For ($f; 0; $fileCodes.length-1)
+	CT MENU STATUS($area; $checked; $fileCodes[$f]; $available; $name)
+	ASSERT($available=1)
+	ASSERT($name=$fileNames[$f])
+End for 
+CT SELECT($area; 0; 0)
+CT MENU STATUS($area; $checked; 1014; $available; $name)
+ASSERT($available=0)
+ASSERT($name="Export selection as")
 // Other Size / Other Width are dialogs: an offscreen area has none.
 CT MENU STATUS($area; $checked; 22006; $available; $name)
 ASSERT($available=0)

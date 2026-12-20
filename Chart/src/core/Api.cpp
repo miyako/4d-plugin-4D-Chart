@@ -896,6 +896,10 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
+    } else if (command == kCommandExportSelection) {
+        m.available = sel;  // performed by the plugin layer (Select document)
+    } else if (isFileCommand(command)) {
+        m.available = true;  // performed by the plugin layer (Select document)
     } else if (command == kCommandFullWindow) {
         m.available = !area.offscreen;
     } else if (command == kCommandSaveTemplate) {

@@ -174,6 +174,10 @@ void deliverEvents(AreaView& v) {
                 reportError(goToFullWindow(v.key));
                 continue;
             }
+            if (api::isFileCommand(c)) {
+                reportError(fileCommand(v.key, c));
+                continue;
+            }
             if (c == api::kCommandSaveTemplate) {
                 reportError(saveTemplate(v.area->id, v.name));
                 continue;

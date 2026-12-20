@@ -292,6 +292,7 @@ void CT_DO_COMMAND(P p) {
         return reportError(openAreaPanel(argL(p, 1), command));
     }
     if (command == api::kCommandFullWindow) return reportError(goToFullWindow(argL(p, 1)));
+    if (api::isFileCommand(command)) return reportError(fileCommand(argL(p, 1), command));
     if (command == api::kCommandSaveTemplate) {
         if (!onMainThread()) return reportError(kErrItemDisabled);
         bool available = false;
@@ -936,27 +937,31 @@ void CT_OPEN_DOCUMENT(P p) {
     reportError(withDocument(argL(p, 1), [&](Document& d) { return loadDocumentBytes(d, bytes, argL(p, 3) == 1); }));
 }
 
+// The bytes CT SAVE DOCUMENT writes: type "" / "4DCT" / "JSON" (the native document), "PNG",
+// "JPEG", "PDF" or "SVG"; scope as CT SAVE DOCUMENT (0 selected, -1 all).
+int32_t encodeDocument(Document& d, std::string type, int32_t scope, std::vector<uint8_t>& out) {
+    std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return char(std::toupper(c)); });
+    Document scoped;
+    Rect area;
+    if (int32_t e = scopedDocument(d, scope == 0 && type.empty() ? -2 : scope, scoped, area)) return e;
+    if (type.empty() || type == "4DCT" || type == "JSON") {
+        std::string s = scoped.serialize();
+        out.assign(s.begin(), s.end());
+        return int32_t(kOK);
+    }
+    if (type == "PNG") return renderDocument(scoped, area, ExportFormat::PNG, true, out);
+    if (type == "JPEG" || type == "JPG") return renderDocument(scoped, area, ExportFormat::JPEG, false, out);
+    if (type == "PDF") return renderDocument(scoped, area, ExportFormat::PDF, false, out);
+    if (type == "SVG") return renderDocument(scoped, area, ExportFormat::SVG, true, out);
+    return int32_t(kErrFileType);
+}
+
 void CT_SAVE_DOCUMENT(P p) {
     std::string path = argT(p, 2), type = argT(p, 3);
     int32_t scope = argL(p, 4);
     if (path.empty()) return reportError(kErrCanceled);
-    std::transform(type.begin(), type.end(), type.begin(), [](unsigned char c) { return char(std::toupper(c)); });
     std::vector<uint8_t> out;
-    int32_t err = withDocument(argL(p, 1), [&](Document& d) {
-        Document scoped;
-        Rect area;
-        if (int32_t e = scopedDocument(d, scope == 0 && type.empty() ? -2 : scope, scoped, area)) return e;
-        if (type.empty() || type == "4DCT" || type == "JSON") {
-            std::string s = scoped.serialize();
-            out.assign(s.begin(), s.end());
-            return int32_t(kOK);
-        }
-        if (type == "PNG") return renderDocument(scoped, area, ExportFormat::PNG, true, out);
-        if (type == "JPEG" || type == "JPG") return renderDocument(scoped, area, ExportFormat::JPEG, false, out);
-        if (type == "PDF") return renderDocument(scoped, area, ExportFormat::PDF, false, out);
-        if (type == "SVG") return renderDocument(scoped, area, ExportFormat::SVG, true, out);
-        return int32_t(kErrFileType);
-    });
+    int32_t err = withDocument(argL(p, 1), [&](Document& d) { return encodeDocument(d, type, scope, out); });
     if (!err && !writeFile(path, out)) err = kErrFileType;
     reportError(err);
 }
@@ -2079,6 +2084,154 @@ int32_t saveTemplate(int32_t areaRef, const std::string& areaName) {
     });
     if (err) return err;
     return writeTemplate(templateName(areaName), server, document) ? kOK : kErrCanceled;
+}
+
+namespace {
+
+constexpr PA_long32 kSelectDocument = 905;
+constexpr PA_long32 kSelectDocumentFileNameEntry = 8;  // Select document's save mode
+
+// The answers of CT_SELECTDOC_SELFTEST: "|"-separated paths, used one per dialog in order (an
+// empty one cancels), so real-4D tests can drive the file commands unattended.
+bool selfTestAnswer(std::string& path) {
+    static size_t next = 0;
+    const char* env = std::getenv("CT_SELECTDOC_SELFTEST");
+    if (!env) return false;
+    std::vector<std::string> answers;
+    std::string s = env;
+    for (size_t start = 0;;) {
+        size_t bar = s.find('|', start);
+        answers.push_back(s.substr(start, bar == std::string::npos ? std::string::npos : bar - start));
+        if (bar == std::string::npos) break;
+        start = bar + 1;
+    }
+    path = next < answers.size() ? answers[next++] : std::string();
+    return true;
+}
+
+PA_Variable textVariable(const std::string& value) {
+    std::u16string u = utf16(value);
+    PA_Unistring s = PA_CreateUnistring(reinterpret_cast<PA_Unichar*>(u.data()));
+    PA_Variable v = PA_CreateVariable(eVK_Unistring);
+    PA_SetStringVariable(&v, &s);
+    PA_DisposeUnistring(&s);
+    return v;
+}
+
+// 4D's Select document (command 905): a system path, or "" when cancelled. `defaultPath` is the
+// folder to show, ending with the proposed name in save mode; `types` the accepted extensions.
+std::string selectDocument(const std::string& defaultPath, const std::string& types, const std::string& title,
+                           bool save) {
+    std::string answer;
+    if (selfTestAnswer(answer)) return answer;
+    PA_Variable args[5];
+    args[0] = textVariable(defaultPath);
+    args[1] = textVariable(types);
+    args[2] = textVariable(title);
+    args[3] = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&args[3], save ? kSelectDocumentFileNameEntry : 0);
+    args[4] = PA_CreateVariable(eVK_ArrayUnicode);
+    PA_Variable result = PA_ExecuteCommandByID(kSelectDocument, args, 5);
+    PA_ClearVariable(&result);
+    if (PA_GetArrayNbElements(args[4]) >= 1) {
+        PA_Unistring u = PA_GetStringInArray(args[4], 1);
+        answer = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
+    }
+    for (auto& v : args) PA_ClearVariable(&v);
+    return answer;
+}
+
+std::string extensionOf(const std::string& path) {
+    size_t dot = path.find_last_of('.'), sep = path.find_last_of("/\\:");
+    if (dot == std::string::npos || (sep != std::string::npos && dot < sep)) return {};
+    std::string e = path.substr(dot + 1);
+    std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return e;
+}
+
+// The folder part of a path (with its separator), or "" for a bare name.
+std::string folderOf(const std::string& path) {
+    size_t sep = path.find_last_of("/\\:");
+    return sep == std::string::npos ? std::string() : path.substr(0, sep + 1);
+}
+
+int32_t writeDocument(int32_t areaRef, const std::string& path, const std::string& type, int32_t scope,
+                      bool keepPath) {
+    std::vector<uint8_t> out;
+    int32_t err = withArea(areaRef, [&](api::Area& a) {
+        if (int32_t e = encodeDocument(a.doc, type, scope, out)) return e;
+        if (keepPath) {
+            a.path = path;
+            a.doc.dirty = false;
+        }
+        return int32_t(kOK);
+    });
+    if (!err && !writeFile(path, out)) err = kErrFileType;
+    return err;
+}
+
+}  // namespace
+
+int32_t fileCommand(int32_t areaRef, int32_t command) {
+    if (!onMainThread()) return kErrItemDisabled;  // 4D dialogs run in the main process only
+    std::string path, name = areaName(areaRef), title;
+    bool hasSelection = false;
+    int32_t err = withArea(areaRef, [&](api::Area& a) {
+        path = a.path;
+        hasSelection = !a.doc.selection().empty();
+        title = api::menuStatus(a, command).name;
+        return int32_t(kOK);
+    });
+    if (err) return err;
+    if (name.empty()) name = "Untitled";
+    const std::string documents = ".4dct;.json;.png;.svg", pictures = ".png;.jpg;.pdf;.svg";
+    switch (command) {
+        case api::kCommandOpen:
+        case api::kCommandImport: {
+            std::string chosen = selectDocument(folderOf(path), documents, title, false);
+            if (chosen.empty()) return kErrCanceled;
+            std::vector<uint8_t> bytes;
+            if (!readFile(chosen, bytes)) return kErrFileType;
+            bool append = command == api::kCommandImport;
+            std::string ext = extensionOf(chosen);
+            return withArea(areaRef, [&](api::Area& a) {
+                a.doc.checkpoint();
+                if (int32_t e = loadDocumentBytes(a.doc, bytes, append)) return e;
+                if (!append) {
+                    // A native document becomes the one Save writes; a picture is only read.
+                    a.path = (ext == "4dct" || ext == "json") ? chosen : std::string();
+                    a.doc.clearHistory();
+                    a.doc.dirty = false;
+                }
+                return int32_t(kOK);
+            });
+        }
+        case api::kCommandSave:
+            if (!path.empty()) return writeDocument(areaRef, path, "4DCT", -1, true);
+            [[fallthrough]];
+        case api::kCommandSaveAs: {
+            std::string proposed = path.empty() ? name + ".4dct" : path;
+            std::string chosen = selectDocument(proposed, ".4dct", title, true);
+            if (chosen.empty()) return kErrCanceled;
+            if (extensionOf(chosen).empty()) chosen += ".4dct";
+            return writeDocument(areaRef, chosen, "4DCT", -1, true);
+        }
+        case api::kCommandExport:
+        case api::kCommandExportSelection: {
+            bool selection = command == api::kCommandExportSelection;
+            if (selection && !hasSelection) return kErrNoSelection;
+            std::string chosen = selectDocument(folderOf(path) + name + ".png", pictures, title, true);
+            if (chosen.empty()) return kErrCanceled;
+            std::string ext = extensionOf(chosen);
+            if (ext.empty()) chosen += ".png", ext = "png";
+            std::string type = ext == "jpg" || ext == "jpeg" ? "JPEG" : ext == "pdf" ? "PDF" : ext == "svg" ? "SVG"
+                               : ext == "png" ? "PNG" : "";
+            if (type.empty()) return kErrFileType;
+            return writeDocument(areaRef, chosen, type, selection ? 0 : -1, false);
+        }
+        default:
+            return kErrItemDisabled;
+    }
 }
 
 int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {
