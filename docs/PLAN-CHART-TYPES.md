@@ -37,6 +37,13 @@ Sources:
   defaults are 1.5 × IQR whiskers with outliers shown. The heat map's legend is a five-step
   colour scale, and its diverging scale takes series 2's colour for negative values.
 
+- **Phase 6: done.** The Options panel (4010) shows the new types' options and the extension
+  block (option 28 for waterfall and histogram too). Chart > 2D and the New chart panel list the
+  new types; the toolbar's chart buttons keep the legacy set. A click selects parts 11 and 12, so
+  `CT GET CHART PART` returns them. Tips name the meaning of the colours for waterfall and stock
+  charts, and the pair for bubbles. ChartKit: `cs.Chart.Type` codes and the types' options by
+  name in `cs.Chart.Chart.options()`.
+
 ## What the legacy API already has
 
 Not new, and must keep working:

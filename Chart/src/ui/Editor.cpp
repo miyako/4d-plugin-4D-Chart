@@ -292,7 +292,14 @@ bool Editor::handle(const InputEvent& e) {
                     if (hitTestChart(o, p, sharedMeasurer(), pt, ps) && pt == kPartSeries) {
                         int32_t s = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
-                        if (s >= 0 && s < data.seriesCount()) tip_ = data.series[size_t(s)];
+                        int32_t type = o.chart->type;
+                        if (type == kWaterfall || type == kStock || type == kBubble) {
+                            // Their colours mean increase/decrease/total, up/down, or a series pair.
+                            auto names = legendDefaults(*o.chart);
+                            if (s >= 0 && size_t(s) < names.size()) tip_ = names[size_t(s)];
+                        } else if (s >= 0 && s < data.seriesCount()) {
+                            tip_ = data.series[size_t(s)];
+                        }
                         tipAt_ = {e.x, e.y};
                     }
                     break;
@@ -869,6 +876,9 @@ void Editor::menuBar() {
             item(tr("type.area"), 12001); item(tr("type.column"), 12002); item(tr("type.line"), 12003);
             item(tr("type.scatter"), 12004); item(tr("type.pie"), 12005); item(tr("type.picture"), 12006);
             item(tr("type.polar"), 12007); item(tr("type.xy"), 12008);
+            ImGui::Separator();  // extension types (docs/chart-extensions.md)
+            item(tr("type.bubble"), 12009); item(tr("type.waterfall"), 12010); item(tr("type.stock"), 12011);
+            item(tr("type.histogram"), 12012); item(tr("type.boxplot"), 12013); item(tr("type.heatmap"), 12014);
             ImGui::EndMenu();
         }
         if (menu("menu.3d")) {
