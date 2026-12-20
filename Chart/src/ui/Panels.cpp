@@ -77,6 +77,19 @@ std::vector<OptionSpec> legacyOptions(int32_t type) {
                     {4, "o.seriesPercent", {}, 0, 100}};
         case k3DSpike:
             return {{1, "o.spikeHead", {"o.oval", "o.square"}}};
+        // Extension types (docs/chart-extensions.md)
+        case kBubble:
+            return {{1, "o.bubbleSize", {}, 1, 100}, {2, "o.negative", {"o.hide", "o.hollow"}}};
+        case kWaterfall:
+            return {{1, "o.orientation", orientation}, {2, "o.total", {}, 0, 1}, {3, "o.gap", {}, 0, 100}};
+        case kStock:
+            return {{1, "o.stockStyle", {"o.candlestick", "o.ohlc", "o.highLow"}}};
+        case kHistogram:
+            return {{1, "o.bins", {}, 0, 200}, {2, "o.cumulative", {}, 0, 1}, {3, "o.binsAs", {"o.counts", "o.percent"}}};
+        case kBoxPlot:
+            return {{1, "o.whiskers", {"o.minMax", "o.iqr"}}, {2, "o.outliers", {}, 0, 1}, {3, "o.mean", {}, 0, 1}};
+        case kHeatMap:
+            return {{1, "o.scale", {"o.sequential", "o.diverging"}}, {2, "o.cellValues", {}, 0, 1}};
         default:
             return {};
     }
@@ -99,7 +112,7 @@ std::vector<OptionSpec> extensionOptions(int32_t type, int32_t trend) {
         out.push_back({27, "o.donut", {}, 0, 90});
         out.push_back({29, "o.leaders", {}, 0, 1});
     }
-    if (type == kColumn) out.push_back({28, "o.corner", {}, 0, 20});
+    if (in({kColumn, kWaterfall, kHistogram})) out.push_back({28, "o.corner", {}, 0, 20});
     if (is3D(type)) {
         out.push_back({ChartSpec::kOption3DLighting, "o.lighting", {}, 0, 1});
         out.push_back({ChartSpec::kOption3DProjection, "o.perspective", {}, 0, 1});
@@ -371,17 +384,20 @@ void Editor::drawPanelBody() {
             ImGui::TextWrapped("%s", tr("pm.note").c_str());
         } else {
             // New chart: type, then which fields give categories, series and values.
-            static const std::vector<int32_t> types{12001, 12002, 12003, 12004, 12005, 12007, 12008,
-                                                    13001, 13002, 13003, 13004, 13005, 13006};
+            static const std::vector<int32_t> types{12001, 12002, 12003, 12004, 12005, 12007, 12008, 12009, 12010, 12011,
+                                                    12012, 12013, 12014, 13001, 13002, 13003, 13004, 13005, 13006};
             auto typeName = [&](int32_t command) {
                 static const char* const keys2[] = {"type.area", "type.column", "type.line", "type.scatter", "type.pie",
-                                                    "type.picture", "type.polar", "type.xy"};
+                                                    "type.picture", "type.polar", "type.xy", "type.bubble",
+                                                    "type.waterfall", "type.stock", "type.histogram", "type.boxplot",
+                                                    "type.heatmap"};
                 static const char* const keys3[] = {"type.column", "type.line", "type.area", "type.surface",
                                                     "type.triangle", "type.spike"};
                 return command < 13000 ? tr(keys2[command - 12001]) : tr("type.3d") + " " + tr(keys3[command - 13001]);
             };
             auto typeOf = [](int32_t command) {
-                static const int32_t types2[] = {kArea, kColumn, kLine, kScatter, kPie, kPictureChart, kPolar, kXY};
+                static const int32_t types2[] = {kArea,   kColumn,    kLine,  kScatter,   kPie,    kPictureChart, kPolar,
+                                                 kXY,     kBubble,    kWaterfall, kStock, kHistogram, kBoxPlot, kHeatMap};
                 return command < 13000 ? types2[command - 12001] : 100 + (command - 13001);
             };
             int32_t shown = types[0];

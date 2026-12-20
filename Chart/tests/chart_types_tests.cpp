@@ -7,6 +7,7 @@
 #include "render/SkiaRenderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 
 using namespace ct;
@@ -79,6 +80,11 @@ TEST(new_types_data_conventions) {
         typeChart(d, kStock, std::vector<double>(size_t(n), 1.0), n, err);
         CHECK_EQ(err, kOK);
     }
+    // Histogram, box plot and heat map take any data.
+    for (int32_t t : {kHistogram, kBoxPlot, kHeatMap}) {
+        typeChart(d, t, {1, 2, 3, 4, 5, 6}, 3, err);
+        CHECK_EQ(err, kOK);
+    }
     // Unknown types stay error 31.
     typeChart(d, 15, {1, 2}, 1, err);
     CHECK_EQ(err, int32_t(kErrChartType));
@@ -130,6 +136,9 @@ TEST(new_types_menu_commands) {
     CHECK_EQ(api::doCommand(area, 12011), kOK);
     CHECK_EQ(d.objects[0].chart->type, int32_t(kStock));
     CHECK(api::menuStatus(area, 12011).checked);
+    CHECK(api::menuStatus(area, 12012).available);
+    CHECK(api::menuStatus(area, 12013).available);
+    CHECK(api::menuStatus(area, 12014).available);
     CHECK(!api::menuStatus(area, 12015).available);
 }
 
@@ -269,6 +278,132 @@ TEST(stock_styles) {
     CHECK(!labels.empty() && std::stod(labels.front()) > 0);
 }
 
+TEST(histogram_bins) {
+    // Sturges: ceil(log2 n) + 1.
+    CHECK_EQ(sturgesBins(1), 1);
+    CHECK_EQ(sturgesBins(8), 4);
+    CHECK_EQ(sturgesBins(9), 5);
+    CHECK_EQ(sturgesBins(100), 8);
+    // 0..9 in 5 bins of width 1.8: two values each; the largest is in the last bin.
+    std::vector<double> v{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    double lo, width;
+    auto counts = histogramBins(v, 5, lo, width);
+    CHECK(counts == (std::vector<int32_t>{2, 2, 2, 2, 2}));
+    CHECK_EQ(lo, 0.0);
+    CHECK_NEAR(width, 1.8, 1e-12);
+    counts = histogramBins({1, 1, 1, 2, 10}, 3, lo, width);
+    CHECK(counts == (std::vector<int32_t>{4, 0, 1}));
+    counts = histogramBins({5, 5, 5}, 3, lo, width);  // all equal: the middle bin
+    CHECK(counts == (std::vector<int32_t>{0, 3, 0}));
+    // In the chart: 10 observations, Sturges 5 bins, one bar each; percent and cumulative.
+    Document d;
+    typeChart(d, kHistogram, v);
+    auto bars = plotShapes(d);
+    CHECK_EQ(bars.size(), size_t(5));
+    if (bars.size() == 5) {
+        CHECK_NEAR(bars[0].rect.height(), bars[4].rect.height(), 1e-9);
+        CHECK_NEAR(bars[0].rect.r, bars[1].rect.l, 1e-9);  // adjacent bins touch
+    }
+    CHECK_EQ(d.objects[0].chart->setOptions({2, 1, 1}), kOK);  // 2 bins, cumulative percent
+    bars = plotShapes(d);
+    CHECK_EQ(bars.size(), size_t(2));
+    if (bars.size() == 2) CHECK_NEAR(bars[1].rect.height(), 2 * bars[0].rect.height(), 1e-9);  // 50% then 100%
+    std::vector<std::string> labels;
+    for (const auto& op : ops(d, kPartLabel))
+        if (op.partSpecifics == 2) labels.push_back(op.text);
+    CHECK(!labels.empty() && labels.back() == "100");
+    CHECK_EQ(d.objects[0].chart->setOptions({201, 0, 0}), int32_t(kErrNoAttribute));
+    // Two series share the bins: two bars per bin, side by side.
+    Document two;
+    typeChart(two, kHistogram, {1, 2, 3, 4, 4, 3, 2, 1}, 2);
+    CHECK_EQ(two.objects[0].chart->setOptions({2, 0, 0}), kOK);
+    int first = 0, second = 0;
+    for (const auto& op : plotShapes(two)) (op.partSpecifics == 101 ? first : second) += 1;
+    CHECK_EQ(first, 2);
+    CHECK_EQ(second, 2);
+}
+
+TEST(box_plot_quartiles) {
+    // Known sample: 1..9 and 30. Linear interpolation (QUARTILE.INC): Q1 3.25, median 5.5, Q3 7.75.
+    std::vector<double> sample{7, 1, 30, 3, 9, 5, 2, 8, 4, 6};
+    BoxStats b = boxStats(sample, 1);
+    CHECK_EQ(b.count, 10);
+    CHECK_NEAR(b.q1, 3.25, 1e-12);
+    CHECK_NEAR(b.median, 5.5, 1e-12);
+    CHECK_NEAR(b.q3, 7.75, 1e-12);
+    CHECK_NEAR(b.mean, 7.5, 1e-12);
+    // IQR 4.5: fences -3.5 and 14.5; 30 is an outlier, the upper whisker stops at 9.
+    CHECK_EQ(b.low, 1.0);
+    CHECK_EQ(b.high, 9.0);
+    CHECK(b.outliers == (std::vector<double>{30}));
+    BoxStats m = boxStats(sample, 0);  // min-max whiskers
+    CHECK_EQ(m.high, 30.0);
+    CHECK(m.outliers.empty());
+    CHECK_NEAR(boxStats({1, 2, 3, 4, 5}, 0).median, 3, 1e-12);
+    // In the chart: the box spans Q1-Q3, the median line (part 12) at 5.5, one outlier ring.
+    Document d;
+    typeChart(d, kBoxPlot, sample);
+    EstimatingMeasurer em;
+    Scene s;
+    buildDocumentScene(d, s, em);
+    const DrawOp* box = nullptr;
+    int rings = 0;
+    for (const auto& op : s.ops) {
+        if (op.partType == kPartSeries && op.kind == DrawOp::Kind::Rect && op.partSpecifics == 101) box = &op;
+        if (op.partType == kPartSeries && op.kind == DrawOp::Kind::Oval) ++rings;
+    }
+    CHECK(box != nullptr);
+    CHECK_EQ(rings, 1);
+    auto parts = ops(d, kPartBox);
+    CHECK_EQ(parts.size(), size_t(5));  // two whiskers, two caps, the median
+    if (box && parts.size() == 5) {
+        // Positions are linear in value: the median sits (5.5 - 3.25) / 4.5 of the way up the box.
+        double y = parts[4].a.y, t = (box->rect.b - y) / box->rect.height();
+        CHECK_NEAR(t, 0.5, 1e-9);
+        CHECK_NEAR(parts[0].b.y, parts[2].a.y, 1e-9);  // the upper whisker ends at its cap
+    }
+    // Mean marker; outliers off; part 12 styles are per series and saved when changed.
+    CHECK_EQ(d.objects[0].chart->setOptions({1, 0, 1}), kOK);
+    CHECK_EQ(ops(d, kPartBox).size(), size_t(6));
+    api::PartStyles ps;
+    CHECK_EQ(api::partStyles(*d.objects[0].chart, kPartBox, 100, ps), kOK);
+    CHECK_EQ(api::partStyles(*d.objects[0].chart, kPartBox, 900, ps), int32_t(kErrObjectIndex));
+    CHECK(d.serialize().find("\"box\"") == std::string::npos);
+    api::partStyles(*d.objects[0].chart, kPartBox, 100, ps);
+    ps.line->width = 3;
+    Document back;
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK_EQ(back.objects[0].chart->series[0].box.width, 3.0);
+}
+
+TEST(heat_map_cells) {
+    Document d;
+    typeChart(d, kHeatMap, {0, 5, 10, -10, 0, 10}, 2);
+    auto cells = plotShapes(d);
+    CHECK_EQ(cells.size(), size_t(6));
+    if (cells.size() != 6) return;
+    // Sequential: the largest value takes series 1's colour, smaller values lighter tints.
+    Color c1 = d.objects[0].chart->series[0].fill.color;
+    CHECK_EQ(cells[2].fill.color, c1);
+    CHECK(red(cells[0].fill.color) + green(cells[0].fill.color) > red(cells[1].fill.color) + green(cells[1].fill.color));
+    // Rows are series (first at the top), columns categories.
+    CHECK(cells[3].rect.t > cells[0].rect.t);
+    CHECK_NEAR(cells[3].rect.l, cells[0].rect.l, 1e-9);
+    // Diverging: 0 is white, the negative extreme series 2's colour.
+    CHECK_EQ(d.objects[0].chart->setOptions({1, 1}), kOK);
+    cells = plotShapes(d);
+    CHECK_EQ(cells[0].fill.color, kWhite);
+    CHECK_EQ(cells[3].fill.color, d.objects[0].chart->series[1].fill.color);
+    CHECK_EQ(cells[5].fill.color, c1);
+    CHECK_EQ(ops(d, kPartValueLabels).size(), size_t(6));  // option 2: values in the cells
+    // The legend shows five steps of the scale.
+    int keys = 0;
+    for (const auto& op : ops(d, kPartLegend))
+        if (op.kind == DrawOp::Kind::Rect && op.rect.width() < 20) ++keys;
+    CHECK_EQ(keys, 5);
+    CHECK_EQ(d.objects[0].chart->setOptions({2, 0}), int32_t(kErrNoAttribute));
+}
+
 TEST(render_new_types_to_png) {
     auto doc = [](int32_t type, std::vector<std::string> cats, std::vector<std::string> series, std::vector<double> values) {
         Document d;
@@ -306,4 +441,29 @@ TEST(render_new_types_to_png) {
     savePNG(stock, "stock-ohlc");
     stock.objects[0].chart->setOptions({2});
     savePNG(stock, "stock-highlow");
+    // Histogram: two series of observations; then cumulative percent with 6 bins.
+    std::vector<double> obs;
+    for (int i = 0; i < 40; ++i) obs.push_back(50 + 15 * std::sin(i * 1.7) + (i % 7) * 3);
+    for (int i = 0; i < 40; ++i) obs.push_back(60 + 12 * std::cos(i * 2.3) + (i % 5) * 4);
+    std::vector<std::string> ids;
+    for (int i = 0; i < 40; ++i) ids.push_back(std::to_string(i + 1));
+    Document hist = doc(kHistogram, ids, {"Group A", "Group B"}, obs);
+    savePNG(hist, "histogram");
+    hist.objects[0].chart->setOptions({6, 1, 1});
+    hist.objects[0].chart->values.position = 1;
+    savePNG(hist, "histogram-cumulative");
+    // Box plot: three series, one with an outlier; then min-max whiskers and the mean.
+    Document box = doc(kBoxPlot, {"1", "2", "3", "4", "5", "6", "7", "8"}, {"Alpha", "Beta", "Gamma"},
+                       {12, 15, 14, 10, 18, 16, 13, 45,  22, 25, 19, 28, 24, 21, 26, 23,  8, 12, 9, 15, 11, 10, 14, 13});
+    savePNG(box, "boxplot");
+    box.objects[0].chart->setOptions({0, 0, 1});
+    savePNG(box, "boxplot-minmax-mean");
+    // Heat map: sequential, then diverging with values.
+    std::vector<double> grid;
+    for (int s = 0; s < 5; ++s)
+        for (int i = 0; i < 7; ++i) grid.push_back(std::round(10 * std::sin(i * 0.9 + s * 1.3) * (s + 1)));
+    Document heat = doc(kHeatMap, {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}, {"W1", "W2", "W3", "W4", "W5"}, grid);
+    savePNG(heat, "heatmap");
+    heat.objects[0].chart->setOptions({1, 1});
+    savePNG(heat, "heatmap-diverging");
 }

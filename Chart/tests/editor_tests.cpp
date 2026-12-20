@@ -7,6 +7,7 @@
 #include "ui/Editor.h"
 
 #include <algorithm>
+#include <fstream>
 #include <vector>
 
 using namespace ct;
@@ -570,6 +571,109 @@ TEST(registry_alias_shares_the_area) {
     api::Registry::shared().destroy(id);
 }
 
+// The extension chart types (docs/chart-extensions.md) in the editor: the Options panel shows
+// each type's options and applies them, the Chart > 2D menu offers the types whose data fits,
+// and a click selects parts 11 and 12 (CT GET CHART PART).
+TEST(options_panel_for_new_types) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    struct Case {
+        int32_t type;
+        size_t element;  // a type option to change in the panel
+        int32_t value;
+    };
+    for (Case k : {Case{kBubble, 1, 30}, Case{kWaterfall, 2, 0}, Case{kStock, 1, 2}, Case{kHistogram, 1, 4},
+                   Case{kBoxPlot, 3, 1}, Case{kHeatMap, 2, 1}}) {
+        area->doc = Document{};
+        ChartData data;
+        data.categories = {"A", "B", "C", "D"};
+        data.series = {"1", "2"};
+        data.values = {3, 5, 2, 4, 6, 8, 1, 3};
+        if (k.type == kWaterfall) data.series = {"1"}, data.values = {3, -1, 2, 4};
+        ObjectId chart = 0;
+        CHECK(api::chartFromData(area->doc, k.type, 1, data, {}, chart) == 0);
+        api::select(area->doc, chart, 1);
+        ui::Editor editor(area);
+        editor.setViewport(700, 500, 2);
+        CHECK(api::menuStatus(*area, 4010).available);
+        CHECK(editor.openPanel(4010));
+        std::vector<uint8_t> pixels(size_t(1400) * 1000 * 4);
+        for (int i = 0; i < 3; ++i) CHECK(editor.render(pixels.data(), 1400, 1000, 1400 * 4));
+        std::vector<uint8_t> png;
+        if (encodePNG(pixels.data(), 1400, 1000, 1400 * 4, png))
+            std::ofstream("export-options-" + std::to_string(k.type) + ".png", std::ios::binary)
+                .write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+        CHECK(editor.panel().options.size() == 40);
+        CHECK(editor.panel().options[0] == ChartSpec::defaultOptions(k.type)[0]);
+        editor.panel().options[k.element - 1] = k.value;
+        CHECK(editor.closePanel(true) == kOK);
+        CHECK(area->doc.find(chart)->chart->option(k.element, -1) == k.value);
+        // Out of range: error 52, the panel stays open and nothing changes.
+        CHECK(editor.openPanel(4010));
+        editor.panel().options[0] = 999;
+        CHECK(editor.closePanel(true) == kErrNoAttribute);
+        CHECK(editor.panelOpen());
+        editor.closePanel(false);
+        CHECK(area->doc.find(chart)->chart->option(k.element, -1) == k.value);
+        // The type's menu item is checked.
+        CHECK(api::menuStatus(*area, 12000 + k.type).checked);
+    }
+    // Two series: no waterfall; the other new types are offered.
+    CHECK(!api::menuStatus(*area, 12010).available);
+    for (int32_t c : {12009, 12011, 12012, 12013, 12014}) CHECK(api::menuStatus(*area, c).available);
+    api::Registry::shared().destroy(id);
+}
+
+TEST(click_selects_new_parts) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    // A click on the middle of the part's first line, through the editor (no menu bar, toolbars
+    // or rulers, so area and document coordinates are the same); CT GET CHART PART reads the
+    // selected part.
+    auto clickPart = [&](ObjectId chart, int32_t part, int32_t& got, int32_t& spec) {
+        area->doc.settings.display = {{1, 0}, {2, 0}, {3, 0}, {6, 0}, {9, 0}};
+        api::select(area->doc, 0, 0);
+        ui::Editor editor(area);
+        editor.setViewport(700, 500, 1);
+        frame(editor);
+        Scene s;
+        buildDocumentScene(area->doc, s, sharedMeasurer());
+        got = spec = -1;
+        for (const auto& op : s.ops) {
+            if (op.partType != part || op.kind != DrawOp::Kind::Line) continue;
+            ui::InputEvent down{ui::InputEvent::Type::MouseDown};
+            down.x = (op.a.x + op.b.x) / 2;
+            down.y = (op.a.y + op.b.y) / 2;
+            editor.handle(down);
+            ui::InputEvent up{ui::InputEvent::Type::MouseUp};
+            up.x = down.x, up.y = down.y;
+            editor.handle(up);
+            const ChartSpec& c = *area->doc.find(chart)->chart;
+            got = c.selectedPartType, spec = c.selectedPartSpecifics;
+            return;
+        }
+    };
+    ChartData data;
+    data.categories = {"A", "B", "C"};
+    data.series = {"S"};
+    data.values = {5, -2, 3};
+    ObjectId chart = 0;
+    CHECK(api::chartFromData(area->doc, kWaterfall, 1, data, {}, chart) == 0);
+    int32_t got, spec;
+    clickPart(chart, kPartConnector, got, spec);
+    CHECK(got == kPartConnector && spec == 0);
+    area->doc = Document{};
+    data.categories = {"1", "2", "3", "4", "5"};
+    data.series = {"Alpha", "Beta"};
+    data.values = {1, 2, 3, 4, 5, 2, 4, 6, 8, 10};
+    CHECK(api::chartFromData(area->doc, kBoxPlot, 1, data, {}, chart) == 0);
+    clickPart(chart, kPartBox, got, spec);
+    CHECK(got == kPartBox && (spec == 100 || spec == 200));
+    api::Registry::shared().destroy(id);
+    api::Registry::shared().destroy(id);
+}
+
+// Option/Alt-drag on a 3D chart turns and tilts it: live while dragging, one undo step per drag,
 // Option/Alt-drag on a 3D chart turns and tilts it: live while dragging, one undo step per drag,
 // whole degrees as in the 3D View panel, and only in an enterable area.
 TEST(drag_rotates_3d_charts) {
