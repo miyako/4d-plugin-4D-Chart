@@ -32,7 +32,8 @@
 					"focusable": false,
 					"events": [
 						"onClick"
-					]
+					],
+					"dataSource": "chartAlertDontSave"
 				},
 				"cancel": {
 					"type": "button",
@@ -45,7 +46,8 @@
 					"focusable": false,
 					"events": [
 						"onClick"
-					]
+					],
+					"dataSource": "chartAlertCancel"
 				},
 				"save": {
 					"type": "button",
@@ -59,7 +61,8 @@
 					"events": [
 						"onClick"
 					],
-					"defaultButton": true
+					"defaultButton": true,
+					"dataSource": "chartAlertSave"
 				}
 			}
 		}

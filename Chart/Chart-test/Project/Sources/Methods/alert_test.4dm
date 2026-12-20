@@ -6,6 +6,9 @@
 // 1. Line chart: the change alert, Continue.  2. Pie chart: the change alert, Cancel.
 // 3. New: the save alert, Cancel.  4. New: the save alert, Save (Save as alert.4dct), then New.
 // 4D --project <Chart.4DProject> --dataless --user-param alert_test
+// By hand: --user-param alert_click_test with CT_ALERT_SELFTEST="12003:click,12005:click,1001:click,1001:click"
+// opens the alerts and waits for a person to click Continue, Cancel, Cancel, Save (within a minute).
+#DECLARE($clicks : Boolean)
 var Report : Integer  // the alert_form plugin area variable
 var $result; $json : Object
 var $window : Integer
@@ -15,7 +18,7 @@ $file.parent.create()
 If ($file.exists)
 	$file.delete()
 End if 
-$result:=New object("out"; Get 4D folder(Logs folder))
+$result:=New object("out"; Get 4D folder(Logs folder); "clicks"; $clicks)
 $window:=Open form window("alert_form"; Plain form window; 100; 100)
 DIALOG("alert_form"; $result)
 CLOSE WINDOW($window)
@@ -28,4 +31,4 @@ End if
 // The document was saved with its line chart (step 1 applied, step 2 and 3 cancelled), then
 // replaced by a new, empty one.
 $result.pass:=($result.countBefore=1) & ($result.countAfter=0) & $result.saved & (Num($result.savedType)=4)
-File($result.out+"alert_result.json"; fk platform path).setText(JSON Stringify($result; *))
+File($result.out+Choose($clicks; "alert_click_result.json"; "alert_result.json"); fk platform path).setText(JSON Stringify($result; *))

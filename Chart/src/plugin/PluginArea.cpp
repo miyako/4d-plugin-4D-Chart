@@ -147,7 +147,8 @@ AreaView* viewFor(PA_PluginParameters params) {
 
 enum class AlertAnswer { Primary, Secondary, Cancel, Unavailable };
 
-// CT_ALERT_SELFTEST answers, in order: the name of the alert's button the user chose.
+// CT_ALERT_SELFTEST answers, in order: the name of the alert's button the user chose, or
+// "click" to wait for a real click (System Events can click it).
 std::deque<std::string> gAlertAnswers;
 
 // The component's chart_alert dialog: a message, the default button on the right, Cancel, and
@@ -173,22 +174,31 @@ AlertAnswer showAlert(const std::string& message, const std::string& primary, co
     else
         title(third, secondary);
     std::string answer;
-    if (std::getenv("CT_ALERT_SELFTEST")) {
+    if (std::getenv("CT_ALERT_SELFTEST") && !gAlertAnswers.empty() && gAlertAnswers.front() == "click") {
+        gAlertAnswers.pop_front();  // "click": wait for a real click, as without the variable
+    } else if (std::getenv("CT_ALERT_SELFTEST")) {
         // Unattended: the dialog opened with its titles; close it with the next answer. (Events
         // posted from here reach the dialog only after the current execution cycle.)
         answer = gAlertAnswers.empty() ? std::string("cancel") : gAlertAnswers.front();
         if (!gAlertAnswers.empty()) gAlertAnswers.pop_front();
         PA_CloseDialog(dialog);
-    } else {
+    }
+    if (answer.empty()) {
+        // Each button has a variable (chartAlert<Name>) that 4D sets to 1 when it is clicked.
+        std::u16string save = u"chartAlertSave", dontSave = u"chartAlertDontSave";
+        PA_Dial4DSetLong(dialog, reinterpret_cast<PA_Unichar*>(save.data()), 0);
+        PA_Dial4DSetLong(dialog, reinterpret_cast<PA_Unichar*>(dontSave.data()), 0);
         PA_Unichar variable[256] = {0};
         while (PA_ModalDialog(dialog, variable) == 0) {
         }
-        PA_Unichar object[256] = {0};
-        PA_Dial4DGetLastObject(dialog, object);
-        PA_CloseDialog(dialog);
         PA_long32 n = 0;
-        while (n < 255 && object[n]) ++n;
-        answer = utf8(object, n);
+        while (n < 255 && variable[n]) ++n;
+        std::string last = utf8(variable, n);
+        PA_long32 saved = PA_Dial4DGetLong(dialog, reinterpret_cast<PA_Unichar*>(save.data()));
+        PA_long32 notSaved = PA_Dial4DGetLong(dialog, reinterpret_cast<PA_Unichar*>(dontSave.data()));
+        PA_CloseDialog(dialog);
+        if (tracing()) std::fprintf(stderr, "CT alert closed by '%s' save=%d dontSave=%d\n", last.c_str(), int(saved), int(notSaved));
+        answer = saved == 1 ? "save" : notSaved == 1 ? "dontSave" : "cancel";
     }
     if (tracing()) std::fprintf(stderr, "CT alert answer '%s'\n", answer.c_str());
     return answer == "save" ? AlertAnswer::Primary : answer == "dontSave" ? AlertAnswer::Secondary : AlertAnswer::Cancel;

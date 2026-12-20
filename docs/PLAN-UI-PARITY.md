@@ -98,8 +98,9 @@ of each dialog is derived from the attributes the language can set, and those ch
   apply to commands the user chooses in the area, not to `CT DO COMMAND`. New now leaves a
   clean document without a path. 4D gives no way to stop a form from closing, so closing a form
   shows no alert. `CT_ALERT_SELFTEST` drives `alert_test` (real 4D) unattended: it opens each
-  alert and closes it with a given answer, because events posted from inside the area's event
-  reach the dialog only after the current cycle.
+  alert and closes it with a given answer. `alert_click_test` (answers `click`) waits for a
+  person instead: verified on macOS with real clicks. The clicked button is read from its
+  variable (`chartAlertSave`, `chartAlertDontSave`); `PA_Dial4DGetLastObject` returns nothing here.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.

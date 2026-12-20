@@ -15,7 +15,7 @@ Case of
 		$chart:=CT Chart arrays($area; 2; 1; $categories; $series; $values)
 		CT SELECT($area; $chart; 1)
 		Form.countBefore:=CT Count($area; -1)
-		SET TIMER(240)
+		SET TIMER(Choose(Bool(Form.clicks); 3600; 240))
 	: (Form event code=On Timer)
 		SET TIMER(0)
 		$area:=OBJECT Get pointer(Object named; "Report")->
