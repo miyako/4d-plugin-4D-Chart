@@ -113,8 +113,95 @@ double Editor::chromeHeight() const {
     return enterable_ ? h : 0;
 }
 
+double Editor::rulerSize() const {
+    return enterable_ && buttonTitle_.empty() && display(area_->doc, 9) ? 16 : 0;
+}
+
 Point Editor::toDocument(double x, double y) const {
-    return {x + scrollX_, y - chromeHeight() + scrollY_};
+    double r = rulerSize();
+    return {x - r + scrollX_, y - chromeHeight() - r + scrollY_};
+}
+
+void Editor::buildRulers(Scene& scene) const {
+    double r = rulerSize();
+    if (r <= 0) return;
+    const Document& d = area_->doc;
+    double top = chromeHeight();
+    // Inches (8 divisions) in English, centimetres (2 divisions) otherwise.
+    bool inches = language() == i18n::kEnglish;
+    double unit = inches ? 72.0 : 72.0 / 2.54, step = unit / (inches ? 8 : 2);
+    Color band = dark_ ? 0x38383C : 0xF4F4F6, ink = dark_ ? 0xC8C8CC : 0x55555A, mark = 0x0066CC;
+    auto rect = [&](Rect box, Color fill) {
+        DrawOp op;
+        op.kind = DrawOp::Kind::Rect;
+        op.rect = box;
+        op.hasFill = true;
+        op.fill.color = fill;
+        scene.add(op);
+    };
+    auto line = [&](Point a, Point b, Color color) {
+        DrawOp op;
+        op.kind = DrawOp::Kind::Line;
+        op.a = a;
+        op.b = b;
+        op.hasStroke = true;
+        op.stroke.color = color;
+        op.stroke.width = 0.5;
+        scene.add(op);
+    };
+    auto label = [&](const std::string& text, Point at, double rotation) {
+        DrawOp op;
+        op.kind = DrawOp::Kind::Text;
+        op.text = text;
+        op.textStyle.size = 8;
+        op.textStyle.color = ink;
+        op.anchor = at;
+        op.hAlign = 0;
+        op.vAlign = 0;
+        op.rotation = rotation;
+        scene.add(op);
+    };
+    rect({0, top, width_, top + r}, band);
+    rect({0, top, r, height_}, band);
+    // The selection's extent, shaded.
+    bool any = false;
+    Rect sel{};
+    for (const auto& o : d.objects) {
+        if (!o.selected) continue;
+        Rect b = o.bounds.normalized();
+        sel = any ? Rect{std::min(sel.l, b.l), std::min(sel.t, b.t), std::max(sel.r, b.r), std::max(sel.b, b.b)} : b;
+        any = true;
+    }
+    double x0 = r - scrollX_, y0 = top + r - scrollY_;  // the document origin in the view
+    if (any) {
+        Color shade = dark_ ? 0x2C4A6A : 0xD6E6F8;
+        rect({std::max(r, x0 + sel.l), top, std::max(r, x0 + sel.r), top + r}, shade);
+        rect({0, std::max(top + r, y0 + sel.t), r, std::max(top + r, y0 + sel.b)}, shade);
+    }
+    // Ticks: whole units long and labelled, halves (inches) medium, the rest short.
+    int perUnit = inches ? 8 : 2;
+    for (int i = int(std::floor(scrollX_ / step)); x0 + i * step <= width_; ++i) {
+        double x = x0 + i * step;
+        if (x < r) continue;
+        double len = i % perUnit == 0 ? r : (inches && i % (perUnit / 2) == 0) ? r * 0.5 : r * 0.3;
+        line({x, top + r - len}, {x, top + r}, ink);
+        if (i % perUnit == 0) label(std::to_string(i / perUnit), {x + 2, top + 1}, 0);
+    }
+    for (int i = int(std::floor(scrollY_ / step)); y0 + i * step <= height_; ++i) {
+        double y = y0 + i * step;
+        if (y < top + r) continue;
+        double len = i % perUnit == 0 ? r : (inches && i % (perUnit / 2) == 0) ? r * 0.5 : r * 0.3;
+        line({r - len, y}, {r, y}, ink);
+        if (i % perUnit == 0) label(std::to_string(i / perUnit), {1, y + 2}, 0);
+    }
+    line({0, top + r}, {width_, top + r}, ink);
+    line({r, top}, {r, height_}, ink);
+    // The pointer's position.
+    if (pointer_.x >= r && pointer_.y >= top + r) {
+        line({pointer_.x, top}, {pointer_.x, top + r}, mark);
+        line({0, pointer_.y}, {r, pointer_.y}, mark);
+    }
+    rect({0, top, r, top + r}, band);  // the corner
 }
 
 std::vector<int32_t> Editor::takeMenuCommands() {
@@ -171,7 +258,7 @@ bool Editor::handle(const InputEvent& e) {
         case InputEvent::Type::MouseDown:
             io.AddMousePosEvent(float(e.x * scale_), float(e.y * scale_));
             io.AddMouseButtonEvent(0, true);
-            if (e.y < chromeHeight() || io.WantCaptureMouse || panelOpen()) {
+            if (e.y < chromeHeight() + rulerSize() || e.x < rulerSize() || io.WantCaptureMouse || panelOpen()) {
                 drag_ = Drag::Chrome;
             } else if (enterable_) {
                 mouseDown(e);
@@ -183,6 +270,10 @@ bool Editor::handle(const InputEvent& e) {
             break;
         case InputEvent::Type::MouseMove:
             io.AddMousePosEvent(float(e.x * scale_), float(e.y * scale_));
+            if (rulerSize() > 0) {
+                pointer_ = {e.x, e.y};
+                framesWanted_ = std::max(framesWanted_, 1);
+            }
             if (drag_ != Drag::None && drag_ != Drag::Chrome) mouseDrag(e);
             else if (panelOpen()) {
                 tip_.clear();
@@ -215,7 +306,7 @@ bool Editor::handle(const InputEvent& e) {
             io.AddMouseWheelEvent(float(e.wheelX), float(e.wheelY));
             if (!io.WantCaptureMouse && !panelOpen()) {
                 Document& d = area_->doc;
-                double viewH = height_ - chromeHeight(), viewW = width_;
+                double viewH = height_ - chromeHeight() - rulerSize(), viewW = width_ - rulerSize();
                 scrollY_ = std::clamp(scrollY_ - e.wheelY * 20, 0.0, std::max(0.0, d.settings.height - viewH + 20));
                 scrollX_ = std::clamp(scrollX_ - e.wheelX * 20, 0.0, std::max(0.0, d.settings.width - viewW + 20));
             }
@@ -505,8 +596,8 @@ bool Editor::caretRect(Rect& out) const {
     if (!o) return false;
     double x = 0, y = 0, lh = 0;
     caretInDocument(*o, std::max(0, d.highlightFirst), x, y, lh);
-    double top = chromeHeight();
-    out = {x - scrollX_, y + top - scrollY_, x - scrollX_ + 1, y + top - scrollY_ + lh};
+    double top = chromeHeight() + rulerSize(), left = rulerSize();
+    out = {x + left - scrollX_, y + top - scrollY_, x + left - scrollX_ + 1, y + top - scrollY_ + lh};
     return true;
 }
 
@@ -649,6 +740,11 @@ void Editor::menuBar() {
         item(cmd(2006), 2006);
         item(cmd(2007), 2007, "Ctrl+D");
         item(cmd(2009), 2009, "Ctrl+A");
+        ImGui::Separator();
+        if (menu("menu.display")) {
+            for (int c = 17001; c <= 17005; ++c) item(cmd(c), c);
+            ImGui::EndMenu();
+        }
         ImGui::EndMenu();
     }
     if (menu("menu.chart")) {
@@ -935,10 +1031,10 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
         renderScene(button, canvas.get());
         return true;
     }
-    double top = chromeHeight();
+    double top = chromeHeight() + rulerSize(), left = rulerSize();
     canvas->save();
     canvas->scale(SkScalar(scale_), SkScalar(scale_));
-    canvas->translate(SkScalar(-scrollX_), SkScalar(top - scrollY_));
+    canvas->translate(SkScalar(left - scrollX_), SkScalar(top - scrollY_));
     SkPaint page;
     page.setColor(SK_ColorWHITE);
     canvas->drawRect(SkRect::MakeWH(SkScalar(d.settings.width), SkScalar(d.settings.height)), page);
@@ -1048,6 +1144,14 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
         canvas->drawLine(SkScalar(polygon_[i - 1].x), SkScalar(polygon_[i - 1].y), SkScalar(polygon_[i].x),
                          SkScalar(polygon_[i].y), outline);
     canvas->restore();
+    if (rulerSize() > 0) {
+        Scene rulers;
+        buildRulers(rulers);
+        canvas->save();
+        canvas->scale(SkScalar(scale_), SkScalar(scale_));
+        renderScene(rulers, canvas.get());
+        canvas->restore();
+    }
 
     // 3. Chrome (Dear ImGui, device pixels)
     if (chromeHeight() > 0 || !tip_.empty() || panelOpen()) {

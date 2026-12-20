@@ -222,6 +222,55 @@ TEST(alerts_follow_the_area_properties) {
     api::Registry::shared().destroy(id);
 }
 
+TEST(rulers_frame_the_document) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    for (int item : {1, 2, 3}) area->doc.settings.display[item] = 0;  // no menu bar or tools
+    ObjectId rect = 0;
+    CHECK(api::drawRectangle(area->doc, Rect{40, 40, 80, 80}, 0, rect) == 0);
+    api::select(area->doc, 0, 0);
+    ui::Editor editor(area);
+    editor.setViewport(400, 300, 1);
+    auto at = [](const std::vector<uint8_t>& px, int x, int y) { return px.data() + (size_t(y) * 400 + x) * 4; };
+    auto white = [&](const std::vector<uint8_t>& px, int x, int y) {
+        const uint8_t* p = at(px, x, y);
+        return p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF;
+    };
+    auto off = frame(editor);
+    CHECK(white(off, 5, 150) && white(off, 200, 5));  // the page reaches the area's edges
+    // Display > Rulers (17005) turns display item 9 on.
+    CHECK(!api::menuStatus(*area, 17005).checked);
+    CHECK(api::doCommand(*area, 17005) == 0);
+    CHECK(api::menuStatus(*area, 17005).checked);
+    auto on = frame(editor);
+    CHECK(!white(on, 5, 150) && !white(on, 200, 5));  // the bands
+    CHECK(white(on, 20, 20));                           // the page, inside them
+    int ticks = 0;
+    for (int x = 17; x < 400; ++x) ticks += at(on, x, 15)[0] < 0xE0;  // the top band's baseline row
+    CHECK(ticks > 300);
+    ticks = 0;
+    for (int x = 17; x < 400; ++x) ticks += at(on, x, 13)[0] < 0xE0;  // above it: the tick marks only
+    CHECK(ticks > 10 && ticks < 120);
+    // The document moves by the ruler: a click at (16 + 60, 16 + 60) is inside the rectangle.
+    ui::InputEvent down{ui::InputEvent::Type::MouseDown};
+    down.x = down.y = 76;
+    editor.handle(down);
+    ui::InputEvent up{ui::InputEvent::Type::MouseUp};
+    up.x = up.y = 76;
+    editor.handle(up);
+    CHECK(area->doc.find(rect)->selected);
+    // A click on a ruler is not a click in the document.
+    api::select(area->doc, 0, 0);
+    down.x = 8;
+    down.y = 60;
+    editor.handle(down);
+    up.x = 8;
+    up.y = 60;
+    editor.handle(up);
+    CHECK(!area->doc.find(rect)->selected);
+    api::Registry::shared().destroy(id);
+}
+
 TEST(registry_alias_shares_the_area) {
     int32_t id = api::Registry::shared().create(false);
     int32_t alias = api::Registry::shared().alias(id);
