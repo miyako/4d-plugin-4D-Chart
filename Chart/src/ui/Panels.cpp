@@ -14,7 +14,7 @@ namespace ct::ui {
 
 namespace {
 
-constexpr double kZero = 0, kNinety = 90;
+constexpr double kZero = 0, kNinety = 90, kFullTurn = 360;
 
 Object* findChart(Document& d, ObjectId id) {
     Object* o = id ? d.find(id) : nullptr;
@@ -99,6 +99,7 @@ std::vector<OptionSpec> extensionOptions(int32_t type, int32_t trend) {
         out.push_back({29, "o.leaders", {}, 0, 1});
     }
     if (type == kColumn) out.push_back({28, "o.corner", {}, 0, 20});
+    if (is3D(type)) out.push_back({ChartSpec::kOption3DLighting, "o.lighting", {}, 0, 1});
     return out;
 }
 
@@ -204,7 +205,7 @@ int32_t Editor::closePanel(bool apply) {
             err = api::align(d, 0, panel_.alignH, panel_.alignV);
         } else if (Object* chart = findChart(d, panel_.chartId)) {
             ChartSpec& spec = panel_.chart;
-            if (c == 4012 && (spec.rotation < 0 || spec.rotation > 90 || spec.elevation < 0 || spec.elevation > 90)) {
+            if (c == 4012 && (spec.rotation < 0 || spec.rotation > 360 || spec.elevation < 0 || spec.elevation > 90)) {
                 err = kErrChartValue;
             } else if (c == 4010) {
                 d.checkpoint();
@@ -567,7 +568,7 @@ void Editor::drawPanelBody() {
     if (c == 4012) {
         ImGui::SetNextItemWidth(field);
         ImGui::SliderScalar(label("view.rotation", "rotation").c_str(), ImGuiDataType_Double, &chart.rotation,
-                            &kZero, &kNinety, "%.0f");
+                            &kZero, &kFullTurn, "%.0f");
         ImGui::SetNextItemWidth(field);
         ImGui::SliderScalar(label("view.elevation", "elevation").c_str(), ImGuiDataType_Double, &chart.elevation,
                             &kZero, &kNinety, "%.0f");

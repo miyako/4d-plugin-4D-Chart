@@ -350,17 +350,22 @@ TEST(dialog_panels_edit_a_copy_and_apply_once) {
     editor.panel().chart.tips.axis = 4;
     CHECK(editor.closePanel(true) == kOK && spec().tips.status == 1 && spec().tips.axis == 4);
 
-    // View: 3D charts only, 0-90 degrees.
+    // View: 3D charts only; rotation 0-360 (an extension of 0-90), elevation 0-90.
     CHECK(!api::menuStatus(*area, 4012).available);
     CHECK(api::doCommand(*area, 13001) == 0);  // 3D column
     CHECK(api::menuStatus(*area, 4012).available && api::menuStatus(*area, 14003).available);
     CHECK(api::menuStatus(*area, 14002).name == "Series axis");
     CHECK(editor.openPanel(4012));
-    editor.panel().chart.rotation = 120;
+    editor.panel().chart.rotation = 400;
     CHECK(editor.closePanel(true) == kErrChartValue);
     editor.panel().chart.rotation = 60;
+    editor.panel().chart.elevation = 95;
+    CHECK(editor.closePanel(true) == kErrChartValue);
     editor.panel().chart.elevation = 45;
     CHECK(editor.closePanel(true) == kOK && spec().rotation == 60 && spec().elevation == 45);
+    CHECK(editor.openPanel(4012));
+    editor.panel().chart.rotation = 250;
+    CHECK(editor.closePanel(true) == kOK && spec().rotation == 250);
 
     // Align Objects: two or more selected objects.
     ObjectId rect = 0;
