@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>4D Chart 0.1.0 — product brochure</title>
+<link rel="stylesheet" href="brochure.css">
+</head>
+<body>
+
+<!-- 1. Cover ------------------------------------------------------------------------------ -->
+<section class="page cover">
+  <img src="images/art/cover.jpg" alt="">
+  <div class="top">
+    <div class="kicker">Plugin for 4D · macOS and Windows</div>
+    <h1>4D Chart<span>.</span></h1>
+    <div class="tag">The classic 4D&nbsp;Chart, rebuilt for today: every <code>CT</code> command,
+      modern rendering on Skia, an interactive editor on Dear&nbsp;ImGui, and charts in
+      PNG, JPEG, PDF and SVG.</div>
+  </div>
+  <div class="bottom">
+    <div class="pills">
+      <span class="pill">macOS universal · Apple silicon + Intel</span>
+      <span class="pill">Windows x64</span>
+      <span class="pill">Signed and notarized</span>
+      <span class="pill">MIT licence</span>
+    </div>
+    <div class="version"><b>v0.1.0</b>first release</div>
+  </div>
+</section>
+
+<!-- 2. Overview --------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner" style="height: 74mm">
+      <img src="images/art/developer.jpg" alt="" style="object-position: 50% 40%">
+      <div class="over">
+        <div class="eyebrow">Overview</div>
+        <h2>Your 4D&nbsp;Chart code,<br>on a modern engine</h2>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-top: 6mm">4D&nbsp;Chart is a cross-platform replacement for the
+      classic 4D&nbsp;Chart plugin. It keeps the original <code>CT</code> command language, so
+      existing methods keep working, and replaces QuickDraw and PICT with Skia rendering:
+      anti-aliased charts, Unicode text with font fallback for CJK and emoji, and
+      high-resolution displays.</p>
+
+    <div class="stats">
+      <div class="stat"><b>115</b><span><code>CT</code> commands of the 4D&nbsp;Chart 2004 Language Reference</span></div>
+      <div class="stat"><b>14</b><span>chart types, eight 2D and six 3D</span></div>
+      <div class="stat"><b>4</b><span>export formats: PNG, JPEG, PDF and SVG</span></div>
+      <div class="stat"><b>2</b><span>platforms: macOS (universal) and Windows x64</span></div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><h4><i></i>Chart types, including 3D</h4>
+        <p>Area, column, picture, line, scatter, pie, polar and XY, plus 3D column, line, area,
+          surface, triangle and spike.</p></div>
+      <div class="card"><h4><i style="background: var(--teal)"></i>An interactive editor</h4>
+        <p>A plugin area on a form becomes a chart editor: menus, toolbars, dialog panels,
+          rulers, per-character text styles and undo.</p></div>
+      <div class="card"><h4><i style="background: var(--amber)"></i>Database dialogs and print merge</h4>
+        <p>Charts from a table's records, live field references in text, and one printed page
+          per record.</p></div>
+      <div class="card"><h4><i style="background: var(--coral)"></i>Export and offscreen charts</h4>
+        <p>Render charts without a form for reports and servers. Most commands are thread-safe
+          and run in preemptive processes.</p></div>
+      <div class="card"><h4><i style="background: var(--navy)"></i>Legacy <code>CT</code> compatibility</h4>
+        <p>All 115 commands with their names and parameters; a compatibility matrix lists each
+          one's syntax, thread safety and any difference.</p></div>
+      <div class="card"><h4><i style="background: var(--blue)"></i>ChartKit classes</h4>
+        <p>A component with classes in the <code>cs.Chart</code> namespace: collections and ORDA in,
+          chained calls, errors collected in <code>.errors</code>.</p></div>
+      <div class="card"><h4><i style="background: var(--teal)"></i>Signed builds</h4>
+        <p>Developer ID signed and notarized on macOS (universal binary), Authenticode signed on
+          Windows x64.</p></div>
+      <div class="card"><h4><i style="background: var(--amber)"></i>Five interface languages</h4>
+        <p>Menus, tools and dialogs in English, Japanese, French, German or Spanish, following
+          4D's language or set per area.</p></div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>2</span></div>
+</section>
+
+<!-- 3. Gallery ---------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="eyebrow">Chart gallery</div>
+    <h2>Fourteen chart types, in 2D and 3D</h2>
+
+    <div class="gallery-top">
+      <figure>
+        <div class="shot shadow" style="padding: 1.5mm"><img src="images/product/gallery-combo.png" alt="Column chart with rounded gradient columns and a smooth line on a second values axis"></div>
+        <figcaption>A combination chart: gradient columns with rounded corners, and a smoothed series
+          drawn as a line on a second values axis.</figcaption>
+      </figure>
+      <div class="types">
+        <h4>2D</h4>
+        <p>Area · Column · Picture · Line · Scatter · Pie · Polar · XY</p>
+        <h4>3D</h4>
+        <p>Column · Line · Area · Surface · Triangle · Spike, with rotation and elevation.</p>
+        <h4>Styling</h4>
+        <p>Fills, lines and text for every chart part: legend, axes, labels, titles, grid lines,
+          series and value labels. Gradient fills and five default palettes, among them a
+          colour-blind-safe one.</p>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <figure><div class="shot"><img src="images/product/gallery-line.png" alt=""></div><figcaption>Line: smoothed series, linear trend lines</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-donut.png" alt=""></div><figcaption>Pie with a donut hole</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-area.png" alt=""></div><figcaption>Area: smoothed edges, gradient fills</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-scatter.png" alt=""></div><figcaption>Scatter: circle markers, trend lines</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-polar.png" alt=""></div><figcaption>Polar</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-3d-column.png" alt=""></div><figcaption>3D column</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-3d-area.png" alt=""></div><figcaption>3D area</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-3d-surface.png" alt=""></div><figcaption>3D surface</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/gallery-3d-spike.png" alt=""></div><figcaption>3D spike</figcaption></figure>
+    </div>
+
+    <div class="extensions">
+      <h4>Beyond the classic options</h4>
+      <div>Logarithmic and second values axes · smooth and step lines · point markers · linear and
+        moving-average trend lines · donut holes and leader lines · rounded columns · combination
+        charts · palettes and gradients. Set through unused elements of
+        <code>CT SET CHART OPTIONS</code>: no new commands, and a document that uses none behaves
+        as before.</div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · All charts on this page are rendered by the plugin's renderer, with sample data.</span><span>3</span></div>
+</section>
+
+<!-- 4. Editor ----------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="eyebrow">Interactive editor</div>
+    <h2>A chart editor inside your forms</h2>
+
+    <div class="editor-main">
+      <figure>
+        <div class="shot shadow"><img src="images/product/editor-main.png" alt="The chart editor with menus, toolbar, rulers, a selected chart and styled text"></div>
+        <figcaption>A plugin area of type Chart: menu bar, chart and object tools, rulers, a selected
+          chart with its handles, and a text object with per-character styles.</figcaption>
+      </figure>
+      <div>
+        <p>Add a plugin area of type <b>Chart</b> to a form and users get a complete editor,
+          drawn by Dear&nbsp;ImGui over the Skia-rendered document.</p>
+        <ul class="ticks">
+          <li>Menus and toolbars for charts and drawn objects: text, lines, rectangles, ovals and polygons.</li>
+          <li>Select, move and resize objects; select chart parts to style them.</li>
+          <li>Dialogs as panels drawn inside the area: properties, legends, values, options, axes, titles, tips, alignment.</li>
+          <li>Rulers, in inches or centimetres.</li>
+          <li>Text editing with per-character fonts, sizes, styles and colours, and native input methods such as Japanese.</li>
+          <li>Undo and redo; alerts before a chart type change or before unsaved changes are replaced.</li>
+          <li>Light and dark appearance; high-resolution displays.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panels">
+      <figure>
+        <div class="crop shadow" style="aspect-ratio: 670/560"><img src="images/product/editor-options.png" alt="" style="width: 214.93%; left: -57.46%; top: -50.00%"></div>
+        <figcaption>The Options panel, with the extension options: palettes, logarithmic axis,
+          trend lines, corner radius, second axis and series drawn as lines.</figcaption>
+      </figure>
+      <figure>
+        <div class="crop shadow" style="aspect-ratio: 670/560"><img src="images/product/editor-options-ja.png" alt="" style="width: 214.93%; left: -57.46%; top: -50.00%"></div>
+        <figcaption>The same panel in the Japanese interface. Menus, tools and dialogs are also in
+          French, German and Spanish.</figcaption>
+      </figure>
+    </div>
+    <figure style="margin-top: 4.5mm">
+      <div class="crop shadow" style="aspect-ratio: 1440/250"><img src="images/product/editor-dark.png" alt="" style="width: 100%; left: 0; top: 0"></div>
+      <figcaption>Dark appearance of the menu bar, tools and rulers.</figcaption>
+    </figure>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · Screens on this page are frames of the plugin's editor, rendered headless.</span><span>4</span></div>
+</section>
+
+<!-- 5. Data, print and export ------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner strong" style="height: 52mm">
+      <img src="images/art/export.jpg" alt="" style="object-position: 50% 50%">
+      <div class="over">
+        <div class="eyebrow">Data, print and export</div>
+        <h2>From records to pages and files</h2>
+      </div>
+    </div>
+
+    <div class="two" style="margin-top: 6mm">
+      <div>
+        <h3>Database dialogs</h3>
+        <p>The Database menu works with your 4D structure. <b>New chart</b> builds a chart from a
+          table's current selection: a category field and one or more values fields, or series
+          from a field. <b>Paste Field</b> and <b>Reference</b> put live field and expression
+          references in text, with display formats, shown as labels or as values.</p>
+        <figure>
+          <div class="crop shadow" style="aspect-ratio: 630/500"><img src="images/product/editor-newchart.png" alt="" style="width: 228.57%; left: -64.29%; top: -62%"></div>
+          <figcaption>New chart: a table, a chart type, a category field and values fields.</figcaption>
+        </figure>
+        <h3 style="margin-top: 5mm">Print merge</h3>
+        <p><b>Print Merge</b> and <code>CT PRINT MERGE</code> print one page per record of a table's
+          current selection, with references filled in. <code>CT PRINT</code> uses 4D's current printer,
+          or writes to a file through 4D's print destination options.</p>
+        <figure>
+          <div class="crop shadow" style="aspect-ratio: 524/190"><img src="images/product/editor-printmerge.png" alt="" style="width: 274.81%; left: -86.07%; top: 0"></div>
+          <figcaption>The Print Merge panel.</figcaption>
+        </figure>
+      </div>
+      <div>
+        <h3>Export</h3>
+        <div class="formats">
+          <div class="format"><b>PNG</b><span>raster, document embedded</span></div>
+          <div class="format"><b>JPEG</b><span>raster</span></div>
+          <div class="format"><b>PDF</b><span>vector</span></div>
+          <div class="format"><b>SVG</b><span>vector, document embedded</span></div>
+        </div>
+        <p>Pictures are PNG with the chart document embedded, so
+          <code>CT PICTURE TO AREA</code> turns them back into editable charts. Documents are saved
+          in a versioned JSON format.</p>
+        <h3 style="margin-top: 4mm">Offscreen and preemptive</h3>
+        <p>Offscreen areas render charts without a form, for reports, web pages and servers. Most
+          commands are thread-safe and can run in preemptive processes.</p>
+<pre class="code"><span class="k">var</span> $area; $chart : <span class="k">Integer</span>
+<span class="k">ARRAY TEXT</span>($categories; 2)
+<span class="k">ARRAY TEXT</span>($series; 3)
+<span class="k">ARRAY REAL</span>($values; 6)  <span class="c">// series-major</span>
+<span class="c">// … fill the arrays …</span>
+
+$area:=<span class="k">CT New offscreen area</span>
+$chart:=<span class="k">CT Chart arrays</span>($area; 2; 1; \
+  $categories; $series; $values)
+<span class="k">CT SET TITLE ATTRIBUTES</span>($area; $chart; \
+  2; 2; 3; <span class="s">"Students"</span>)
+<span class="k">CT SAVE DOCUMENT</span>($area; \
+  <span class="k">System folder</span>(Desktop)+<span class="s">"students.pdf"</span>; \
+  <span class="s">"PDF"</span>; -1)
+<span class="k">CT DELETE OFFSCREEN AREA</span>($area)</pre>
+        <p class="muted" style="margin-top: 2mm; font-size: 7.6pt">From the README's example.</p>
+        <h3 style="margin-top: 3mm">Templates</h3>
+        <p>File &gt; Save as Template stores an area's document as its template, and every new area
+          of that name on a form starts from it. In client/server, templates are kept on the server
+          by default.</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>5</span></div>
+</section>
+
+<!-- 6. Compatibility and ChartKit --------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner" style="height: 42mm">
+      <img src="images/art/continuity.jpg" alt="" style="object-position: 50% 55%">
+      <div class="over">
+        <div class="eyebrow">Legacy compatibility</div>
+        <h2>The <span class="code" style="font-size: 0.9em">CT</span> language you know</h2>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <h3>What stays the same</h3>
+        <ul class="ticks">
+          <li>All 115 <code>CT</code> commands of the 4D&nbsp;Chart 2004 Language Reference, with
+            their names and parameters.</li>
+          <li><code>CT RGB to color</code> and <code>CT Index to color</code> for colours, and the
+            documented error codes.</li>
+          <li>Templates, <code>CT DO COMMAND</code>, menus and events (<code>CT ON MENU</code>,
+            <code>CT ON EVENT</code>).</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4>What changed</h4>
+        <p>Pictures are PNG instead of PICT. Documents use a versioned JSON format; legacy binary
+          documents and templates cannot be opened. Dialogs are panels inside the area, so
+          <code>CT DO COMMAND</code> returns while one is open. Colour values are
+          <code>0x00RRGGBB</code>. Integer parameters are 32-bit. Each difference is listed in the
+          compatibility matrix.</p>
+      </div>
+    </div>
+
+    <div class="banner" style="height: 42mm; margin-top: 7mm">
+      <img src="images/art/modules.jpg" alt="" style="object-position: 50% 50%">
+      <div class="over">
+        <div class="eyebrow">ChartKit component</div>
+        <h2>Charts as objects: <span class="code" style="font-size: 0.85em">cs.Chart</span></h2>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <p>ChartKit is a 4D component whose classes work with charts as objects: collections and
+          ORDA entity selections in, named options, chained calls, and errors collected in
+          <code>.errors</code>. The plugin's commands stay the documented base underneath.</p>
+<pre class="code"><span class="k">var</span> $area : <span class="k">cs.Chart.Area</span>
+$area:=<span class="k">cs.Chart.Area.new</span>()
+$area.chartFromEntities(<span class="s">"column"</span>; \
+  <span class="k">ds</span>.Sales.all(); <span class="s">"region"</span>; <span class="s">"amount"</span>) \
+  .options({palette: <span class="s">"colorblind"</span>; \
+    cornerRadius: 6}) \
+  .legend(<span class="k">True</span>; <span class="s">"bottom"</span>) \
+  .title(<span class="s">"values"</span>; <span class="s">"Sales"</span>)
+$area.save(<span class="k">File</span>(<span class="s">"/RESOURCES/sales.png"</span>))
+<span class="k">If</span> (<span class="k">Not</span>($area.ok))
+  <span class="c">// $area.errors: [{code; message; command}]</span>
+<span class="k">End if</span>
+$area.close()</pre>
+        <p class="muted" style="margin-top: 2mm; font-size: 7.6pt">From the component's README.</p>
+      </div>
+      <div>
+        <table class="classes">
+          <tr><td>cs.Chart.Area</td><td>A form or offscreen area: charts from collections or ORDA, shapes, open, save, export to PNG, JPEG, PDF or SVG, print.</td></tr>
+          <tr><td>cs.Chart.Chart</td><td>Type, named options including the extension options, legend, titles, value labels, scale, colours, fonts, 3D view.</td></tr>
+          <tr><td>cs.Chart.Shape</td><td>Text, rectangles, ovals and lines, with position and style.</td></tr>
+          <tr><td>cs.Chart.Type</td><td>Named chart type codes.</td></tr>
+          <tr><td>cs.Chart.Style</td><td>Fill, line and text attributes.</td></tr>
+        </table>
+        <p style="margin-top: 3mm">Each release's ZIP and DMG carry the compiled
+          <code>ChartKit.4dbase</code> beside <code>Chart.bundle</code>, with the plugin's version
+          number. Put it in the host project's <code>Components</code> folder.</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>6</span></div>
+</section>
+
+<!-- 7. Platforms, requirements and download ------------------------------------------------ -->
+<section class="page back">
+  <img class="bg" src="images/art/back.jpg" alt="">
+  <div class="inner">
+    <div class="banner" style="height: 60mm">
+      <img src="images/art/cross-platform.jpg" alt="" style="object-position: 50% 45%">
+    </div>
+
+    <div class="eyebrow" style="margin-top: 7mm">Cross-platform and signed</div>
+    <h2>One plugin for macOS and Windows</h2>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <ul class="ticks">
+          <li><b>macOS:</b> a universal binary for Apple silicon and Intel, signed with a Developer ID
+            and notarized by Apple, including the component's Apple silicon library.</li>
+          <li><b>Windows x64:</b> Authenticode signed.</li>
+          <li>Built, tested, signed and published by the project's release pipeline, with SHA-256
+            checksums and a provenance file for each release.</li>
+          <li>Rendering by Skia, the interface by Dear&nbsp;ImGui, both linked statically; their
+            licences are in the distribution.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h4>Requirements</h4>
+        <p>4D 21 on macOS or Windows. Tested in 4D&nbsp;21.3&nbsp;LTS forms on macOS and
+          4D&nbsp;21.2 on Windows&nbsp;11.</p>
+        <p style="margin: 0">On Windows, forms that contain a chart area print through 4D's legacy
+          GDI printing layer: <code>SET PRINT OPTION(Legacy printing layer option; 1)</code>.</p>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 7mm">
+      <div>
+        <h3>Download</h3>
+        <p>Version 0.1.0, as a ZIP and a DMG:</p>
+        <p class="url"><a href="https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0">github.com/miyako/4d-plugin-4D-Chart<br>/releases/tag/v0.1.0</a></p>
+      </div>
+      <div>
+        <h3>Source and documentation</h3>
+        <p>Source, README, compatibility matrix and component reference:</p>
+        <p class="url"><a href="https://github.com/miyako/4d-plugin-4D-Chart">github.com/miyako/4d-plugin-4D-Chart</a></p>
+      </div>
+    </div>
+
+    <p class="fine">
+      The plugin's code is under the MIT licence; third-party components keep their own licences.
+      The interface texts other than English are drafts awaiting native-speaker review. Product images in this brochure are rendered by the plugin's own
+      libraries; the illustrations are AI-generated and show no product interface.</p>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0 · December 2026</span><span>7</span></div>
+</section>
+
+</body>
+</html>
