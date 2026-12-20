@@ -25,11 +25,13 @@ type. Elements 9–20 are unused.
   it returns 40 elements.
 - `CT SET CHART TYPE` keeps the block and resets the legacy elements to the new type's defaults.
 - A value out of range sets error 52 (invalid attribute) and changes nothing.
+- Elements 1–8 are set from the array too, so get the options first (`CT GET CHART OPTIONS`) and
+  change only what you need: an array of zeros also sets, for example, a column chart's gap to 0.
 
 | Element | Meaning | Values | Applies to |
 |---|---|---|---|
 | 21 | Logarithmic values axis (the legacy dialog's "Logarithmic" check box, which no command could set) | 0 linear, 1 base 10. Ticks at powers of ten. Values ≤ 0 are not drawn; bars and areas start at the axis minimum. Manual scale limits (`CT SET REAL SCALE`) apply when positive. | area, column, line, scatter, picture, XY (Y axis) |
-| 22 | Second values axis scale | Planned (phase 3) | |
+| 22 | Second values axis scale | 0 linear, 1 logarithmic (as 21) | charts with series on the second axis |
 | 23 | Line shape | 0 straight, 1 smooth (monotone cubic: through every point, no overshoot), 2 step (changes halfway between points) | line, area (edges), XY straight lines |
 | 24 | Point markers | 0 as legacy (scatter always, line per its option 3, squares), 1 none, 2 circle, 3 square, 4 diamond, 5 triangle | line, scatter; area (2–5 only) |
 | 25 | Trend line per series | 0 none, 1 linear regression (in the axis' space, so straight on a log axis), 2 moving average. Drawn as part 10. | area, column, line, scatter |
@@ -37,7 +39,8 @@ type. Elements 9–20 are unused.
 | 27 | Pie hole (donut) | 0–90, percent of the radius | pie |
 | 28 | Column corner radius | 0–20 points | column |
 | 29 | Pie label leader lines | 0 off, 1 on (for labels outside the pie). Drawn as part 13. | pie |
-| 30, 31 | Second-axis series, combination chart | Planned (phase 3) | |
+| 30 | Series on the second values axis | Bit mask: bit *n* − 1 set puts series *n* (1–31) on axis 3, scaled on its own and drawn on the far side (right, or top for a horizontal chart). These series are never stacked. | area, column, line, scatter |
+| 31 | Series drawn as lines (combination chart) | Bit mask, as 30: those series of a column chart are drawn as lines over the bars (markers per 24; none when 24 = 1) and take no bar position. Never stacked. | column |
 | 32 | Default series colours | 0 the plugin's default, 1 the classic Macintosh 16-colour palette, 2 colour-blind safe (Okabe & Ito), 3 greys, 4 pastel. Series still in the previous palette's colours change; colours set with `CT SET CHART FILL/LINE ATTRIBUTES` stay. | all |
 
 Example:
@@ -48,6 +51,14 @@ $options{1}:=0  // Column: vertical (legacy element 1)
 $options{32}:=2  // colour-blind safe palette
 CT SET CHART OPTIONS($area; $chart; $options)
 ```
+
+## Axis 3: the second values axis
+
+`axis` 3 (and `partSpecifics` 3 for axis, label, title and grid line parts) addresses the second
+values axis in `CT SET/GET AXIS ATTRIBUTES`, `CT SET/GET LABEL ATTRIBUTES`,
+`CT SET/GET TITLE ATTRIBUTES`, `CT SHOW GRID LINES` and the chart attribute commands. Its labels
+default to the far side (label position 4). `CT SET REAL SCALE` has no axis parameter, so the second
+axis is always scaled automatically. Axis numbers above 3 still give error 47.
 
 ## Chart parts (`partType` of the chart attribute commands, `CT GET CHART PART`)
 

@@ -218,7 +218,14 @@ struct ChartSpec {
     std::vector<int32_t> options;  // options[0] is option element 1
     ChartData data;
     ChartSource source;
-    std::array<AxisSpec, 3> axes;  // 0 category, 1 series, 2 values
+    // 0 category, 1 series, 2 values, 3 second values axis (an extension: option 30 puts series on it)
+    std::array<AxisSpec, 4> axes{AxisSpec{}, AxisSpec{}, AxisSpec{}, secondAxisDefaults()};
+    // Axis 3's labels go on the far side of the plot (right, or top for a horizontal chart).
+    static AxisSpec secondAxisDefaults() {
+        AxisSpec a;
+        a.labelPosition = 4;
+        return a;
+    }
     LegendSpec legend;
     ValueLabelSpec values;
     TipsSpec tips;

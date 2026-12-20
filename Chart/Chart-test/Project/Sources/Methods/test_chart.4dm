@@ -183,6 +183,25 @@ ASSERT(CT Error=52)
 CT SET CHART FILL ATTRIBUTES($area; $chart; 8; 100; 101; CT Index to color(5))
 CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $color)
 ASSERT($pattern=101)
+// Phase 3: the second values axis is axis 3 in the axis commands (options 30-31 assign series)
+ARRAY INTEGER($options; 0)
+ARRAY INTEGER($options; 32)
+$options{30}:=2  // series 2 on the second axis
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+CT SET TITLE ATTRIBUTES($area; $chart; 3; 4; 2; "Second axis")
+ASSERT(CT Error=0)
+CT GET TITLE ATTRIBUTES($area; $chart; 3; $position; $orientation; $title)
+ASSERT($title="Second axis")
+CT GET LABEL ATTRIBUTES($area; $chart; 3; $position; $orientation; $format; $frequency)
+ASSERT($position=4)  // labels on the right by default
+ASSERT($frequency=-32000)  // a values axis
+CT SHOW GRID LINES($area; $chart; 3; 1; 1)
+ASSERT(CT Error=0)
+CT SET CHART LINE ATTRIBUTES($area; $chart; 3; 3; 3; CT Index to color(5); 2)
+ASSERT(CT Error=0)
+CT SET TITLE ATTRIBUTES($area; $chart; 4; 4; 2; "No such axis")
+ASSERT(CT Error=47)
 
 // Pie explode, tips, coordinates, picture
 CT SET CHART TYPE($area; $chart; 6)

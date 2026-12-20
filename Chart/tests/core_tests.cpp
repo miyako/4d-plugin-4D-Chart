@@ -659,3 +659,72 @@ TEST(chart_options_phase2) {
         CHECK_EQ(api::setFill(d, r, FillStyle{99, kBlack}), int32_t(kErrScope));
     }
 }
+
+TEST(second_axis_and_combination) {
+    // Series 2 (values 10x series 1) on the second axis: both span the plot on their own scales.
+    Document d;
+    optionChart(d, kLine, {1, 2, 3, 4, 100, 200, 300, 400}, 2);
+    ChartSpec& c = *d.objects[0].chart;
+    auto lines = [&] {
+        std::vector<DrawOp> out;
+        for (const auto& op : partOps(d, kPartSeries))
+            if (op.kind == DrawOp::Kind::Path && op.partSpecifics % 100 == 1 && !op.hasFill) out.push_back(op);
+        return out;
+    };
+    auto topOf = [](const DrawOp& op) {
+        double t = 1e9;
+        for (const auto& p : op.path) t = std::min(t, p.p.y);
+        return t;
+    };
+    auto before = lines();
+    CHECK_EQ(before.size(), size_t(2));
+    CHECK(topOf(before[0]) > topOf(before[1]) + 50);  // one scale: series 1 hugs the bottom
+    CHECK_EQ(c.setOptions(withOptions({{30, 2}})), kOK);
+    auto after = lines();
+    CHECK(std::fabs(topOf(after[0]) - topOf(after[1])) < 15);  // own scales: both reach the top
+    std::vector<std::string> second;
+    for (const auto& op : partOps(d, kPartLabel))
+        if (op.partSpecifics == 3) second.push_back(op.text);
+    CHECK(!second.empty());
+    CHECK_EQ(second.back(), std::string("400"));
+    // The second axis' labels are to the right of the plot.
+    EstimatingMeasurer m;
+    Rect plot = chartPlotRect(d.objects[0], m);
+    for (const auto& op : partOps(d, kPartLabel))
+        if (op.partSpecifics == 3) CHECK(op.anchor.x > plot.r);
+    // Saved only once changed.
+    CHECK(d.serialize().find("\"axes\"") != std::string::npos);
+    Document back;
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK_EQ(back.objects[0].chart->axes[3].labelPosition, 4);
+    c.axes[3].title = "Second";
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK_EQ(back.objects[0].chart->axes[3].title, std::string("Second"));
+    api::PartStyles ps;
+    CHECK_EQ(api::partStyles(c, kPartAxis, 3, ps), kOK);
+    CHECK_EQ(api::partStyles(c, kPartAxis, 4, ps), int32_t(kErrAxis));
+
+    // Combination: series 2 of a column chart as a line; one bar per category remains.
+    Document col;
+    optionChart(col, kColumn, {5, 6, 7, 50, 60, 70}, 2);
+    CHECK_EQ(col.objects[0].chart->setOptions(withOptions({{3, 0}, {4, 30}, {31, 2}})), kOK);
+    int bars = 0, linePaths = 0;
+    for (const auto& op : partOps(col, kPartSeries)) {
+        if (op.kind == DrawOp::Kind::Rect && op.partSpecifics % 100 == 1 && op.rect.width() > 10) {  // not a marker
+            ++bars;
+            CHECK_EQ(op.partSpecifics / 100, 1);
+        }
+        if (op.kind == DrawOp::Kind::Path && op.partSpecifics == 201) ++linePaths;
+    }
+    CHECK_EQ(bars, 3);
+    CHECK_EQ(linePaths, 1);
+    // Stacked: a series on the second axis is not stacked onto the others.
+    Document st;
+    optionChart(st, kColumn, {5, 6, 5, 6, 1000, 1000}, 3);
+    CHECK_EQ(st.objects[0].chart->setOptions(withOptions({{2, 1}, {4, 30}, {30, 4}})), kOK);
+    std::vector<std::string> mainLabels;
+    for (const auto& op : partOps(st, kPartLabel))
+        if (op.partSpecifics == 2) mainLabels.push_back(op.text);
+    CHECK(!mainLabels.empty());
+    CHECK(std::stod(mainLabels.back()) < 100);  // the main axis covers 5+5 and 6+6 only
+}

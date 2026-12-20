@@ -293,7 +293,7 @@ struct TitleBox {
 };
 
 void reserveTitles(Ctx& x, Rect& avail, std::vector<TitleBox>& boxes) {
-    for (int a = 0; a < 3; ++a) {
+    for (int a = 0; a < 4; ++a) {  // 3: the second values axis
         const auto& ax = x.c.axes[size_t(a)];
         if (ax.titlePosition <= 0 || ax.title.empty()) continue;
         bool vertical = ax.titlePosition == 2 || ax.titlePosition == 4;
@@ -327,36 +327,58 @@ void drawTitles(Ctx& x, const Rect& outer, const std::vector<TitleBox>& boxes) {
 // --------------------------------------------------------------------------------------------
 // Scales
 
-void dataRange(const ChartSpec& c, int stacked, double& lo, double& hi) {
+// Option 30 (bit n-1 for series n, 1-31) puts series on the second values axis, axis 3; option
+// 31 draws column chart series as lines (combination chart). Both for 2D area, column, line and
+// scatter charts. Such series are never stacked.
+bool secondAxisSupported(const ChartSpec& c) {
+    return c.type == kArea || c.type == kColumn || c.type == kLine || c.type == kScatter;
+}
+bool onSecondAxis(const ChartSpec& c, int s) {
+    return secondAxisSupported(c) && s >= 0 && s < 31 && ((uint32_t(c.option(30, 0)) >> s) & 1u);
+}
+bool anyOnSecondAxis(const ChartSpec& c) {
+    for (int s = 0; s < c.data.seriesCount(); ++s)
+        if (onSecondAxis(c, s)) return true;
+    return false;
+}
+bool drawnAsLine(const ChartSpec& c, int s) {
+    return c.type == kColumn && s >= 0 && s < 31 && ((uint32_t(c.option(31, 0)) >> s) & 1u);
+}
+bool stacks(const ChartSpec& c, int stacked, int s) { return stacked && !onSecondAxis(c, s) && !drawnAsLine(c, s); }
+
+// Value range of the series on an axis set: -1 all series, 0 the main values axis, 1 the second.
+void dataRange(const ChartSpec& c, int stacked, double& lo, double& hi, int axisSet = -1) {
     lo = 0;
     hi = 0;
     bool any = false;
     int nc = c.data.categoryCount(), ns = c.data.seriesCount();
-    if (stacked == 2) {
-        lo = 0;
-        hi = 100;
-        return;
-    }
+    auto included = [&](int s) { return axisSet < 0 || onSecondAxis(c, s) == (axisSet == 1); };
+    auto take = [&](double v) {
+        if (!any) lo = hi = v;
+        lo = std::min(lo, v);
+        hi = std::max(hi, v);
+        any = true;
+    };
+    // Whether any series of the set stacks (then every category counts, empty ones as 0).
+    bool setStacks = false;
+    for (int s = 0; s < ns; ++s) setStacks = setStacks || (included(s) && stacks(c, stacked, s));
     for (int i = 0; i < nc; ++i) {
         double pos = 0, neg = 0;
         for (int s = 0; s < ns; ++s) {
-            if (!c.data.has(s, i)) continue;
+            if (!included(s) || !c.data.has(s, i)) continue;
             double v = c.data.value(s, i);
-            if (stacked == 1) {
+            if (stacks(c, stacked, s)) {
                 (v >= 0 ? pos : neg) += v;
             } else {
-                if (!any) lo = hi = v;
-                lo = std::min(lo, v);
-                hi = std::max(hi, v);
-                any = true;
+                take(v);
             }
         }
-        if (stacked == 1) {
-            if (!any) lo = neg, hi = pos;
-            lo = std::min(lo, neg);
-            hi = std::max(hi, pos);
-            any = true;
-        }
+        if (stacked == 1 && setStacks) take(neg), take(pos);
+    }
+    if (stacked == 2 && (setStacks || !any)) {
+        // Stacked proportional: 0-100 percent, widened by any series drawn on their own.
+        lo = any ? std::min(lo, 0.0) : 0;
+        hi = any ? std::max(hi, 100.0) : 100;
     }
 }
 
@@ -367,18 +389,18 @@ bool logValues(const ChartSpec& c) {
            c.type == kXY;
 }
 
-Axis logAxis(const ChartSpec& c, int stacked, int axisIndex) {
+Axis logAxis(const ChartSpec& c, int stacked, int axisIndex, int axisSet = -1) {
     Axis a;
     const auto& spec = c.axes[size_t(axisIndex)];
     double lo = 0, hi = 0, dlo, dhi;
     for (int s = 0; s < c.data.seriesCount(); ++s)
         for (int i = 0; i < c.data.categoryCount(); ++i)
-            if (c.data.has(s, i) && c.data.value(s, i) > 0) {
+            if ((axisSet < 0 || onSecondAxis(c, s) == (axisSet == 1)) && c.data.has(s, i) && c.data.value(s, i) > 0) {
                 double v = c.data.value(s, i);
                 lo = lo > 0 ? std::min(lo, v) : v;
                 hi = std::max(hi, v);
             }
-    dataRange(c, stacked, dlo, dhi);
+    dataRange(c, stacked, dlo, dhi, axisSet);
     if (stacked) hi = std::max(hi, dhi);
     if (!(lo > 0)) lo = 1, hi = 10;
     a.log = true;
@@ -391,12 +413,17 @@ Axis logAxis(const ChartSpec& c, int stacked, int axisIndex) {
     return a;
 }
 
+// axisIndex 2: the values axis, from the series not on the second axis; 3: the second values axis
+// (option 30), from its own series, never stacked, logarithmic with option 22.
 Axis valueAxis(const ChartSpec& c, int stacked, bool includeZero, int axisIndex = 2) {
-    if (axisIndex == 2 && logValues(c)) return logAxis(c, stacked, axisIndex);
+    int axisSet = axisIndex == 3 ? 1 : (anyOnSecondAxis(c) ? 0 : -1);
+    if (axisIndex == 3) stacked = 0;
+    bool log = axisIndex == 3 ? c.option(22, 0) == 1 : (axisIndex == 2 && logValues(c));
+    if (log) return logAxis(c, stacked, axisIndex, axisSet);
     Axis a;
     const auto& spec = c.axes[size_t(axisIndex)];
     double lo, hi;
-    dataRange(c, stacked, lo, hi);
+    dataRange(c, stacked, lo, hi, axisSet);
     if (includeZero) {
         lo = std::min(lo, 0.0);
         hi = std::max(hi, 0.0);
@@ -472,7 +499,7 @@ void tickMark(Ctx& x, Point p, bool horizontalAxis, int kind, double len, const 
 
 void axisLabel(Ctx& x, const std::string& text, const AxisSpec& s, bool axisHorizontal, double edge, double along,
                int index, double slot, int axis);
-double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal);
+double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal, bool second = false);
 
 // Value (numeric) axis along the plot edge. `vertical` means the axis runs vertically.
 void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double crossAt, bool grid = true) {
@@ -491,21 +518,23 @@ void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double c
     // Axis line
     if (vertical) x.scene.add(lineOp({crossAt, p.t}, {crossAt, p.b}, spec.line, x.id, kPartAxis, axisIndex));
     else x.scene.add(lineOp({p.l, crossAt}, {p.r, crossAt}, spec.line, x.id, kPartAxis, axisIndex));
+    // On the far side (the second axis) outside is the other way: swap inside and outside ticks.
+    auto side = [&](int kind) { return axisIndex == 3 && (kind == 1 || kind == 2) ? 3 - kind : kind; };
     if (a.minor > 0)
         for (double v : ticks(a, a.minor)) {
             Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
-            tickMark(x, pt, !vertical, spec.minorTick, 2.5, spec.line, axisIndex);
+            tickMark(x, pt, !vertical, side(spec.minorTick), 2.5, spec.line, axisIndex);
         }
     // Room along the axis between two labels (for Wrap around).
     double next = a.log ? a.min * 10 : a.min + a.major;  // one major step further
     double slot = a.major > 0 ? std::fabs(vertical ? a.map(next, p.b, p.t) - a.map(a.min, p.b, p.t)
                                                    : a.map(next, p.l, p.r) - a.map(a.min, p.l, p.r))
                               : 0;
-    double edge = labelEdge(p, spec, !vertical);
+    double edge = labelEdge(p, spec, !vertical, axisIndex == 3);
     int index = 0;
     for (double v : ticks(a, a.major)) {
         Point pt = vertical ? Point{crossAt, a.map(v, p.b, p.t)} : Point{a.map(v, p.l, p.r), crossAt};
-        tickMark(x, pt, !vertical, spec.majorTick, 4, spec.line, axisIndex);
+        tickMark(x, pt, !vertical, side(spec.majorTick), 4, spec.line, axisIndex);
         if (spec.labelPosition == 0) continue;
         std::string label = a.isDate ? formatDate(v, spec.labelFormat) : formatNumber(v, spec.labelFormat);
         axisLabel(x, label, spec, !vertical, edge, vertical ? pt.y : pt.x, index++, slot, axisIndex);
@@ -532,7 +561,9 @@ constexpr int kLabelStaggered = 4, kLabelWrap = 5;
 
 // Top and Bottom apply to a horizontal axis, Left and Right to a vertical one (the legacy Axis
 // dialog disables the other pair); otherwise labels keep the default side, below or left.
-bool labelsFar(const AxisSpec& s, bool axisHorizontal) {
+// The second values axis (3) sits on the far side: its labels stay there unless placed near.
+bool labelsFar(const AxisSpec& s, bool axisHorizontal, bool second = false) {
+    if (second) return !(axisHorizontal ? s.labelPosition == 3 : s.labelPosition == 2);
     return axisHorizontal ? s.labelPosition == 1 : s.labelPosition == 4;
 }
 
@@ -589,7 +620,7 @@ bool showLabel(int i, int count, int step) { return step <= 1 || i % step == 0 |
 // against the plot edge `edge` on the labels' side.
 void axisLabel(Ctx& x, const std::string& text, const AxisSpec& s, bool axisHorizontal, double edge, double along,
                int index, double slot, int axis) {
-    bool far = labelsFar(s, axisHorizontal);
+    bool far = labelsFar(s, axisHorizontal, axis == 3);
     int o = labelOrientation(s, axisHorizontal);
     if (!axisHorizontal) {
         orientedText(x, text, s.labelText, {far ? edge + 6 : edge - 6, along}, o, kPartLabel, axis, far ? 0 : 2, 1);
@@ -613,15 +644,15 @@ void axisLabel(Ctx& x, const std::string& text, const AxisSpec& s, bool axisHori
 }
 
 // Space reserved on the label side of the plot.
-void reserveLabels(Rect& plot, const AxisSpec& s, bool axisHorizontal, double depth) {
+void reserveLabels(Rect& plot, const AxisSpec& s, bool axisHorizontal, double depth, bool second = false) {
     if (depth <= 0) return;
-    bool far = labelsFar(s, axisHorizontal);
+    bool far = labelsFar(s, axisHorizontal, second);
     if (axisHorizontal) (far ? plot.t += depth : plot.b -= depth);
     else (far ? plot.r -= depth : plot.l += depth);
 }
 
-double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal) {
-    bool far = labelsFar(s, axisHorizontal);
+double labelEdge(const Rect& plot, const AxisSpec& s, bool axisHorizontal, bool second) {
+    bool far = labelsFar(s, axisHorizontal, second);
     return axisHorizontal ? (far ? plot.t : plot.b) : (far ? plot.r : plot.l);
 }
 
@@ -757,13 +788,14 @@ void marker(Ctx& x, Point p, double r, int style, Color color, int32_t spec) {
 // Options 25 and 26: a trend line per series (part 10), 1 linear regression or 2 moving average
 // over `period` categories, from the series' own values (not stacked sums). `at` gives the point
 // of a value at a category position (fractional for the regression's ends).
-template <class At>
-void trendLines(Ctx& x, const Axis& va, At at) {
+template <class AxisOf, class At>
+void trendLines(Ctx& x, AxisOf axisOf, At at) {
     const ChartSpec& c = x.c;
     int kind = c.option(25, 0);
     if (kind != 1 && kind != 2) return;
     int period = c.option(26, 0) == 0 ? 3 : std::clamp(c.option(26, 0), 2, 100);  // 0: the default, 3
     for (int s = 0; s < x.ns; ++s) {
+        const Axis& va = axisOf(s);
         const LineStyle& style = seriesStyle(c, s).trend;
         std::vector<Point> line;
         if (kind == 1) {
@@ -781,7 +813,7 @@ void trendLines(Ctx& x, const Axis& va, At at) {
             double slope = (n * sxy - sx * sy) / denom, icpt = (sy - slope * sx) / n;
             for (int k = 0; k <= 24; ++k) {
                 double i = first + (last - first) * k / 24.0, v = icpt + slope * i;
-                line.push_back(at(i, va.log ? std::pow(10.0, v) : v));
+                line.push_back(at(s, i, va.log ? std::pow(10.0, v) : v));
             }
         } else {
             for (int i = period - 1; i < x.nc; ++i) {
@@ -797,7 +829,7 @@ void trendLines(Ctx& x, const Axis& va, At at) {
                     continue;
                 }
                 double avg = sum / period;
-                if (va.plottable(avg)) line.push_back(at(double(i), avg));
+                if (va.plottable(avg)) line.push_back(at(s, double(i), avg));
             }
         }
         if (line.size() >= 2) x.scene.add(polyOp(line, false, nullptr, &style, x.id, kPartTrend, (s + 1) * 100));
@@ -814,8 +846,12 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
     if (c.type == kXY || c.type == kPolar || c.type == kPie) stacked = 0;
     bool includeZero = c.type == kColumn || c.type == kArea || c.type == kPictureChart;
     Axis va = valueAxis(c, stacked, includeZero);
+    // Option 30: the series on the second values axis (axis 3) are measured on their own scale.
+    bool second = anyOnSecondAxis(c);
+    Axis va2 = second ? valueAxis(c, stacked, includeZero, 3) : va;
     const auto& catSpec = c.axes[0];
     const auto& valSpec = c.axes[2];
+    const auto& secSpec = c.axes[3];
 
     std::vector<std::string> catLabels;
     for (int i = 0; i < x.nc; ++i) catLabels.push_back(categoryName(c, i));
@@ -827,10 +863,17 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
     double valSlotEstimate = (valAlongX ? avail.width() : avail.height()) / std::max<size_t>(1, valLabels.size());
     double catExtent = catSpec.labelPosition ? labelDepth(x, catLabels, catSpec, catAlongX, catSlotEstimate) + 6 : 0;
     double valExtent = valSpec.labelPosition ? labelDepth(x, valLabels, valSpec, valAlongX, valSlotEstimate) + 8 : 0;
+    double secExtent = 0;
+    if (second && secSpec.labelPosition) {
+        auto secLabels = valueTickLabels(va2, secSpec);
+        double secSlot = (valAlongX ? avail.width() : avail.height()) / std::max<size_t>(1, secLabels.size());
+        secExtent = labelDepth(x, secLabels, secSpec, valAlongX, secSlot) + 8;
+    }
     double depthH = c.depthH, depthV = c.depthV;
     Rect plot = avail;
     reserveLabels(plot, catSpec, catAlongX, catExtent);
     reserveLabels(plot, valSpec, valAlongX, valExtent);
+    reserveLabels(plot, secSpec, valAlongX, secExtent, true);
     plot.r -= std::max(0.0, depthH);
     plot.t += std::max(0.0, depthV);
     plot.r = std::max(plot.r, plot.l + 10);
@@ -845,6 +888,8 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                                 : va.map(std::clamp(0.0, va.min, va.max), plot.b, plot.t);
     if (horizontal) drawValueAxis(x, va, false, 2, plot.b);
     else drawValueAxis(x, va, true, 2, plot.l);
+    // The second values axis on the far side: right, or top for a horizontal chart.
+    if (second) drawValueAxis(x, va2, !horizontal, 3, horizontal ? plot.t : plot.r);
 
     // Category axis
     int n = std::max(1, x.nc);
@@ -877,7 +922,9 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
             axisLabel(x, catLabels[size_t(i)], catSpec, catAlongX, catEdge, mid, i / catStep, slot, 0);
     }
 
-    auto valPos = [&](double v) { return horizontal ? va.map(v, plot.l, plot.r) : va.map(v, plot.b, plot.t); };
+    const Axis* cur = &va;  // the axis of the series being drawn
+    auto axisOf = [&](int s) -> const Axis& { return onSecondAxis(c, s) ? va2 : va; };
+    auto valPos = [&](double v) { return horizontal ? cur->map(v, plot.l, plot.r) : cur->map(v, plot.b, plot.t); };
     auto catMid = [&](int i) { return slotStart(i) + slot / 2; };
     auto pt = [&](int i, double v) { return horizontal ? Point{valPos(v), catMid(i)} : Point{catMid(i), valPos(v)}; };
 
@@ -885,7 +932,7 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
     std::vector<double> posBase(size_t(x.nc), 0), negBase(size_t(x.nc), 0), totals(size_t(x.nc), 0);
     for (int i = 0; i < x.nc; ++i)
         for (int s = 0; s < x.ns; ++s)
-            if (c.data.has(s, i)) totals[size_t(i)] += std::fabs(c.data.value(s, i));
+            if (stacks(c, stacked, s) && c.data.has(s, i)) totals[size_t(i)] += std::fabs(c.data.value(s, i));
     auto stackedValue = [&](int s, int i, double& base) {
         double v = c.data.has(s, i) ? c.data.value(s, i) : 0;
         if (stacked == 2 && totals[size_t(i)] != 0) v = v / totals[size_t(i)] * 100;
@@ -895,27 +942,82 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
         return base + v;
     };
 
+    // Lines and points of one series (line and scatter charts, and the line series of a
+    // combination chart, option 31). Option 23 shapes the line, option 24 chooses markers.
+    int shape = c.option(23, 0);
+    auto lineSeries = [&](int s, bool lines, bool markers, int markerShape) {
+        cur = &axisOf(s);
+        const SeriesStyle& st = seriesStyle(c, s);
+        std::vector<Point> run, points;
+        auto flush = [&]() {
+            if (run.size() >= 2 && lines)
+                x.scene.add(polyOp(shapedLine(run, shape, horizontal), false, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
+            run.clear();
+        };
+        for (int i = 0; i < x.nc; ++i) {
+            if (!c.data.has(s, i) || !cur->plottable(c.data.value(s, i))) {
+                flush();
+                continue;
+            }
+            double base = 0;
+            double v = stacks(c, stacked, s) ? stackedValue(s, i, base) : c.data.value(s, i);
+            Point p = pt(i, v);
+            run.push_back(p);
+            points.push_back(p);
+        }
+        flush();
+        if (markers) {
+            double r = std::max(2.5, st.line.width * 1.8);
+            for (auto p : points) marker(x, p, r, markerShape, st.line.color, (s + 1) * 100 + 1);
+        }
+        for (int i = 0, k = 0; i < x.nc; ++i)
+            if (c.data.has(s, i) && cur->plottable(c.data.value(s, i))) {
+                Point p = points[size_t(k++)];
+                pointLabel(x, s, i, Rect{p.x, p.y, p.x, p.y}, !horizontal);
+            }
+    };
+    int markerStyle = c.option(24, 0);
+
     if (c.type == kColumn || c.type == kPictureChart) {
         double overlap = std::clamp(c.option(3, 0), 0, 100) / 100.0;
         double gap = std::clamp(c.option(4, 30), 0, 100) / 100.0;
         double groupWidth = slot / (1 + gap);
-        int bars = stacked ? 1 : std::max(1, x.ns);
+        // Bar positions: stacked series share one; series drawn on their own (second axis) get
+        // one each; series drawn as lines (option 31) get none.
+        std::vector<int> barIndex(size_t(std::max(0, x.ns)), -1);
+        int bars = 0;
+        bool stackSlot = false;
+        for (int s = 0; s < x.ns; ++s) {
+            if (drawnAsLine(c, s)) continue;
+            if (stacks(c, stacked, s)) {
+                if (!stackSlot) stackSlot = true, ++bars;
+                barIndex[size_t(s)] = 0;
+            } else {
+                barIndex[size_t(s)] = bars++;
+            }
+        }
+        if (stackSlot)  // the stacked slot comes first
+            for (int s = 0, k = 1; s < x.ns; ++s)
+                if (barIndex[size_t(s)] >= 0 && !stacks(c, stacked, s)) barIndex[size_t(s)] = k++;
+        bars = std::max(1, bars);
         double barWidth = groupWidth / (bars - (bars - 1) * overlap);
         for (int s = 0; s < x.ns; ++s) {
+            if (barIndex[size_t(s)] < 0) continue;
+            cur = &axisOf(s);
             const SeriesStyle& st = seriesStyle(c, s);
             for (int i = 0; i < x.nc; ++i) {
                 if (!c.data.has(s, i)) continue;
                 double lo, hi;
-                if (stacked) {
+                if (stacks(c, stacked, s)) {
                     double base;
                     hi = stackedValue(s, i, base);
                     lo = base;
                 } else {
-                    lo = std::clamp(0.0, va.min, va.max);
+                    lo = std::clamp(0.0, cur->min, cur->max);
                     hi = c.data.value(s, i);
-                    if (!va.plottable(hi)) continue;  // logarithmic axis
+                    if (!cur->plottable(hi)) continue;  // logarithmic axis
                 }
-                double offset = stacked ? 0 : s * barWidth * (1 - overlap);
+                double offset = barIndex[size_t(s)] * barWidth * (1 - overlap);
                 double a0 = slotStart(i) + (slot - groupWidth) / 2 + offset;
                 Rect bar;
                 if (horizontal) bar = Rect{valPos(lo), a0, valPos(hi), a0 + barWidth}.normalized();
@@ -952,18 +1054,21 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                 pointLabel(x, s, i, bar, !horizontal);
             }
         }
+        // Combination chart: the series drawn as lines, over the bars (markers unless 24 = 1).
+        for (int s = 0; s < x.ns; ++s)
+            if (drawnAsLine(c, s)) lineSeries(s, true, markerStyle != 1, markerStyle >= 2 ? markerStyle : 3);
     } else if (c.type == kArea) {
         for (int s = 0; s < x.ns; ++s) {
+            cur = &axisOf(s);
             const SeriesStyle& st = seriesStyle(c, s);
             std::vector<Point> top, bottom;
             for (int i = 0; i < x.nc; ++i) {
                 double base = 0, v;
-                if (stacked) v = stackedValue(s, i, base);
-                else { v = c.data.has(s, i) ? c.data.value(s, i) : 0; base = std::clamp(0.0, va.min, va.max); }
+                if (stacks(c, stacked, s)) v = stackedValue(s, i, base);
+                else { v = c.data.has(s, i) ? c.data.value(s, i) : 0; base = std::clamp(0.0, cur->min, cur->max); }
                 top.push_back(pt(i, v));
                 bottom.push_back(pt(i, base));
             }
-            int shape = c.option(23, 0);
             std::vector<Point> topEdge = shapedLine(top, shape, horizontal), bottomEdge = shapedLine(bottom, shape, horizontal);
             std::vector<Point> poly = topEdge;
             for (size_t k = bottomEdge.size(); k-- > 0;) poly.push_back(bottomEdge[k]);
@@ -976,8 +1081,7 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                     x.scene.add(polyOp({top[k], top[k + 1], {top[k + 1].x + depthH, top[k + 1].y - depthV}, {top[k].x + depthH, top[k].y - depthV}}, true, &topFill, &border, x.id, kPartSeries, (s + 1) * 100 + 4));
             }
             x.scene.add(polyOp(poly, true, &st.fill, &border, x.id, kPartSeries, (s + 1) * 100 + 1));
-            int markerStyle = c.option(24, 0);  // areas show markers only when asked
-            if (markerStyle >= 2)
+            if (markerStyle >= 2)  // areas show markers only when asked
                 for (int i = 0; i < x.nc; ++i)
                     if (c.data.has(s, i))
                         marker(x, top[size_t(i)], std::max(2.5, st.line.width * 1.8), markerStyle, shade(st.fill.color, 0.7), (s + 1) * 100 + 1);
@@ -985,41 +1089,12 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
         }
     } else {  // line, scatter
         // Option 24: 0 as legacy (scatter always, line per its option 3, squares), 1 none, 2-5 shapes.
-        int markerStyle = c.option(24, 0);
         bool markers = markerStyle == 0 ? (c.type == kScatter || c.option(3, 1) == 1) : markerStyle >= 2;
-        int markerShape = markerStyle == 0 ? 3 : markerStyle;
-        int shape = c.option(23, 0);
-        for (int s = 0; s < x.ns; ++s) {
-            const SeriesStyle& st = seriesStyle(c, s);
-            std::vector<Point> run;
-            auto flush = [&]() {
-                if (run.size() >= 2 && c.type == kLine)
-                    x.scene.add(polyOp(shapedLine(run, shape, horizontal), false, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
-                run.clear();
-            };
-            std::vector<Point> points;
-            for (int i = 0; i < x.nc; ++i) {
-                if (!c.data.has(s, i) || !va.plottable(c.data.value(s, i))) { flush(); continue; }
-                double base = 0;
-                double v = stacked ? stackedValue(s, i, base) : c.data.value(s, i);
-                Point p = pt(i, v);
-                run.push_back(p);
-                points.push_back(p);
-            }
-            flush();
-            if (markers) {
-                double r = std::max(2.5, st.line.width * 1.8);
-                for (auto p : points) marker(x, p, r, markerShape, st.line.color, (s + 1) * 100 + 1);
-            }
-            for (int i = 0, k = 0; i < x.nc; ++i)
-                if (c.data.has(s, i) && va.plottable(c.data.value(s, i))) {
-                    Point p = points[size_t(k++)];
-                    pointLabel(x, s, i, Rect{p.x, p.y, p.x, p.y}, !horizontal);
-                }
-        }
+        for (int s = 0; s < x.ns; ++s) lineSeries(s, c.type == kLine, markers, markerStyle == 0 ? 3 : markerStyle);
     }
     if (c.type != kPictureChart) {
-        trendLines(x, va, [&](double i, double v) {
+        trendLines(x, axisOf, [&](int s, double i, double v) {
+            cur = &axisOf(s);
             double k = catSpec.reverse ? (n - 1) - i : i;
             double along = horizontal ? plot.b - slot * (k + 0.5) : plot.l + slot * (k + 0.5);
             return horizontal ? Point{valPos(v), along} : Point{along, valPos(v)};

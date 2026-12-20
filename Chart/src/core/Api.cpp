@@ -677,7 +677,7 @@ int32_t partStyles(ChartSpec& c, int32_t partType, int32_t partSpecifics, PartSt
     c.ensureSeriesStyles();
     auto axisIndex = [&](int32_t& idx) {
         idx = partSpecifics;
-        return idx >= 0 && idx <= 2;
+        return idx >= 0 && idx <= 3;  // 3: the second values axis
     };
     int32_t a;
     switch (partType) {
