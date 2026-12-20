@@ -1,6 +1,9 @@
 {
   "build_dir": "Chart/build",
   "bundle_identifier": "com.4d.chart",
+  "bundle_resources": [
+    "Internal Components"
+  ],
   "consumer_workflows": [
     "canonical-checks.yml",
     "windows-signing-verifier.yml"

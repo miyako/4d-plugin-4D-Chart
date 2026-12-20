@@ -132,8 +132,17 @@ def ownership(files):
 
 def validate_config(config):
     if (not isinstance(config, dict) or not FIELDS.issubset(config)
-            or set(config) - FIELDS - {"consumer_workflows"}):
+            or set(config) - FIELDS - {"consumer_workflows", "bundle_resources"}):
         raise ValueError("Configuration must contain exactly the schema-1 fields")
+    resources = config.get("bundle_resources", [])
+    # Committed directories <source_dir>/resources/<name>, shipped as Contents/Resources/<name>.
+    if (not isinstance(resources, list)
+            or any(not isinstance(name, str)
+                   or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}", name)
+                   or name.endswith((".", " ")) or name in ("manifest.json", "constants.xlf")
+                   for name in resources)
+            or resources != sorted(set(resources))):
+        raise ValueError("bundle_resources must be sorted unique resource directory names")
     consumer = config.get("consumer_workflows", [])
     if (not isinstance(consumer, list)
             or any(not isinstance(name, str)
@@ -367,6 +376,10 @@ def render(config, root=ROOT):
         f"{config['source_dir']}/constants.xlf text eol=lf",
         "VERSION text eol=lf", "LICENSE text eol=lf",
     ]
+    # Bundle resources ship byte for byte as committed: never convert their line endings.
+    for name in config.get("bundle_resources", []):
+        pattern = name.replace(" ", "[[:space:]]")
+        attributes.append(f"{config['source_dir']}/resources/{pattern}/** -text")
     dependencies = config["dependencies"]
     if isinstance(dependencies, dict):
         attributes.append(f"{dependencies['notices_dir']}/** text eol=lf")
