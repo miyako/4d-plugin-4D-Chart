@@ -134,6 +134,7 @@ if(APPLE)
     set_source_files_properties(${PLUGIN_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_link_libraries(${PLUGIN_NAME} PRIVATE "-framework CoreGraphics" "-framework CoreFoundation"
         "-framework AppKit" "-framework PDFKit" "-framework ApplicationServices" "-Wl,-dead_strip" "-Wl,-exported_symbol,_FourDPackex")
+    set(CHART_COMPONENTS_OUT "$<TARGET_BUNDLE_CONTENT_DIR:${PLUGIN_NAME}>/Resources/Internal Components")
 elseif(WIN32)
     add_library(${PLUGIN_NAME} SHARED ${PLUGIN_SOURCES} ${PLUGIN_HEADERS})
     set(PLUGIN_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins/${PLUGIN_NAME}/Contents/Windows64")
@@ -149,6 +150,7 @@ elseif(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/constants.xlf" "${RESOURCE_OUT_DIR}")
+    set(CHART_COMPONENTS_OUT "${RESOURCE_OUT_DIR}/Internal Components")
     target_link_libraries(${PLUGIN_NAME} PRIVATE user32 gdi32 advapi32 comdlg32 imm32)
     # Passed through a response file: the Visual Studio generator turns a literal /MAP into
     # GenerateMapFile/MapFileName project settings, which the ClangCL toolset drops.
@@ -163,6 +165,14 @@ elseif(WIN32)
 else()
     message(FATAL_ERROR "Only macOS and Windows plugins are supported")
 endif()
+
+# Forms the plugin opens with PA_OpenDialog (Go to Full Window) live in an internal component in
+# the bundle's Resources. Copied on every build: a change to a form need not relink the plugin.
+add_custom_target(${PLUGIN_NAME}_components ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources/Internal Components"
+        "${CHART_COMPONENTS_OUT}"
+    COMMENT "Copying the plugin's internal components")
+add_dependencies(${PLUGIN_NAME}_components ${PLUGIN_NAME})
 
 target_include_directories(${PLUGIN_NAME} PRIVATE "${SDK_DIR}" src)
 set_source_files_properties("${SDK_DIR}/4DPluginAPI.c" PROPERTIES LANGUAGE CXX)

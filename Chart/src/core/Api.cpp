@@ -26,6 +26,15 @@ int32_t Registry::create(bool offscreen) {
     return area->id;
 }
 
+int32_t Registry::alias(int32_t id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = areas_.find(id);
+    if (it == areas_.end()) return 0;
+    int32_t key = next_++;
+    areas_[key] = it->second;
+    return key;
+}
+
 std::shared_ptr<Area> Registry::get(int32_t id) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = areas_.find(id);
@@ -887,6 +896,8 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
+    } else if (command == kCommandFullWindow) {
+        m.available = !area.offscreen;
     } else if (command == kCommandSaveTemplate) {
         m.available = !area.offscreen;  // templates belong to areas on forms
     } else if (command == kCommandOtherSize || command == kCommandOtherWidth) {

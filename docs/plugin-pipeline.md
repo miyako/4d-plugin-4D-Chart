@@ -82,6 +82,20 @@ exist as regular files, and undeclared workflows still fail. Use such a safe
 workflow to initialize the canonical submodule and check generation against its
 exact pin before native work. It must not bypass or duplicate release gates.
 
+An optional `bundle_resources` field lists sorted, unique directory names, for
+example `["Internal Components"]`. Each names a committed directory
+`<source_dir>/resources/<name>` that the plugin's build copies into
+`<product>.bundle/Contents/Resources/<name>` (macOS) and
+`<product>/Contents/Resources/<name>` (Windows). These files join the exact
+layouts: staging requires every committed file, byte for byte against `HEAD`,
+and nothing else; assembly, inventory and distribution checks then cover them
+like the other payload files, and the macOS signature seals them. Generation
+marks them `-text` so autocrlf checkouts never convert them. A 4D component
+opened by the integration test gets a `Project/DerivedData` cache written into
+the test bundle: staging leaves such caches out, and committing one fails. Use
+this for 4D forms a plugin opens with `PA_OpenDialog` (an internal component),
+never for code or libraries, which stay in the single binary.
+
 For an owned pipeline, `--update-managed` replaces only files whose current
 bytes still match `.github/plugin-pipeline-generated.json`; hand-edited or
 missing managed files fail instead of being overwritten. The separately

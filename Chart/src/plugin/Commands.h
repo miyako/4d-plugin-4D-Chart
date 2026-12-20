@@ -32,6 +32,10 @@ int32_t openAreaPanel(int32_t areaRef, int32_t command);
 // Templates: "<area name>_" in the database folder, or on the server in client/server (area
 // properties 0 and 1). loadTemplate returns true when one was found and loaded into the area.
 bool loadTemplate(int32_t areaRef, const std::string& areaName);
+// Go to Full Window / Return to Form (1012): the area's document in a resizable modal window (the
+// chart_window form of the plugin's embedded chart_dialogs project). Returns the CT error code.
+int32_t goToFullWindow(int32_t areaRef);
+
 // The name of an area shown on a form (empty for offscreen areas).
 std::string areaName(int32_t areaRef);
 int32_t saveTemplate(int32_t areaRef, const std::string& areaName);

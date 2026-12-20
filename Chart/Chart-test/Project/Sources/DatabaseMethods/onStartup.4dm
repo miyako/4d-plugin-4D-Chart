@@ -17,3 +17,11 @@ If ($param="template_test")
 	template_test
 	QUIT 4D
 End if 
+If ($param="full_window_test")
+	full_window_test
+	QUIT 4D
+End if 
+If ($param="button_mode_test")
+	button_mode_test
+	QUIT 4D
+End if 

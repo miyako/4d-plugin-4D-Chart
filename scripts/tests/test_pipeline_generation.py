@@ -409,6 +409,24 @@ class PipelineGenerationTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 generator.render({**self.config, "consumer_workflows": value}, root=self.fixture)
 
+    def test_bundle_resources_ship_unconverted(self):
+        config = {**self.config, "bundle_resources": ["Internal Components", "dialogs"]}
+        files = generator.render(config, root=self.fixture)
+        self.assertEqual(json.loads(files[".github/plugin-pipeline.json"])["bundle_resources"],
+                         ["Internal Components", "dialogs"])
+        attributes = files[".gitattributes"].decode().splitlines()
+        source = config["source_dir"]
+        self.assertIn(f"{source}/resources/Internal[[:space:]]Components/** -text", attributes)
+        self.assertIn(f"{source}/resources/dialogs/** -text", attributes)
+        self.assertFalse([line for line in generator.render(self.config, root=self.fixture)[
+            ".gitattributes"].decode().splitlines() if "/resources/" in line])
+
+    def test_invalid_bundle_resources_rejected(self):
+        for value in (None, "dialogs", ["a/b"], ["../up"], ["b", "a"], ["a", "a"],
+                      ["manifest.json"], ["trailing."], [".hidden"], [1]):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "bundle_resources|schema-1"):
+                generator.render({**self.config, "bundle_resources": value}, root=self.fixture)
+
     def test_symlinks_refused(self):
         self.output.mkdir()
         (self.output / "scripts").symlink_to(self.fixture / "scripts", target_is_directory=True)

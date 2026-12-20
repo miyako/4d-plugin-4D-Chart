@@ -3,6 +3,7 @@ Chart/manifest.json text eol=lf
 Chart/constants.xlf text eol=lf
 VERSION text eol=lf
 LICENSE text eol=lf
+Chart/resources/Internal[[:space:]]Components/** -text
 THIRD-PARTY-NOTICES/** text eol=lf
 .gitattributes text eol=lf
 .github/actions/tool4d-test/action.yml text eol=lf

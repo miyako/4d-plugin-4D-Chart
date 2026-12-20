@@ -83,7 +83,14 @@ def config():
               "release_branch", "signing_environment", "profile", "signing_policy",
               "native_tests", "dependencies"}
     require(isinstance(data, dict) and fields.issubset(data)
-            and not set(data) - fields - {"consumer_workflows"}, "Invalid pipeline config fields")
+            and not set(data) - fields - {"consumer_workflows", "bundle_resources"},
+            "Invalid pipeline config fields")
+    resources = data.get("bundle_resources", [])
+    require(isinstance(resources, list)
+            and all(isinstance(name, str) and BUNDLE_RESOURCE.fullmatch(name)
+                    and not name.endswith((".", " ")) and name not in RESERVED_RESOURCES
+                    for name in resources)
+            and resources == sorted(set(resources)), "Invalid bundle_resources")
     consumer = data.get("consumer_workflows", [])
     require(isinstance(consumer, list)
             and all(isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_-]*\.ya?ml", name)
@@ -126,6 +133,33 @@ def config():
             "build_dir must not overlap test_project")
     validate_dependencies(data)
     return data
+
+
+# Optional bundle_resources: sorted unique names of committed directories
+# <source_dir>/resources/<name> shipped as <bundle>/Contents/Resources/<name> on both platforms,
+# byte for byte. Mirrors generate_plugin_pipeline.validate_config.
+BUNDLE_RESOURCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}")
+RESERVED_RESOURCES = {"manifest.json", "constants.xlf"}
+# 4D writes a project's DerivedData cache into a component it opens (as the 4D integration test
+# does in the test bundle). It is never staged: the payload holds the committed files only.
+DERIVED_DATA = re.compile(r"(?:.*/)?Project/DerivedData(?:/.*)?")
+
+
+def bundle_resources():
+    """Committed bundle resource files: {Contents-relative key: repository path}."""
+    settings = config()
+    files = {}
+    for name in settings.get("bundle_resources", []):
+        directory = f'{settings["source_dir"]}/resources/{name}'
+        listing = run(["git", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", directory]).decode()
+        names = [entry for entry in listing.split("\0") if entry]
+        require(names, f"Bundle resource {name} has no committed files")
+        for entry in names:
+            relative = entry[len(directory) + 1:]
+            safe_path(relative)
+            require(not DERIVED_DATA.fullmatch(relative), f"Committed 4D DerivedData: {entry}")
+            files[f"Resources/{name}/{relative}"] = entry
+    return files
 
 
 # Static third-party dependency profile; mirrors generate_plugin_pipeline.validate_dependencies.
@@ -396,8 +430,9 @@ def layout():
 
 def layouts():
     p = layout()
-    return {"macos-universal": {p[k] for k in ("mac", "resource", "constants", "plist")},
-            "windows-x64": {p[k] for k in ("win", "resource", "constants")}}
+    extra = {f'{p["bundle"]}/Contents/{key}' for key in bundle_resources()}
+    return {"macos-universal": {p[k] for k in ("mac", "resource", "constants", "plist")} | extra,
+            "windows-x64": {p[k] for k in ("win", "resource", "constants")} | extra}
 
 
 def walk_error(error):
@@ -422,13 +457,14 @@ def files_in(root):
     return dict(sorted(result.items()))
 
 
-def exact_directories(root, paths):
+def exact_directories(root, paths, ignored=None):
     allowed = {p.as_posix() for key in paths for p in PurePosixPath(key).parents
                if p != PurePosixPath(".")}
     for directory, dirs, _ in os.walk(root, followlinks=False, onerror=walk_error):
         for name in dirs:
             key = portable_relative(Path(directory) / name, Path(root))
-            require(key in allowed, f"Unexpected directory: {key}")
+            require(key in allowed or (ignored is not None and ignored(key)),
+                    f"Unexpected directory: {key}")
 
 
 def hashes(root, exclude=()):
@@ -772,10 +808,11 @@ def stage(platform, output):
     target = {"macos": "macos-universal", "windows": "windows-x64"}[platform]
     source = ROOT / Path(settings["test_project"]).parent.parent / "Plugins"
     source /= p["bundle"] if platform == "macos" else settings["product"]
-    source_files = files_in(source)
+    source_files = {key: path for key, path in files_in(source).items()
+                    if not derived_data(key)}
     canonical = {f'{p["bundle"]}/{key}': path for key, path in source_files.items()}
     exact_files(canonical, layouts()[target], target)
-    exact_directories(source, source_files)
+    exact_directories(source, source_files, derived_data)
     source_resources(canonical)
     if platform == "macos":
         validate_macos(canonical[p["mac"]])
@@ -808,6 +845,18 @@ def source_resources(paths):
     for key, name in (("resource", "manifest.json"), ("constants", "constants.xlf")):
         require(paths[p[key]].read_bytes() == (ROOT / config()["source_dir"] / name).read_bytes(),
                 f"Resource {name} differs from clean source")
+    for key, entry in bundle_resources().items():
+        require(paths[f'{p["bundle"]}/Contents/{key}'].read_bytes() == run(["git", "show", f"HEAD:{entry}"]),
+                f"Bundle resource {key} differs from clean source")
+
+
+def derived_data(key):
+    """A 4D DerivedData cache inside a declared bundle resource (Contents-relative key)."""
+    for name in config().get("bundle_resources", []):
+        prefix = f"Contents/Resources/{name}/"
+        if key.startswith(prefix) and DERIVED_DATA.fullmatch(key[len(prefix):]):
+            return True
+    return False
 
 
 def assemble(inputs, output, signed_windows=None):

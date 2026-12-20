@@ -161,6 +161,84 @@ class Fixture(unittest.TestCase):
         return payload
 
 
+RESOURCE_FILES = {
+    "chart_dialogs.4dbase/Project/chart_dialogs.4DProject": b'{"compatibilityVersion":2100}\r\n',
+    "chart_dialogs.4dbase/Project/Sources/Forms/window/form.4DForm": b"{}\n",
+}
+
+
+class BundleResourceFixture(Fixture):
+    """A plugin declaring bundle_resources: committed files shipped in Contents/Resources."""
+
+    def setUp(self):
+        original = create_source
+
+        def with_resources(root, settings=CONFIG):
+            settings = {**settings, "bundle_resources": ["Internal Components"]}
+            plugins = original(root, settings)
+            for contents in (plugins / "get-icon.bundle/Contents", plugins / "get-icon/Contents",
+                             root / "get-icon/resources"):
+                base = contents if contents.name == "resources" else contents / "Resources"
+                for name, data in RESOURCE_FILES.items():
+                    target = base / "Internal Components" / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                if contents.name != "resources":
+                    # The cache 4D writes when the integration test opens the component.
+                    cache = base / "Internal Components/chart_dialogs.4dbase/Project/DerivedData"
+                    cache.mkdir()
+                    (cache / "formAttributes.json").write_bytes(b"{}")
+            return plugins
+
+        with patch(f"{__name__}.create_source", with_resources):
+            super().setUp()
+
+
+class BundleResourceTests(BundleResourceFixture):
+    KEY = "get-icon.bundle/Contents/Resources/Internal Components/"
+
+    def test_resources_staged_without_derived_data_and_roundtrip(self):
+        for platform in ("macos", "windows"):
+            files = package.read_json(self.inputs / platform / "manifest.json")["files"]
+            for name in RESOURCE_FILES:
+                self.assertIn(self.KEY + name, files)
+            self.assertFalse([key for key in files if "DerivedData" in key])
+        payload = self.assemble()
+        self.assertEqual((payload / self.KEY / next(iter(RESOURCE_FILES))).read_bytes(),
+                         next(iter(RESOURCE_FILES.values())))
+        package.inventory(payload, payload / "PROVENANCE.json")
+        package.verify(payload, payload / "PROVENANCE.json")
+
+    def test_missing_or_changed_resource_rejected(self):
+        bundle = self.plugins / "get-icon.bundle/Contents/Resources/Internal Components"
+        target = bundle / next(iter(RESOURCE_FILES))
+        target.write_bytes(b"edited after build")
+        with self.assertRaisesRegex(package.PackageError, "differs from clean source"):
+            package.stage("macos", self.inputs)
+        target.unlink()
+        with self.assertRaisesRegex(package.PackageError, "layout mismatch"):
+            package.stage("macos", self.inputs)
+
+    def test_undeclared_file_in_resource_rejected(self):
+        extra = self.plugins / "get-icon/Contents/Resources/Internal Components/extra.txt"
+        extra.write_bytes(b"not committed")
+        with self.assertRaisesRegex(package.PackageError, "layout mismatch"):
+            package.stage("windows", self.inputs)
+
+    def test_committed_derived_data_rejected(self):
+        cache = self.root / "get-icon/resources/Internal Components/x/Project/DerivedData/a.json"
+        cache.parent.mkdir(parents=True)
+        cache.write_bytes(b"{}")
+        with self.assertRaisesRegex(package.PackageError, "DerivedData"):
+            package.layouts()
+
+    def test_extra_resource_in_inputs_rejected_at_assembly(self):
+        extra = self.inputs / "windows/payload" / self.KEY / "extra.txt"
+        extra.write_bytes(b"extra")
+        with self.assertRaises(package.PackageError):
+            self.assemble()
+
+
 class PackageTests(Fixture):
     def central_fixture(self):
         source = self.inputs / "windows/payload" / package.layout()["win"]
@@ -348,6 +426,17 @@ class PackageTests(Fixture):
             with self.subTest(value=value):
                 package.write_json(path, {**CONFIG, "consumer_workflows": value})
                 with self.assertRaisesRegex(ValueError, "consumer_workflows"):
+                    package.config()
+
+    def test_bundle_resources_config_contract(self):
+        path = self.root / ".github/plugin-pipeline.json"
+        package.write_json(path, {**CONFIG, "bundle_resources": ["Internal Components", "dialogs"]})
+        self.assertEqual(package.config()["bundle_resources"], ["Internal Components", "dialogs"])
+        for value in (None, "dialogs", ["../escape"], ["a/b"], ["dialogs", "dialogs"],
+                      ["z", "a"], ["manifest.json"], [".hidden"], ["trailing."], [{}]):
+            with self.subTest(value=value):
+                package.write_json(path, {**CONFIG, "bundle_resources": value})
+                with self.assertRaisesRegex(package.PackageError, "bundle_resources"):
                     package.config()
 
     def test_binding_rejected(self):
