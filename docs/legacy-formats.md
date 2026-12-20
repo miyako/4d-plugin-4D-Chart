@@ -20,7 +20,7 @@ original 4D Chart. Documents and templates use the versioned JSON format describ
 | Situation | Result |
 |---|---|
 | `CT OPEN DOCUMENT` on a legacy binary file | Error 17 (wrong file type); the area is unchanged. |
-| `CT FIELD TO AREA` on a legacy BLOB or picture | Error 17 (wrong file type); the area is unchanged. |
+| `CT FIELD TO AREA` on a Picture field written by the legacy plugin | Not read as a chart: a picture 4D can convert replaces the area's objects as a plain picture. |
 | A legacy template `<area name>_` in the database folder | Not loaded (it is not a readable document); the area starts empty, as without a template. |
 | `CT SAVE DOCUMENT` with type `""` or `"4DCT"` | Writes the new JSON format, not the legacy one. |
 
@@ -38,6 +38,6 @@ For charts edited by hand and stored only as legacy documents:
 3. Save it with `CT SAVE DOCUMENT` or `CT AREA TO FIELD`, or as a template with File > Save as
    Template (1006).
 
-The migration guide (see [PLAN-LAUNCH.md](PLAN-LAUNCH.md)) will cover this with worked examples.
+The [migration guide](migration/README.md#legacy-documents-and-templates) covers this with worked examples.
 If legacy samples and a description of the format become available, an import tool outside the
 plugin (reading the old file and writing 4D code or the JSON format) remains possible.
