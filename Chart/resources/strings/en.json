@@ -13,6 +13,7 @@
  "cmd.1009": "Print",
  "cmd.1010": "Print Merge",
  "cmd.1012": "Go to Full Window",
+ "cmd.1012.return": "Return to Form",
  "cmd.1013": "Import",
  "cmd.1014": "Export selection as",
  "cmd.1015": "Export",

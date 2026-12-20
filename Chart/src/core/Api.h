@@ -36,6 +36,9 @@ class Registry {
 public:
     static Registry& shared();
     int32_t create(bool offscreen);
+    // A second reference to an existing area (the full window's view of a form area): CT
+    // commands on either reference act on the same document; destroying it leaves the area.
+    int32_t alias(int32_t id);
     std::shared_ptr<Area> get(int32_t id);
     bool destroy(int32_t id);
     // The default area (-1) holds settings applied to every new area.
@@ -132,6 +135,8 @@ MenuItem menuStatus(Area& area, int32_t command);
 constexpr int32_t kCommandPageSetup = 1008;
 // File > Save as Template: the document becomes the area's template (plugin layer, areas on a form).
 constexpr int32_t kCommandSaveTemplate = 1006;
+// File > Go to Full Window / Return to Form (plugin layer, areas on a form).
+constexpr int32_t kCommandFullWindow = 1012;
 constexpr int32_t kCommandPrint = 1009;
 
 // Text > Size > Other Size and Object > Line Width > Other Width: dialogs (editor panels) that

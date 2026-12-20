@@ -4,6 +4,7 @@
 #include "core/Strings.h"
 #include "ui/Editor.h"
 
+#include <algorithm>
 #include <vector>
 
 using namespace ct;
@@ -143,5 +144,45 @@ TEST(toolbar_wraps_when_labels_do_not_fit) {
         CHECK(narrow > oneRow);
         CHECK_EQ(settle(800), oneRow);
     }
+    api::Registry::shared().destroy(id);
+}
+
+TEST(button_mode_draws_a_titled_button) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    ObjectId rect = 0;
+    CHECK(api::drawRectangle(area->doc, Rect{20, 40, 120, 100}, 0, rect) == 0);
+    {
+        ui::Editor editor(area);
+        editor.setViewport(400, 300, 1);
+        auto normal = frame(editor);
+        editor.setButton("Sales", false);
+        auto button = frame(editor);
+        CHECK(button != normal);
+        // The face is white (light mode) and the title is dark: count both near the centre row.
+        auto at = [&](const std::vector<uint8_t>& px, int x, int y) { return px.data() + (size_t(y) * 400 + x) * 4; };
+        int dark = 0;
+        for (int x = 150; x < 250; ++x) {
+            for (int y = 140; y < 160; ++y) dark += at(button, x, y)[0] < 0x60;
+        }
+        CHECK(dark > 20);                    // the title's glyphs
+        CHECK(at(button, 20, 280)[1] == 0xFF);  // the face, away from the title
+        editor.setButton("Sales", true);
+        CHECK(at(frame(editor), 20, 280)[1] < 0xFF);  // held down: a darker face
+        editor.setButton("", false);
+        auto again = frame(editor);  // the document again (the page is white, not the face)
+        CHECK(std::equal(at(again, 20, 280), at(again, 20, 280) + 4, at(normal, 20, 280)));
+    }
+    api::Registry::shared().destroy(id);
+}
+
+TEST(registry_alias_shares_the_area) {
+    int32_t id = api::Registry::shared().create(false);
+    int32_t alias = api::Registry::shared().alias(id);
+    CHECK(alias != 0 && alias != id);
+    CHECK(api::Registry::shared().get(alias) == api::Registry::shared().get(id));
+    api::Registry::shared().destroy(alias);  // closing the full window keeps the form's area
+    CHECK(api::Registry::shared().get(id) != nullptr);
+    CHECK(api::Registry::shared().alias(alias) == 0);
     api::Registry::shared().destroy(id);
 }

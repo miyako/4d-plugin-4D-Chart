@@ -80,6 +80,11 @@ public:
     double panelNumber() const { return panel_.number; }
     void setPanelNumber(double value) { panel_.number = value; }
     int32_t closePanel(bool apply);
+    // Button mode: a small area on a form is drawn as a button with this title (empty: the
+    // document and the editor, as usual). pressed draws it held down.
+    void setButton(const std::string& title, bool pressed) { buttonTitle_ = title, buttonPressed_ = pressed; }
+    // The view in the Go to Full Window dialog: its File menu offers Return to Form.
+    void setFullWindow(bool fullWindow) { fullWindow_ = fullWindow; }
     // The interface language of this area (i18n::kEnglish...).
     int32_t language() const;
     // Height of the menu bar and tool rows above the document, points.
@@ -109,7 +114,10 @@ private:
     double scrollX_ = 0, scrollY_ = 0;
     bool dark_ = false, enterable_ = true, focused_ = false;
     int framesWanted_ = 2;
-    int toolRows_ = 1;  // tool and chart buttons wrap onto this many rows
+    int toolRows_ = 1;
+    bool fullWindow_ = false;
+    std::string buttonTitle_;
+    bool buttonPressed_ = false;  // tool and chart buttons wrap onto this many rows
 
     enum class Drag { None, Move, Resize, RubberBand, Create, Chrome } drag_ = Drag::None;
     Point dragStart_, dragLast_;

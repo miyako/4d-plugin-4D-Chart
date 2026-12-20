@@ -135,7 +135,7 @@ void Editor::runCommand(int32_t command) {
     // The host calls the CT ON MENU method, or carries out the commands that need system
     // dialogs or printing (Page Setup, Print) itself.
     if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint ||
-        command == api::kCommandSaveTemplate) {
+        command == api::kCommandSaveTemplate || command == api::kCommandFullWindow) {
         menuQueue_.push_back(command);
         return;
     }
@@ -623,6 +623,8 @@ void Editor::menuBar() {
         item(cmd(1001), 1001);
         item(cmd(api::kCommandSaveTemplate), api::kCommandSaveTemplate);
         ImGui::Separator();
+        item(fullWindow_ ? tr("cmd.1012.return") : cmd(api::kCommandFullWindow), api::kCommandFullWindow);
+        ImGui::Separator();
         item(dialog(api::kCommandPageSetup), api::kCommandPageSetup);
         item(dialog(api::kCommandPrint), api::kCommandPrint);
         ImGui::EndMenu();
@@ -897,6 +899,32 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
     std::unique_ptr<SkCanvas> canvas = SkCanvas::MakeRasterDirect(info, pixels, rowBytes);
     if (!canvas) return false;
     canvas->clear(dark_ ? SkColorSetRGB(0x2B, 0x2B, 0x2E) : SkColorSetRGB(0xE6, 0xE6, 0xE8));
+    if (!buttonTitle_.empty()) {
+        // Button mode: a push button filling the area (inset by 2 points), titled with the
+        // area's name; a click opens the full window.
+        Scene button;
+        DrawOp face;
+        face.kind = DrawOp::Kind::RoundRect;
+        face.rect = Rect{2, 2, std::max(3.0, width_ - 2), std::max(3.0, height_ - 2)};
+        face.radius = 6;
+        face.hasFill = true;
+        face.fill.color = dark_ ? (buttonPressed_ ? 0x5A5A5E : 0x48484C) : (buttonPressed_ ? 0xC8C8CC : 0xFFFFFF);
+        face.hasStroke = true;
+        face.stroke.color = dark_ ? 0x6A6A6E : 0xA8A8AC;
+        button.add(face);
+        DrawOp title;
+        title.kind = DrawOp::Kind::Text;
+        title.text = buttonTitle_;
+        title.textStyle.size = 13;
+        title.textStyle.color = dark_ ? 0xF2F2F2 : 0x1C1C1E;
+        title.anchor = Point{width_ / 2, height_ / 2};
+        title.hAlign = 1;
+        title.vAlign = 1;
+        button.add(title);
+        canvas->scale(SkScalar(scale_), SkScalar(scale_));
+        renderScene(button, canvas.get());
+        return true;
+    }
     double top = chromeHeight();
     canvas->save();
     canvas->scale(SkScalar(scale_), SkScalar(scale_));

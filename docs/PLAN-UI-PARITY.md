@@ -185,6 +185,18 @@ Tests:
 
 ### Phase 6: button mode and full window
 
+**Done, with a different host than planned below.** The full window is a 4D dialog, not a native
+window: the form `chart_window` of an internal component shipped in the bundle
+(`Resources/Internal Components/chart_dialogs.4dbase`, as AreaList Pro does), opened with
+`PA_OpenDialog` and run in a `PA_ModalDialog` loop. Its plugin area is a second reference to the
+same `api::Area` (`Registry::alias`), so both views edit one document and closing the window drops
+only the alias. Button mode opens it on the mouse press (4D does not send a mouse up for a posted
+click). Tests: `full_window_test` and `button_mode_test` (real 4D, `CT_FULLWINDOW_SELFTEST=1`), the
+native `button_mode_draws_a_titled_button` and `registry_alias_shares_the_area`. Not yet done: the
+save alert on closing (phase 4) and panels that don't fit opening in the full window.
+
+The original plan:
+
 - **The native window host:**
   - macOS: an `NSPanel` with a content view that renders through the existing `present` path and
     feeds mouse, key and IME events to a second `ui::Editor` on the same `api::Area`.

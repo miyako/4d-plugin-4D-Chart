@@ -291,6 +291,7 @@ void CT_DO_COMMAND(P p) {
         if (!onMainThread()) return reportError(kErrItemDisabled);
         return reportError(openAreaPanel(argL(p, 1), command));
     }
+    if (command == api::kCommandFullWindow) return reportError(goToFullWindow(argL(p, 1)));
     if (command == api::kCommandSaveTemplate) {
         if (!onMainThread()) return reportError(kErrItemDisabled);
         bool available = false;

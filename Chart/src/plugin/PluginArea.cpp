@@ -54,6 +54,11 @@ struct AreaView {
     bool buttonDown = false;  // a mouse-down was delivered and no mouse-up yet
     bool printing = false;    // 4D created this instance to print a form (fPrintingMode != 0)
     std::string name;         // the area's variable (or object) name: its template is "<name>_"
+    int32_t key = 0;          // its area reference (gViews key); the area's id unless an alias
+    bool fullWindow = false;  // the view in the Go to Full Window dialog
+    bool buttonPressed = false;  // button mode: the mouse is down on the button
+    bool openFullWindow = false;  // button mode: clicked; deliverEvents opens the full window
+    std::chrono::steady_clock::time_point openedAt = std::chrono::steady_clock::now();
     double mouseX = 0, mouseY = 0;
     AreaInput input;
     ~AreaView() { host::endTextInput(&input); }
@@ -111,6 +116,9 @@ void syncTextInput(AreaView& v) {
 }
 
 std::mutex gViewsMutex;
+int32_t gFullWindowSource = 0;  // set while the full window dialog opens: the area it shows
+PA_Dial4D gFullWindowDialog = nullptr;  // the open Go to Full Window dialog
+int32_t gFullWindowArea = 0;            // the area it shows
 std::map<int32_t, std::unique_ptr<AreaView>> gViews;
 
 PA_Event* rawEvent(PA_PluginParameters params) {
@@ -147,6 +155,11 @@ void deliverEvents(AreaView& v) {
     if (tracing() && !events.empty())
         std::fprintf(stderr, "CT deliver %zu events to '%s'\n", events.size(), method.c_str());
     for (int32_t e : events) callMethod(method, {v.area->id, e, -1, 0});
+    if (v.openFullWindow) {
+        v.openFullWindow = false;
+        reportError(goToFullWindow(v.key));
+        v.buttonPressed = false;
+    }
     for (int32_t c : menus) {
         if (!callMethod(menuMethod, {v.area->id, c})) {
             if (c == api::kCommandPrint) {
@@ -155,6 +168,10 @@ void deliverEvents(AreaView& v) {
             }
             if (c == api::kCommandPageSetup) {
                 reportError(pageSetupArea(v.area->id));
+                continue;
+            }
+            if (c == api::kCommandFullWindow) {
+                reportError(goToFullWindow(v.key));
                 continue;
             }
             if (c == api::kCommandSaveTemplate) {
@@ -205,6 +222,15 @@ void drawPlaceholder(PA_PluginParameters params, void* context, const PA_Rect& r
     (void)params;
 }
 
+// Button mode (CT SET ENTERABLE's third parameter 0, the default): an area on a form smaller than
+// 300 x 150 is shown as a button titled with the area's name, which opens the full window.
+// Called with the area locked or from the main thread (rect and settings are read).
+bool buttonMode(const AreaView& v) {
+    if (v.fullWindow || v.printing || v.area->doc.settings.buttonMode != 0) return false;
+    int w = v.rect.fRight - v.rect.fLeft, h = v.rect.fBottom - v.rect.fTop;
+    return w > 0 && h > 0 && (w < 300 || h < 150);
+}
+
 void update(PA_PluginParameters params, AreaView& v) {
     PA_Event* ev = rawEvent(params);
     void* context = reinterpret_cast<void*>(ev->fMessage);
@@ -234,6 +260,7 @@ void update(PA_PluginParameters params, AreaView& v) {
         v.editor->setViewport(w, h, scale);
         v.editor->setDarkMode(host::isDarkMode());
         v.editor->setEnterable(v.area->doc.settings.enterable != 0);
+        v.editor->setButton(buttonMode(v) ? v.name : std::string(), v.buttonPressed);
         v.editor->render(v.pixels.data(), pw, ph, rowBytes);
     }
     host::present(target, v.pixels.data(), pw, ph, rowBytes);
@@ -302,10 +329,17 @@ void areaEvent(PA_PluginParameters params) {
             // Form areas are initialized with eAE_InitAdvancedProperties; older hosts send
             // eAE_InitArea. 4D copies the reference into the area's form variable.
             if (viewFor(params)) return;
-            int32_t id = api::Registry::shared().create(false);
+            // The area of the Go to Full Window dialog shows the document of the area that opened it.
+            int32_t source = gFullWindowSource;
+            gFullWindowSource = 0;
+            int32_t id = source ? api::Registry::shared().alias(source) : 0;
+            if (!id) id = api::Registry::shared().create(false), source = 0;
             auto view = std::make_unique<AreaView>();
             view->area = api::Registry::shared().get(id);
+            view->key = id;
+            view->fullWindow = source != 0;
             view->editor = std::make_unique<ui::Editor>(view->area);
+            view->editor->setFullWindow(view->fullWindow);
             view->input.view = view.get();
             // The init event carries the area properties; read them directly, because
             // PA_GetPluginProperties also marks the event handled (fModifiers), which stops 4D
@@ -322,11 +356,12 @@ void areaEvent(PA_PluginParameters params) {
                 }
             }
             std::string name = view->name;
+            bool fullWindow = view->fullWindow;
             {
                 std::lock_guard<std::mutex> lock(gViewsMutex);
                 gViews[id] = std::move(view);
             }
-            if (loadTemplate(id, name) && tracing()) std::fprintf(stderr, "CT template '%s_' loaded\n", name.c_str());
+            if (!fullWindow && loadTemplate(id, name) && tracing()) std::fprintf(stderr, "CT template '%s_' loaded\n", name.c_str());
             return;
         }
         case eAE_DesignUpdate: {
@@ -382,7 +417,7 @@ void areaEvent(PA_PluginParameters params) {
     }
     switch (event) {
         case eAE_Deinit: {
-            int32_t id = v->area->id;
+            int32_t id = v->key;  // an alias only drops its own reference
             {
                 std::lock_guard<std::mutex> lock(gViewsMutex);
                 gViews.erase(id);
@@ -408,6 +443,14 @@ void areaEvent(PA_PluginParameters params) {
         case eAE_MouseDown: {
             ui::InputEvent e{ui::InputEvent::Type::MouseDown};
             local(e.x, e.y);
+            if (buttonMode(*v)) {
+                // 4D does not always follow with a mouse up (a posted click has none): the button
+                // acts on the press, drawn held down until the full window closes.
+                v->buttonPressed = true;
+                v->openFullWindow = true;
+                PA_RedrawArea(params, 1, nullptr);  // drawn pressed before the window opens
+                break;
+            }
             auto now = std::chrono::steady_clock::now();
             bool near = std::fabs(e.x - v->lastClickX) < 4 && std::fabs(e.y - v->lastClickY) < 4;
             v->clicks = (near && now - v->lastClick < std::chrono::milliseconds(450)) ? v->clicks + 1 : 1;
@@ -426,6 +469,7 @@ void areaEvent(PA_PluginParameters params) {
         case eAE_MouseUp: {
             ui::InputEvent e{ui::InputEvent::Type::MouseUp};
             local(e.x, e.y);
+            if (buttonMode(*v)) break;
             v->buttonDown = false;
             e.modifiers = modifiersOf(ev);
             send(*v, e);
@@ -532,6 +576,19 @@ void areaEvent(PA_PluginParameters params) {
             break;
         case eAE_Idle:
         case eAE_EndExecutionCycle:
+            // CT_FULLWINDOW_SELFTEST: the full window edits the shared document (a rectangle) and
+            // closes itself, so a real 4D test can check the round trip unattended.
+            if (v->fullWindow && std::getenv("CT_FULLWINDOW_SELFTEST") &&
+                std::chrono::steady_clock::now() - v->openedAt > std::chrono::milliseconds(1500)) {
+                {
+                    std::lock_guard<std::mutex> lock(v->area->mutex);
+                    ObjectId id = 0;
+                    api::drawRectangle(v->area->doc, Rect{40, 40, 140, 100}, 0, id);
+                }
+                v->openedAt = std::chrono::steady_clock::now() + std::chrono::hours(1);  // once
+                if (tracing()) std::fprintf(stderr, "CT full window selftest: drew, closing\n");
+                goToFullWindow(v->key);
+            }
             break;
         default:
             PA_DontTakeEvent(params);
@@ -555,6 +612,44 @@ void areaEvent(PA_PluginParameters params) {
         if (v->area->doc.revision() != v->area->shownRevision || v->editor->wantsFrames()) redraw = true;
     }
     if (redraw && event != eAE_Update) PA_RequestRedraw(params);
+}
+
+int32_t goToFullWindow(int32_t areaRef) {
+    if (!onMainThread()) return kErrItemDisabled;
+    std::string title;
+    {
+        std::lock_guard<std::mutex> lock(gViewsMutex);
+        auto it = gViews.find(areaRef);
+        if (it == gViews.end() || it->second->printing) return kErrItemDisabled;  // offscreen, or not shown
+        if (it->second->fullWindow) {
+            // Return to Form: close the dialog (as validated).
+            if (gFullWindowDialog) PA_Dial4DCancelValidate(gFullWindowDialog, 0);
+            return kOK;
+        }
+        title = it->second->name.empty() ? std::string("4D Chart") : it->second->name;
+    }
+    if (gFullWindowDialog) {
+        // One full window at a time; 1012 on the area it shows returns to the form.
+        if (areaRef != gFullWindowArea) return kErrItemDisabled;
+        PA_Dial4DCancelValidate(gFullWindowDialog, 0);
+        return kOK;
+    }
+    std::u16string form = u"chart_window", caption = utf16(title);
+    gFullWindowSource = areaRef;
+    PA_Dial4D dialog = PA_NewDialog();
+    dialog = PA_OpenDialog(dialog, reinterpret_cast<PA_Unichar*>(form.data()), reinterpret_cast<PA_Unichar*>(caption.data()), 1);
+    gFullWindowSource = 0;
+    if (tracing()) std::fprintf(stderr, "CT full window open dialog=%p err=%d\n", static_cast<void*>(dialog), int(PA_GetLastError()));
+    if (!dialog) return kErrItemDisabled;
+    gFullWindowDialog = dialog;
+    gFullWindowArea = areaRef;
+    PA_Unichar variable[256] = {0};
+    while (PA_ModalDialog(dialog, variable) == 0) {
+    }
+    PA_CloseDialog(dialog);
+    gFullWindowDialog = nullptr;
+    gFullWindowArea = 0;
+    return kOK;
 }
 
 std::string areaName(int32_t areaRef) {
