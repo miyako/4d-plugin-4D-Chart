@@ -14,12 +14,12 @@ Sources:
 
 ## Status
 
-- **Phase 1: in progress.**
+- **Phase 1: done.**
   - Done: the extension block (kept, validated, returned by GET only when set, kept across type
     changes), the palette (element 32), and [chart-extensions.md](chart-extensions.md).
-  - Done with phase 4: menu codes 12009–12011 and their strings in all five languages, validation
-    of the new type codes (31 unknown, 52 type option out of range, 29/30 data that doesn't fit).
-  - Still to do: menu codes 12012+ with phase 5.
+  - Done with phases 4 and 5: menu codes 12009–12014 and their strings in all five languages,
+    validation of the new type codes (31 unknown, 52 type option out of range, 29/30 data that
+    doesn't fit).
 
 - **Phase 2: done.** Options 21 and 23–29, parts 10 and 13, and gradient patterns 100–103.
   Leader lines (part 13) share one style per chart rather than one per category.
@@ -31,6 +31,11 @@ Sources:
   12009–12011. Too many series for a waterfall or stock chart is error 30 (too many series)
   rather than 29. Stock style 0 with 2 or 3 series draws as bars (a candlestick needs an open).
   `CT Get legend text` and `CT SET LEGEND TEXT` follow each type's legend items.
+
+- **Phase 5: done.** Histogram (12), box plot (13, part 12, one style per series) and heat map
+  (14), menu codes 12012–12014. Box plot quartiles use linear interpolation (`QUARTILE.INC`);
+  defaults are 1.5 × IQR whiskers with outliers shown. The heat map's legend is a five-step
+  colour scale, and its diverging scale takes series 2's colour for negative values.
 
 - **3D enhancements: accepted** (see [below](#3d-enhancements-accepted)).
   - Phase A: done. Depth order by column, rotation 0–360 with walls and labels following it,

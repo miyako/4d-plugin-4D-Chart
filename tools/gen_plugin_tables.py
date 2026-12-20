@@ -59,7 +59,7 @@ ADAPTED = {
     "CT SET CHART OPTIONS": "Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette, elements 33-39 are 3D options (lighting, perspective, column shapes, surface colours, smoothing, contours and floor map, floor shadow). Out-of-range extension values set error 52.",
     "CT GET CHART OPTIONS": "Returns the legacy length, or 40 elements when the extension block (21-40, docs/chart-extensions.md) is set.",
     "CT SET CHART FILL ATTRIBUTES": "Extension: pattern codes 100-103 are gradient fills (docs/chart-extensions.md).",
-    "CT SET CHART LINE ATTRIBUTES": "Extension: part types 10 (trend lines), 11 (waterfall connector lines) and 13 (pie leader lines) (docs/chart-extensions.md).",
+    "CT SET CHART LINE ATTRIBUTES": "Extension: part types 10 (trend lines), 11 (waterfall connector lines), 12 (box plot median and whiskers) and 13 (pie leader lines) (docs/chart-extensions.md).",
     "CT SET AXIS ATTRIBUTES": "Extension: axis 3 is the second values axis (docs/chart-extensions.md).",
     "CT GET AXIS ATTRIBUTES": "Extension: axis 3 is the second values axis (docs/chart-extensions.md).",
     "CT SET TITLE ATTRIBUTES": "Extension: axis 3 is the second values axis (docs/chart-extensions.md).",
