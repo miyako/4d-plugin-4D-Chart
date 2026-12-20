@@ -201,7 +201,10 @@ bundle's signature seal, and in a read-only install 4D stopped inside `PA_OpenDi
 `.4DZ` read-only, so the bundle now holds only
 `Resources/Internal Components/chart_dialogs.4dbase/Contents/chart_dialogs.4DZ`. The archive is
 interpreted (sources only): a compiled one also needs `Libraries/lib4d-<arch>` native code (4D
-refuses it on Apple Silicon without it), a second binary to sign. Sources live in
+refuses it on Apple Silicon without it), a second binary to sign. 4D treats a `.4DZ` as interpreted
+only if it has a `Project/Sources/Methods` folder, so the archive always carries one, empty here:
+the form's plugin area has no data source (a dynamic variable), so no declarations are needed,
+interpreted or compiled. Sources live in
 `Chart/dialogs/chart_dialogs.4dbase`; `tools/build_dialogs.py` packs them reproducibly and
 `--check` (Canonical checks) verifies the committed archive. Checked in real 4D 21.3: the full
 window and button mode tests pass with the bundle writable and read-only, nothing is written,

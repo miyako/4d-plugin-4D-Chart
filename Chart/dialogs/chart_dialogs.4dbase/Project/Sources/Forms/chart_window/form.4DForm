@@ -24,7 +24,6 @@
 					"sizingX": "grow",
 					"sizingY": "grow",
 					"pluginAreaKind": "%Chart",
-					"dataSource": "chartWindow",
 					"focusable": true,
 					"borderStyle": "none",
 					"events": [

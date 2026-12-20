@@ -12,6 +12,8 @@ plugin's signature seal, and in a read-only install it stops while opening the d
 Why interpreted (sources only): a compiled component also needs native code per architecture
 (4D refuses it on Apple Silicon without Libraries/lib4d-arm64.dylib), which would be a second
 binary to sign. The component holds forms only, so it needs no compiled code.
+A .4DZ counts as interpreted only if it has a Project/Sources/Methods folder, so the
+archive always has one, even when the component has no methods.
 
 The archive is reproducible: sorted entries, fixed timestamps and permissions, stored (no
 compression), so the committed bytes can be checked with --check.
@@ -38,6 +40,11 @@ def entries(project):
         if IGNORED & set(relative.parts):
             continue
         names.append((relative.as_posix() + ("/" if path.is_dir() else ""), path))
+    # 4D 21 opens a .4DZ without a Sources/Methods folder in compiled mode, and then refuses it
+    # ("not compiled for Apple Silicon"). Git keeps no empty folders: always add the entry.
+    methods = f"{project.name}/Sources/Methods/"
+    if methods not in {name for name, _ in names}:
+        names.append((methods, project / "Sources"))
     return sorted(names)
 
 
