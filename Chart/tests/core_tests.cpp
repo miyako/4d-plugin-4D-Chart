@@ -477,3 +477,51 @@ TEST(axis_label_attributes) {
     CHECK_EQ(back.objects[0].chart->axes[0].labelFrequency, -1);
     CHECK_EQ(back.objects[0].chart->axes[0].labelOrientation, 5);
 }
+
+TEST(chart_option_extension_block) {
+    Document d;
+    ObjectId id;
+    ChartData data;
+    data.categories = {"A", "B"};
+    data.series = {"S1", "S2", "S3"};
+    data.values = {1, 2, 3, 4, 5, 6};
+    CHECK_EQ(api::chartFromData(d, kColumn, 1, data, {}, id), kOK);
+    Object* o = nullptr;
+    CHECK_EQ(api::chartObject(d, id, o), kOK);
+    ChartSpec& c = *o->chart;
+    // Legacy arrays: legacy length in and out.
+    CHECK_EQ(c.setOptions({1, 2, 50, 10}), kOK);
+    CHECK(c.optionsForGet() == (std::vector<int32_t>{1, 2, 50, 10}));
+    // Element 32, palette 2 (colour-blind safe): kept, returned, applied to default colours.
+    c.series[1].fill.color = makeColor(0x12, 0x34, 0x56);  // set explicitly: stays
+    std::vector<int32_t> codes(32, 0);
+    codes[0] = 1;
+    codes[31] = 2;
+    CHECK_EQ(c.setOptions(codes), kOK);
+    CHECK_EQ(c.option(32, 0), 2);
+    CHECK_EQ(c.option(1, 0), 1);
+    CHECK_EQ(c.optionsForGet().size(), size_t(40));
+    CHECK_EQ(c.series[0].fill.color, ChartSpec::paletteColor(2, 0));
+    CHECK_EQ(c.series[0].line.color, ChartSpec::paletteColor(2, 0));
+    CHECK_EQ(c.series[1].fill.color, makeColor(0x12, 0x34, 0x56));
+    CHECK_EQ(c.series[2].fill.color, ChartSpec::paletteColor(2, 2));
+    // Out of range: error 52, nothing changes.
+    codes[31] = 9;
+    CHECK_EQ(c.setOptions(codes), int32_t(kErrNoAttribute));
+    CHECK_EQ(c.option(32, 0), 2);
+    // A legacy-length array leaves the extension block alone.
+    CHECK_EQ(c.setOptions({0, 0, 0, 30}), kOK);
+    CHECK_EQ(c.option(32, 0), 2);
+    // The block survives a type change; the legacy part takes the new type's defaults.
+    CHECK_EQ(api::changeChartType(d, id, kLine), kOK);
+    CHECK_EQ(o->chart->option(32, 0), 2);
+    CHECK_EQ(o->chart->optionsForGet().size(), size_t(40));
+    // Saved with the document; clearing the block brings back the legacy length.
+    Document back;
+    CHECK_EQ(back.deserialize(d.serialize()), kOK);
+    CHECK_EQ(back.objects[0].chart->option(32, 0), 2);
+    std::vector<int32_t> cleared(32, 0);
+    CHECK_EQ(o->chart->setOptions(cleared), kOK);
+    CHECK_EQ(o->chart->optionsForGet().size(), ChartSpec::defaultOptions(kLine).size());
+    CHECK_EQ(o->chart->series[0].fill.color, ChartSpec::paletteColor(0, 0));
+}

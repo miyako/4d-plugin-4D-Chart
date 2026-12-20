@@ -45,23 +45,96 @@ int32_t ChartSpec::option(size_t element, int32_t fallback) const {
     return options[element - 1];
 }
 
-void ChartSpec::setOptions(const std::vector<int32_t>& codes) {
-    std::vector<int32_t> defaults = defaultOptions(type);
-    for (size_t i = 0; i < defaults.size() && i < codes.size(); ++i) defaults[i] = codes[i];
-    options = defaults;
+namespace {
+
+// Range check for the extension elements implemented so far; the others are stored as given.
+bool validExtension(size_t element, int32_t value) {
+    if (element == ChartSpec::kOptionPalette) return value >= 0 && value < ChartSpec::kPaletteCount;
+    return true;
+}
+
+}  // namespace
+
+Color ChartSpec::paletteColor(int32_t palette, size_t index) {
+    static const Color palettes[kPaletteCount][10] = {
+        // 0: the plugin's default
+        {makeColor(0x1F, 0x6F, 0xB4), makeColor(0xE8, 0x7A, 0x1E), makeColor(0x2E, 0x9E, 0x47), makeColor(0xCF, 0x2E, 0x2E),
+         makeColor(0x8A, 0x5C, 0xB8), makeColor(0x8C, 0x56, 0x4B), makeColor(0xD9, 0x67, 0xB5), makeColor(0x7F, 0x7F, 0x7F),
+         makeColor(0xB5, 0xB8, 0x22), makeColor(0x17, 0xB0, 0xC4)},
+        // 1: the classic Macintosh 16-colour system palette, colours first
+        {makeColor(0xDD, 0x08, 0x06), makeColor(0x1F, 0xB7, 0x14), makeColor(0x00, 0x00, 0xD4), makeColor(0xFC, 0xF3, 0x05),
+         makeColor(0xF2, 0x08, 0x84), makeColor(0x02, 0xAB, 0xEA), makeColor(0xFF, 0x64, 0x03), makeColor(0x56, 0x2C, 0x05),
+         makeColor(0x00, 0x64, 0x11), makeColor(0x46, 0x00, 0xA5)},
+        // 2: colour-blind safe (Okabe & Ito), then two greys
+        {makeColor(0xE6, 0x9F, 0x00), makeColor(0x56, 0xB4, 0xE9), makeColor(0x00, 0x9E, 0x73), makeColor(0xF0, 0xE4, 0x42),
+         makeColor(0x00, 0x72, 0xB2), makeColor(0xD5, 0x5E, 0x00), makeColor(0xCC, 0x79, 0xA7), makeColor(0x00, 0x00, 0x00),
+         makeColor(0x80, 0x80, 0x80), makeColor(0xC0, 0xC0, 0xC0)},
+        // 3: greys, alternating dark and light for contrast between neighbours
+        {makeColor(0x33, 0x33, 0x33), makeColor(0x99, 0x99, 0x99), makeColor(0x66, 0x66, 0x66), makeColor(0xCC, 0xCC, 0xCC),
+         makeColor(0x4D, 0x4D, 0x4D), makeColor(0xB3, 0xB3, 0xB3), makeColor(0x1A, 0x1A, 0x1A), makeColor(0x80, 0x80, 0x80),
+         makeColor(0xE0, 0xE0, 0xE0), makeColor(0x5A, 0x5A, 0x5A)},
+        // 4: pastel (ColorBrewer Pastel1, then two more)
+        {makeColor(0xFB, 0xB4, 0xAE), makeColor(0xB3, 0xCD, 0xE3), makeColor(0xCC, 0xEB, 0xC5), makeColor(0xDE, 0xCB, 0xE4),
+         makeColor(0xFE, 0xD9, 0xA6), makeColor(0xFF, 0xFF, 0xCC), makeColor(0xE5, 0xD8, 0xBD), makeColor(0xFD, 0xDA, 0xEC),
+         makeColor(0xF2, 0xF2, 0xF2), makeColor(0xC6, 0xDB, 0xEF)},
+    };
+    int32_t p = palette >= 0 && palette < kPaletteCount ? palette : 0;
+    return palettes[p][index % 10];
+}
+
+int32_t ChartSpec::setOptions(const std::vector<int32_t>& codes) {
+    for (size_t e = kExtensionFirst; e <= kExtensionLast && e <= codes.size(); ++e)
+        if (!validExtension(e, codes[e - 1])) return kErrNoAttribute;
+    int32_t oldPalette = option(kOptionPalette, 0);
+    std::vector<int32_t> next = defaultOptions(type);
+    for (size_t i = 0; i < next.size() && i < codes.size(); ++i) next[i] = codes[i];
+    if (codes.size() >= kExtensionFirst) {
+        next.resize(kExtensionLast, 0);
+        for (size_t e = kExtensionFirst; e <= kExtensionLast && e <= codes.size(); ++e) next[e - 1] = codes[e - 1];
+    } else if (options.size() >= kExtensionFirst) {
+        // A legacy-length array leaves the extension block as it was.
+        next.resize(kExtensionLast, 0);
+        for (size_t e = kExtensionFirst; e <= kExtensionLast; ++e) next[e - 1] = options[e - 1];
+    }
+    options = next;
+    int32_t newPalette = option(kOptionPalette, 0);
+    if (newPalette != oldPalette) {
+        // Series still in the previous palette's colours take the new palette's; colours set
+        // explicitly (CT SET CHART FILL/LINE ATTRIBUTES) stay.
+        for (size_t i = 0; i < series.size(); ++i) {
+            Color before = paletteColor(oldPalette, i), after = paletteColor(newPalette, i);
+            if (series[i].fill.color == before) series[i].fill.color = after;
+            if (series[i].line.color == before) series[i].line.color = after;
+        }
+    }
+    return kOK;
+}
+
+std::vector<int32_t> ChartSpec::optionsForGet() const {
+    size_t legacy = defaultOptions(type).size();
+    bool extended = false;
+    for (size_t e = kExtensionFirst; e <= kExtensionLast && e <= options.size(); ++e)
+        if (options[e - 1] != 0) extended = true;
+    if (extended) return options;
+    return std::vector<int32_t>(options.begin(), options.begin() + std::min(legacy, options.size()));
+}
+
+void ChartSpec::resetOptions(int32_t newType) {
+    std::vector<int32_t> next = defaultOptions(newType);
+    if (options.size() >= kExtensionFirst) {
+        next.resize(kExtensionLast, 0);
+        for (size_t e = kExtensionFirst; e <= kExtensionLast; ++e) next[e - 1] = options[e - 1];
+    }
+    options = next;
 }
 
 void ChartSpec::ensureSeriesStyles() {
-    static const Color colors[] = {
-        makeColor(0x1F, 0x6F, 0xB4), makeColor(0xE8, 0x7A, 0x1E), makeColor(0x2E, 0x9E, 0x47),
-        makeColor(0xCF, 0x2E, 0x2E), makeColor(0x8A, 0x5C, 0xB8), makeColor(0x8C, 0x56, 0x4B),
-        makeColor(0xD9, 0x67, 0xB5), makeColor(0x7F, 0x7F, 0x7F), makeColor(0xB5, 0xB8, 0x22),
-        makeColor(0x17, 0xB0, 0xC4)};
     // Pie slices are categories, other charts color by series.
     size_t needed = size_t(std::max(data.seriesCount(), type == kPie ? data.categoryCount() : 0));
+    int32_t palette = option(kOptionPalette, 0);
     while (series.size() < needed) {
         SeriesStyle s;
-        Color c = colors[series.size() % 10];
+        Color c = paletteColor(palette, series.size());
         s.fill = {kPatternSolid, c};
         s.line = {kPatternSolid, c, 2};
         series.push_back(s);

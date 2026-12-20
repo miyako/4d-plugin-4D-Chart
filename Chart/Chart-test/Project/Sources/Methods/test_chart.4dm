@@ -132,6 +132,29 @@ CT SET CHART OPTIONS($area; $chart; $options)
 ARRAY INTEGER($check; 0)
 CT GET CHART OPTIONS($area; $chart; $check)
 ASSERT($check{4}=10)
+// Extension block (elements 21-40, docs/chart-extensions.md): element 32 is the colour palette.
+var $seriesColor; $palette2Color : Integer
+CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $seriesColor)
+ARRAY INTEGER($options; 32)
+$options{4}:=10
+$options{32}:=2  // colour-blind safe palette
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+CT GET CHART OPTIONS($area; $chart; $check)
+ASSERT(Size of array($check)=40)
+ASSERT($check{32}=2)
+ASSERT($check{4}=10)
+CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $palette2Color)
+ASSERT($palette2Color=CT RGB to color(0xE6*257; 0x9F*257; 0))  // first Okabe-Ito colour
+$options{32}:=9
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+$options{32}:=0  // back to the default palette and the legacy length
+CT SET CHART OPTIONS($area; $chart; $options)
+CT GET CHART OPTIONS($area; $chart; $check)
+ASSERT(Size of array($check)=4)
+CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $palette2Color)
+ASSERT($palette2Color=$seriesColor)
 
 // Pie explode, tips, coordinates, picture
 CT SET CHART TYPE($area; $chart; 6)

@@ -111,8 +111,8 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 92 | `CT GET 3D VIEW (area; object; rotation; elevation)` | `CT GET 3D VIEW(&L;&L;&8;&8)` | yes | exact |  |
 | 93 | `CT SET 3D VIEW (area; object; rotation; elevation)` | `CT SET 3D VIEW(&L;&L;&8;&8)` | yes | exact |  |
 | 94 | `CT GET CHART PART (area; object; partType; partSpecifics)` | `CT GET CHART PART(&L;&L;&L;&L)` | yes | exact |  |
-| 95 | `CT GET CHART OPTIONS (area; object; options)` | `CT GET CHART OPTIONS(&L;&L;&Y)` | yes | exact |  |
-| 96 | `CT SET CHART OPTIONS (area; object; options)` | `CT SET CHART OPTIONS(&L;&L;&Y)` | yes | exact |  |
+| 95 | `CT GET CHART OPTIONS (area; object; options)` | `CT GET CHART OPTIONS(&L;&L;&Y)` | yes | adapted | Returns the legacy length, or 40 elements when the extension block (21-40, docs/chart-extensions.md) is set. |
+| 96 | `CT SET CHART OPTIONS (area; object; options)` | `CT SET CHART OPTIONS(&L;&L;&Y)` | yes | adapted | Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette. Out-of-range extension values set error 52. |
 | 97 | `CT Get chart type (area; object) → Integer` | `CT Get chart type(&L;&L):L` | yes | exact |  |
 | 98 | `CT SET CHART TYPE (area; object; type)` | `CT SET CHART TYPE(&L;&L;&L)` | yes | exact |  |
 | 99 | `CT UPDATE CHART (area; object; displayAlert)` | `CT UPDATE CHART(&L;&L;&L)` | no | exact |  |

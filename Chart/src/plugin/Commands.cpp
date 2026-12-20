@@ -1466,7 +1466,7 @@ void CT_GET_CHART_PART(P p) {
 void CT_GET_CHART_OPTIONS(P p) {
     std::vector<int32_t> options;
     onChart(p, [&](Document&, Object& o) {
-        options = o.chart->options;
+        options = o.chart->optionsForGet();
         return kOK;
     });
     outIntegerArray(p, 3, options);
@@ -1477,10 +1477,7 @@ void CT_SET_CHART_OPTIONS(P p) {
     if (!argArray(p, 3, a) || a.kind != ArrayValues::Kind::Number) return reportError(kErrArrayType);
     std::vector<int32_t> codes;
     for (double v : a.numbers) codes.push_back(int32_t(v));
-    onChart(p, [&](Document&, Object& o) {
-        o.chart->setOptions(codes);
-        return kOK;
-    });
+    onChart(p, [&](Document&, Object& o) { return o.chart->setOptions(codes); });
 }
 
 void CT_Get_chart_type(P p) {
