@@ -16,7 +16,7 @@ of calls can be checked once with `.ok`.
 | `.ref` | The area reference the plugin's commands take. |
 | `.offscreen` | True for an area made by `new()` with no reference. |
 | `.errors` / `.ok` | Failed calls; `ok` is true when there are none. |
-| `.chart(type; data; size)` → `cs.Chart.Chart` | A chart from collections: `{categories: ["Q1"; "Q2"]; series: [{name: "North"; values: [3; 5]}]}`. `type` is a code or a name (see `cs.Chart.Type`); `size` 1 the default frame, 2 the area, 3 the document. Missing values: `Null`. |
+| `.chart(type; data; size)` → `cs.Chart.Chart` | A chart from collections: `{categories: ["Q1"; "Q2"]; series: [{name: "North"; values: [3; 5]}]}`. `type` is a code or a name (see `cs.Chart.Type`); `size` 1 (default) or 2 the default frame, 3 the document, as `CT Chart arrays`. A `Null` or missing value is drawn as 0. |
 | `.chartFromEntities(type; selection; category; values; series)` → `cs.Chart.Chart` | A chart from an ORDA entity selection: one category per distinct value of `category`, values summed; one series per attribute of `values` (a name or a collection), or one per distinct value of `series`. |
 | `.text(text; left; top; right; bottom)` → `cs.Chart.Shape` | A text object. |
 | `.rectangle(left; top; right; bottom; corner)`, `.oval(…)`, `.line(x1; y1; x2; y2; arrows)` → `cs.Chart.Shape` | Drawn objects; `arrows` 0 none, 1 start, 2 end, 3 both. |

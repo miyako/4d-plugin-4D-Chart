@@ -98,6 +98,10 @@ enum ChartType : int32_t {
     kPie = 6,
     kPolar = 7,
     kXY = 8,
+    // Extensions (docs/chart-extensions.md)
+    kBubble = 9,     // XY: series pairs of Y and bubble size
+    kWaterfall = 10, // one series of changes
+    kStock = 11,     // high-low, high-low-close or open-high-low-close series
     k3DColumn = 100,
     k3DLine = 101,
     k3DArea = 102,
@@ -107,6 +111,10 @@ enum ChartType : int32_t {
 };
 
 bool isValidChartType(int32_t type);
+struct ChartData;
+// Whether a chart's data fits its type's convention (docs/chart-extensions.md): kOK, or 29 (too few
+// series) or 30 (too many) for the extension types. Legacy types accept any data.
+int32_t checkChartData(int32_t type, const ChartData& data);
 inline bool is3D(int32_t type) { return type >= 100; }
 
 // Part types (Lang Ref "Part Type and Part Specifics Codes").
@@ -123,6 +131,7 @@ enum PartType : int32_t {
     kPartValueLabels = 9,
     // Extensions (docs/chart-extensions.md)
     kPartTrend = 10,   // trend lines, partSpecifics = series * 100
+    kPartConnector = 11,  // waterfall connector lines (one style per chart)
     kPartLeader = 13,  // pie label leader lines (one style per chart)
 };
 
@@ -233,6 +242,7 @@ struct ChartSpec {
     FillStyle plotFill{kPatternNone, kWhite};
     LineStyle plotLine{kPatternNone, kBlack, 1};
     LineStyle leaderLine{kPatternSolid, makeColor(0x80, 0x80, 0x80), 0.75};  // pie leader lines (option 29), part 13
+    LineStyle connectorLine{kPatternSolid, makeColor(0x80, 0x80, 0x80), 0.75};  // waterfall connectors, part 11
     std::array<FillStyle, 3> wallFills{FillStyle{kPatternSolid, makeColor(0xEE, 0xEE, 0xEE)},
                                        FillStyle{kPatternSolid, makeColor(0xDD, 0xDD, 0xDD)},
                                        FillStyle{kPatternSolid, makeColor(0xCC, 0xCC, 0xCC)}};
@@ -256,6 +266,13 @@ struct ChartSpec {
     static std::vector<int32_t> defaultOptions(int32_t type);
     static constexpr size_t kExtensionFirst = 21, kExtensionLast = 40;
     static constexpr size_t kOptionPalette = 32;  // default series colours (0-4)
+    static constexpr size_t kOption3DLighting = 33;  // 3D faces: 0 fixed shades, 1 lit by angle
+    static constexpr size_t kOption3DProjection = 34;     // 0 orthographic, 1 perspective
+    static constexpr size_t kOption3DShape = 35;          // 3D columns: 0 box, 1 cylinder, 2 cone, 3 pyramid
+    static constexpr size_t kOption3DSurfaceColors = 36;  // 0 legacy shades, 1 value bands of the palette
+    static constexpr size_t kOption3DSmoothing = 37;      // surface subdivision levels 0-3
+    static constexpr size_t kOption3DSurfaceExtras = 38;  // bits: 1 contours, 2 floor map, 4 colour scale
+    static constexpr size_t kOption3DShadow = 39;         // 0 none, 1 floor shadows
     static constexpr int32_t kPaletteCount = 5;
     static Color paletteColor(int32_t palette, size_t index);
     void ensureSeriesStyles();
@@ -410,6 +427,8 @@ public:
 
     // Undo / redo using whole-document snapshots.
     void checkpoint();
+    // Forgets the last checkpoint (an action that changed nothing after all).
+    void discardCheckpoint() { if (!undo_.empty()) undo_.pop_back(); }
     bool canUndo() const { return !undo_.empty(); }
     bool canRedo() const { return !redo_.empty(); }
     bool undo();

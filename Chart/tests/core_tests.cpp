@@ -538,7 +538,10 @@ ObjectId optionChart(Document& d, int32_t type, std::vector<double> values, int 
 }
 std::vector<int32_t> withOptions(std::initializer_list<std::pair<int, int32_t>> set) {
     std::vector<int32_t> codes(32, 0);
-    for (auto [e, v] : set) codes[size_t(e - 1)] = v;
+    for (auto [e, v] : set) {
+        if (size_t(e) > codes.size()) codes.resize(size_t(e), 0);
+        codes[size_t(e - 1)] = v;
+    }
     return codes;
 }
 std::vector<DrawOp> partOps(const Document& d, int32_t partType) {
@@ -830,4 +833,390 @@ TEST(styled_text_layout) {
     CHECK(lines[0].spans.size() == 2 && lines[0].spans[1].text == "BIG");
     CHECK(lines[0].height == m.lineHeight(big) && lines[1].height == m.lineHeight(base));
     CHECK(lines[0].start == 0 && lines[0].length == 9 && lines[0].next == 10 && lines[1].start == 10);
+}
+
+// --------------------------------------------------------------------------------------------
+// 3D charts
+
+namespace {
+ObjectId chart3D(Document& d, int32_t type, int nc, int ns) {
+    ChartData data;
+    for (int i = 0; i < nc; ++i) data.categories.push_back("C" + std::to_string(i + 1));
+    for (int s = 0; s < ns; ++s) data.series.push_back("S" + std::to_string(s + 1));
+    for (int s = 0; s < ns; ++s)
+        for (int i = 0; i < nc; ++i) data.values.push_back(double((s * 7 + i * 13) % 17 + 3));
+    ObjectId id = 0;
+    api::chartFromData(d, type, 1, data, {}, id);
+    return id;
+}
+std::vector<Point> opPoints(const DrawOp& op) {
+    std::vector<Point> pts;
+    for (const auto& c : op.path)
+        if (c.verb != PathCommand::Close) pts.push_back(c.p);
+    return pts;
+}
+// Separating axis test for convex polygons: the smallest overlap along any edge normal (<= 0
+// when they are apart or only touch).
+double screenOverlap(const std::vector<Point>& a, const std::vector<Point>& b) {
+    double least = 1e300;
+    for (const auto* poly : {&a, &b})
+        for (size_t i = 0; i < poly->size(); ++i) {
+            Point p = (*poly)[i], q = (*poly)[(i + 1) % poly->size()];
+            double nx = q.y - p.y, ny = p.x - q.x, len = std::hypot(nx, ny);
+            if (len < 1e-9) continue;
+            nx /= len, ny /= len;
+            double minA = 1e300, maxA = -1e300, minB = 1e300, maxB = -1e300;
+            for (Point v : a) minA = std::min(minA, v.x * nx + v.y * ny), maxA = std::max(maxA, v.x * nx + v.y * ny);
+            for (Point v : b) minB = std::min(minB, v.x * nx + v.y * ny), maxB = std::max(maxB, v.x * nx + v.y * ny);
+            least = std::min(least, std::min(maxA, maxB) - std::max(minA, minB));
+        }
+    return least;
+}
+const DrawOp* plotPart(const Scene& s, int32_t specifics) {
+    for (const auto& op : s.ops)
+        if (op.partType == kPartPlot && op.partSpecifics == specifics) return &op;
+    return nullptr;
+}
+}  // namespace
+
+// Columns are drawn back to front at every angle: whenever two columns overlap on screen, the
+// one drawn later is the nearer one. Which is nearer follows from the grid alone: columns in
+// different categories are separated by a plane x = constant, those in different series by
+// z = constant, and the one on the viewer's side of such a plane is in front. Each column is
+// found from its front face, mapped back onto the floor.
+TEST(depth_order_3d_columns_at_every_angle) {
+    EstimatingMeasurer m;
+    const int nc = 5, ns = 4;
+    int failures = 0, overlaps = 0;
+    for (double elevation : {5.0, 20.0, 45.0, 75.0})
+        for (double rotation = 0; rotation < 360; rotation += 7.5) {
+            Document d;
+            ObjectId id = chart3D(d, k3DColumn, nc, ns);
+            ChartSpec& c = *d.find(id)->chart;
+            c.rotation = rotation;
+            c.elevation = elevation;
+            c.options[2] = c.options[3] = 95;  // wide columns overlap their neighbours on screen
+            Scene s;
+            buildDocumentScene(d, s, m);
+            const DrawOp* floor = plotPart(s, 3);
+            CHECK(floor != nullptr);
+            if (!floor) return;
+            std::vector<Point> f = opPoints(*floor);
+            Point o = f[0], ex{f[1].x - o.x, f[1].y - o.y}, ez{f[3].x - o.x, f[3].y - o.y};
+            double det = ex.x * ez.y - ex.y * ez.x;
+            struct Column {
+                int s, i;
+                std::vector<std::vector<Point>> faces;
+            };
+            std::vector<Column> columns;
+            std::vector<const DrawOp*> series;
+            for (const auto& op : s.ops)
+                if (op.partType == kPartSeries) series.push_back(&op);
+            CHECK_EQ(series.size(), size_t(nc * ns * 3));  // front or back, one side, top
+            for (size_t k = 0; k + 2 < series.size(); k += 3) {
+                Column col{-1, -1, {}};
+                int sides = 0;
+                for (size_t j = k; j < k + 3; ++j) {
+                    col.faces.push_back(opPoints(*series[j]));
+                    sides |= 1 << (series[j]->partSpecifics % 100);
+                    CHECK_EQ(series[j]->partSpecifics / 100, series[k]->partSpecifics / 100);
+                    if (series[j]->partSpecifics % 100 != 1) continue;
+                    // The front face's two floor corners are its lowest on screen.
+                    std::vector<Point> q = col.faces.back();
+                    std::sort(q.begin(), q.end(), [](Point a, Point b) { return a.y > b.y; });
+                    Point mid{(q[0].x + q[1].x) / 2 - o.x, (q[0].y + q[1].y) / 2 - o.y};
+                    double u = (mid.x * ez.y - mid.y * ez.x) / det, v = (ex.x * mid.y - ex.y * mid.x) / det;
+                    col.i = int(std::floor(u * nc));
+                    col.s = int(std::floor(v * ns));
+                }
+                CHECK_EQ(sides, (1 << 1) | (1 << 3) | (1 << 4));
+                CHECK_EQ(col.s, series[k]->partSpecifics / 100 - 1);
+                columns.push_back(std::move(col));
+            }
+            double sr = std::sin(rotation * 3.14159265358979 / 180), cr = std::cos(rotation * 3.14159265358979 / 180);
+            for (size_t a = 0; a < columns.size(); ++a)
+                for (size_t b = a + 1; b < columns.size(); ++b) {
+                    double overlap = 0;
+                    for (const auto& fa : columns[a].faces)
+                        for (const auto& fb : columns[b].faces) overlap = std::max(overlap, screenOverlap(fa, fb));
+                    if (overlap < 0.5) continue;
+                    ++overlaps;
+                    // Drawn later, b must be nearer: in front across x and z, wherever separated.
+                    int di = columns[b].i - columns[a].i, ds = columns[b].s - columns[a].s;
+                    double byX = di * sr, byZ = -ds * cr;  // > 0: b on the viewer's side
+                    bool ok = (di == 0 || byX > -1e-9) && (ds == 0 || byZ > -1e-9) && (byX > 1e-9 || byZ > 1e-9);
+                    if (!ok && failures++ < 5)
+                        std::printf("  rotation %g elevation %g: column (%d,%d) drawn over (%d,%d)\n", rotation, elevation,
+                                    columns[b].s, columns[b].i, columns[a].s, columns[a].i);
+                }
+        }
+    CHECK_EQ(failures, 0);
+    CHECK(overlaps > 1000);  // the test does compare overlapping columns
+}
+
+TEST(rotation_0_to_360) {
+    EstimatingMeasurer m;
+    auto scene = [&](double rotation) {
+        Document d;
+        ObjectId id = chart3D(d, k3DColumn, 4, 3);
+        d.find(id)->chart->rotation = rotation;
+        Scene s;
+        buildDocumentScene(d, s, m);
+        return s;
+    };
+    auto same = [](const Scene& a, const Scene& b) {
+        if (a.ops.size() != b.ops.size()) return false;
+        for (size_t k = 0; k < a.ops.size(); ++k) {
+            std::vector<Point> p = opPoints(a.ops[k]), q = opPoints(b.ops[k]);
+            if (p.size() != q.size() || a.ops[k].partSpecifics != b.ops[k].partSpecifics) return false;
+            for (size_t j = 0; j < p.size(); ++j)
+                if (std::fabs(p[j].x - q[j].x) > 1e-6 || std::fabs(p[j].y - q[j].y) > 1e-6) return false;
+        }
+        return true;
+    };
+    CHECK(same(scene(0), scene(360)));
+    CHECK(same(scene(30), scene(390)));
+    CHECK(same(scene(330), scene(-30)));
+    CHECK(!same(scene(30), scene(210)));
+    // The walls stand on the far sides: the back wall's foot is the floor's far edge (z = D at
+    // 30 degrees, z = 0 at 210), the side wall's foot is x = 0 at 30 and x = W at 210.
+    auto foot = [](const Scene& s, int32_t wall, size_t a, size_t b) {
+        std::vector<Point> w = opPoints(*plotPart(s, wall)), f = opPoints(*plotPart(s, 3));
+        auto near = [](Point p, Point q) { return std::fabs(p.x - q.x) < 1e-6 && std::fabs(p.y - q.y) < 1e-6; };
+        auto has = [&](Point p) { return near(w[0], p) || near(w[1], p) || near(w[2], p) || near(w[3], p); };
+        return has(f[a]) && has(f[b]);
+    };
+    Scene s30 = scene(30), s210 = scene(210), s120 = scene(120);
+    CHECK(foot(s30, 1, 2, 3) && foot(s30, 2, 0, 3));
+    CHECK(foot(s210, 1, 0, 1) && foot(s210, 2, 1, 2));
+    // Value labels: left of the chart at 30 degrees, right of it at 120.
+    auto valueLabels = [](const Scene& s, int32_t align) {
+        int n = 0;
+        for (const auto& op : s.ops)
+            if (op.kind == DrawOp::Kind::Text && op.partType == kPartLabel && op.partSpecifics == 2) n += op.hAlign == align ? 1 : -1000;
+        return n > 0;
+    };
+    CHECK(valueLabels(s30, 2));
+    CHECK(valueLabels(s120, 0));
+    CHECK(valueLabels(s210, 2));
+}
+
+TEST(lighting_3d_option) {
+    EstimatingMeasurer m;
+    auto faceColors = [&](double rotation, bool lighting) {
+        Document d;
+        ObjectId id = chart3D(d, k3DColumn, 3, 2);
+        ChartSpec& c = *d.find(id)->chart;
+        c.rotation = rotation;
+        if (lighting) CHECK_EQ(c.setOptions(withOptions({{3, 70}, {4, 70}, {33, 1}})), kOK);
+        Scene s;
+        buildDocumentScene(d, s, m);
+        std::map<int32_t, Color> colors;  // side -> colour, series 1
+        for (const auto& op : s.ops)
+            if (op.partType == kPartSeries && op.partSpecifics / 100 == 1) colors[op.partSpecifics % 100] = op.fill.color;
+        return colors;
+    };
+    // Default: the legacy shades, at any rotation.
+    Color base = ChartSpec::paletteColor(0, 0);
+    auto scaled = [](Color c, double f) {
+        auto g = [f](int v) { return std::clamp(int(std::lround(v * f)), 0, 255); };
+        return makeColor(g(red(c)), g(green(c)), g(blue(c)));
+    };
+    auto tinted = [](Color c, double a) {
+        auto g = [a](int v) { return std::clamp(int(std::lround(v + (255 - v) * a)), 0, 255); };
+        return makeColor(g(red(c)), g(green(c)), g(blue(c)));
+    };
+    for (double r : {30.0, 150.0, 300.0}) {
+        auto legacy = faceColors(r, false);
+        CHECK_EQ(legacy[1], base);
+        CHECK_EQ(legacy[3], scaled(base, 0.72));
+        CHECK_EQ(legacy[4], tinted(base, 0.3));
+    }
+    // Option 33: shaded by the angle to the light, so the colours change as the chart turns.
+    auto lit30 = faceColors(30, true), lit80 = faceColors(80, true);
+    CHECK(lit30[1] != base && lit30[3] != scaled(base, 0.72));
+    CHECK(red(lit30[3]) + green(lit30[3]) + blue(lit30[3]) < red(lit30[1]) + green(lit30[1]) + blue(lit30[1]));
+    CHECK(lit30[1] != lit80[1]);
+    CHECK(lit30[3] != lit80[3]);
+    // Validated as the other extension elements: 0 or 1.
+    Document d;
+    ObjectId id = chart3D(d, k3DColumn, 3, 2);
+    CHECK_EQ(d.find(id)->chart->setOptions(withOptions({{33, 2}})), int32_t(kErrNoAttribute));
+}
+
+// In perspective (option 34) the order follows the eye, not the rotation alone: a column is in
+// front across a separating plane when the eye is on its side of it. Columns are found by their
+// faces' series and category.
+TEST(depth_order_3d_columns_in_perspective) {
+    EstimatingMeasurer m;
+    const int nc = 5, ns = 4;
+    const double kDeg = 3.14159265358979 / 180;
+    int failures = 0, overlaps = 0;
+    for (double elevation : {10.0, 30.0, 60.0})
+        for (double rotation = 0; rotation < 360; rotation += 15) {
+            Document d;
+            ObjectId id = chart3D(d, k3DColumn, nc, ns);
+            ChartSpec& c = *d.find(id)->chart;
+            c.rotation = rotation;
+            c.elevation = elevation;
+            std::vector<int32_t> codes = c.options;
+            codes[2] = codes[3] = 95;
+            codes.resize(40, 0);
+            codes[33] = 1;  // element 34: perspective
+            CHECK_EQ(c.setOptions(codes), kOK);
+            Scene s;
+            buildDocumentScene(d, s, m);
+            struct Column {
+                int s, i;
+                std::vector<std::vector<Point>> faces;
+            };
+            std::vector<Column> columns;
+            for (const auto& op : s.ops) {
+                if (op.partType != kPartSeries) continue;
+                int sr = op.partSpecifics / 100 - 1;
+                if (columns.empty() || columns.back().s != sr || columns.back().i != op.category) columns.push_back({sr, op.category, {}});
+                columns.back().faces.push_back(opPoints(op));
+            }
+            CHECK_EQ(columns.size(), size_t(nc * ns));  // each column's faces together
+            double W = nc, D = ns, H = nc * 0.75, diag = std::sqrt(W * W + H * H + D * D);
+            double sr = std::sin(rotation * kDeg), cr = std::cos(rotation * kDeg), ce = std::cos(elevation * kDeg);
+            double eyeX = W / 2 + sr * ce * 2.5 * diag, eyeZ = D / 2 - cr * ce * 2.5 * diag;
+            for (size_t a = 0; a < columns.size(); ++a)
+                for (size_t b = a + 1; b < columns.size(); ++b) {
+                    double overlap = 0;
+                    for (const auto& fa : columns[a].faces)
+                        for (const auto& fb : columns[b].faces) overlap = std::max(overlap, screenOverlap(fa, fb));
+                    if (overlap < 0.5) continue;
+                    ++overlaps;
+                    int ia = columns[a].i, ib = columns[b].i, sa = columns[a].s, sb = columns[b].s;
+                    // > 0: b on the eye's side of a plane between them
+                    double byX = ia == ib ? 0 : (ib > ia ? eyeX - (ia + 1) : (ia) - eyeX);
+                    double byZ = sa == sb ? 0 : (sb > sa ? eyeZ - (sa + 1) : (sa) - eyeZ);
+                    bool ok = (ia == ib || byX > 0) && (sa == sb || byZ > 0);
+                    if (!ok && failures++ < 5)
+                        std::printf("  perspective %g/%g: column (%d,%d) drawn over (%d,%d)\n", rotation, elevation, sb, ib, sa, ia);
+                }
+        }
+    CHECK_EQ(failures, 0);
+    CHECK(overlaps > 200);
+}
+
+TEST(options_3d_phase_b) {
+    EstimatingMeasurer m;
+    // Ranges of elements 34-39
+    {
+        Document d;
+        ObjectId id = chart3D(d, k3DColumn, 3, 2);
+        ChartSpec& c = *d.find(id)->chart;
+        for (auto [e, bad] : std::vector<std::pair<int, int32_t>>{{34, 2}, {35, 4}, {36, 2}, {37, 4}, {38, 8}, {39, 2}, {35, -1}})
+            CHECK_EQ(c.setOptions(withOptions({{3, 70}, {4, 70}, {e, bad}})), int32_t(kErrNoAttribute));
+        CHECK_EQ(c.setOptions(withOptions({{3, 70}, {4, 70}, {34, 1}, {35, 3}, {36, 1}, {37, 3}, {38, 7}, {39, 1}})), kOK);
+        CHECK_EQ(c.optionsForGet().size(), size_t(40));
+        CHECK_EQ(c.option(38, 0), 7);
+    }
+    auto sceneOf = [&](int32_t type, std::initializer_list<std::pair<int, int32_t>> opts, bool labels = false) {
+        Document d;
+        ObjectId id = chart3D(d, type, 4, 3);
+        ChartSpec& c = *d.find(id)->chart;
+        std::vector<int32_t> codes = c.options;
+        codes.resize(40, 0);
+        for (auto [e, v] : opts) codes[size_t(e - 1)] = v;
+        CHECK_EQ(c.setOptions(codes), kOK);
+        if (labels) c.values.position = 1;
+        Scene s;
+        buildDocumentScene(d, s, m);
+        return s;
+    };
+    auto count = [](const Scene& s, auto pred) { return std::count_if(s.ops.begin(), s.ops.end(), pred); };
+    auto series = [](const DrawOp& op) { return op.partType == kPartSeries; };
+    // Perspective changes the picture; the legacy projection is the default.
+    Scene ortho = sceneOf(k3DColumn, {}), persp = sceneOf(k3DColumn, {{34, 1}});
+    CHECK(opPoints(*plotPart(ortho, 3))[0].x != opPoints(*plotPart(persp, 3))[0].x ||
+          opPoints(*plotPart(ortho, 3))[1].y != opPoints(*plotPart(persp, 3))[1].y);
+    // Shapes: cylinders have a 32-sided top, cones no top, pyramids triangles only.
+    Scene cyl = sceneOf(k3DColumn, {{35, 1}}), cone = sceneOf(k3DColumn, {{35, 2}}), pyr = sceneOf(k3DColumn, {{35, 3}});
+    CHECK_EQ(count(cyl, [](const DrawOp& op) { return op.partType == kPartSeries && op.partSpecifics % 100 == 4 && opPoints(op).size() == 32; }), 12);
+    CHECK(count(cyl, series) > 12 * 8);
+    CHECK_EQ(count(cone, [](const DrawOp& op) { return op.partType == kPartSeries && op.partSpecifics % 100 == 4; }), 0);
+    CHECK(count(cone, series) > 12 * 8);
+    CHECK(count(pyr, series) >= 12 * 2);
+    CHECK_EQ(count(pyr, [](const DrawOp& op) { return op.partType == kPartSeries && opPoints(op).size() != 3; }), 0);
+    // Shadows: translucent, on the floor and inside it.
+    Scene shadow = sceneOf(k3DColumn, {{39, 1}});
+    std::vector<Point> floor = opPoints(*plotPart(shadow, 3));
+    auto insideFloor = [&](Point p) {
+        bool inside = false;
+        for (size_t i = 0, j = floor.size() - 1; i < floor.size(); j = i++)
+            if ((floor[i].y > p.y) != (floor[j].y > p.y) &&
+                p.x < (floor[j].x - floor[i].x) * (p.y - floor[i].y) / (floor[j].y - floor[i].y) + floor[i].x)
+                inside = !inside;
+        return inside;
+    };
+    int shadows = 0;
+    for (const auto& op : shadow.ops)
+        if (op.partType == kPartPlot && op.partSpecifics == 3 && op.opacity < 1) {
+            ++shadows;
+            Point c{0, 0};
+            for (Point p : opPoints(op)) c = {c.x + p.x, c.y + p.y};
+            c = {c.x / double(opPoints(op).size()), c.y / double(opPoints(op).size())};
+            CHECK(insideFloor(c));
+        }
+    CHECK(shadows > 0 && shadows <= 12);
+    CHECK_EQ(count(ortho, [](const DrawOp& op) { return op.opacity < 1; }), 0);
+    // Surfaces: bands in palette colours, contour lines, a floor map, a colour scale, smoothing.
+    Scene legacy = sceneOf(k3DSurface, {}), bands = sceneOf(k3DSurface, {{36, 1}, {38, 7}}), smooth = sceneOf(k3DSurface, {{37, 2}});
+    CHECK(count(bands, [](const DrawOp& op) {
+              return op.partType == kPartSeries && op.kind == DrawOp::Kind::Path && op.fill.color == ChartSpec::paletteColor(0, 1);
+          }) > 0);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartSeries && op.kind == DrawOp::Kind::Line; }) > 0);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartPlot && op.partSpecifics == 3; }) > 10);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartLegend && op.kind == DrawOp::Kind::Rect; }) >= 2);
+    CHECK_EQ(count(legacy, [](const DrawOp& op) { return op.partType == kPartPlot && op.partSpecifics == 3; }), 1);
+    CHECK(count(smooth, series) >= 16 * count(legacy, series));  // 4 x 4 cells, 2 triangles each
+    // Value labels: one per column, by its column.
+    Scene labelled = sceneOf(k3DColumn, {}, true);
+    CHECK_EQ(count(labelled, [](const DrawOp& op) { return op.partType == kPartValueLabels; }), 12);
+    CHECK_EQ(count(ortho, [](const DrawOp& op) { return op.partType == kPartValueLabels; }), 0);
+}
+
+// Tips on 3D charts: the hit test knows the category, and the tip shows the value.
+TEST(tips_on_3d_columns) {
+    EstimatingMeasurer m;
+    Document d;
+    ObjectId id = chart3D(d, k3DColumn, 4, 3);
+    const Object& o = *d.find(id);
+    Scene s;
+    buildDocumentScene(d, s, m);
+    int checked = 0;
+    for (const auto& op : s.ops) {
+        if (op.partType != kPartSeries || op.partSpecifics % 100 != 4) continue;
+        // The middle of a top face: a front column may cover it, so compare with the last face drawn there.
+        std::vector<Point> q = opPoints(op);
+        Point c{(q[0].x + q[2].x) / 2, (q[0].y + q[2].y) / 2};
+        const DrawOp* top = nullptr;
+        for (const auto& other : s.ops)
+            if (other.partType == kPartSeries && other.kind == DrawOp::Kind::Path && screenOverlap(opPoints(other), {c, {c.x + 0.1, c.y}, {c.x, c.y + 0.1}}) > 0)
+                top = &other;
+        int32_t pt = 0, ps = 0, category = -7;
+        CHECK(hitTestChart(o, c, m, pt, ps, &category));
+        CHECK(top != nullptr);
+        if (!top) continue;
+        CHECK_EQ(pt, kPartSeries);
+        // The face reported is the topmost one there, or a later one whose outline passes within
+        // the hit tolerance (3 points); either way its series and category belong together.
+        bool found = false;
+        for (const auto& other : s.ops)
+            if (other.partType == kPartSeries && other.partSpecifics == ps && other.category == category &&
+                screenOverlap(opPoints(other), {{c.x - 3, c.y - 3}, {c.x + 3, c.y - 3}, {c.x + 3, c.y + 3}, {c.x - 3, c.y + 3}}) > 0)
+                found = true;
+        CHECK(found);
+        if (ps == top->partSpecifics && category == top->category) ++checked;
+    }
+    CHECK(checked >= 8);
+    // "Series, Category: value", per the tips' contents (0 value, 1 percentage, 2 both).
+    ChartSpec c = *o.chart;
+    CHECK_EQ(chartTipText(c, 1, 2), std::string("S2, C3: ") + formatNumber(c.data.value(1, 2), ""));
+    c.tips.contents = 1;
+    CHECK(chartTipText(c, 0, 0).find('%') != std::string::npos);
+    CHECK_EQ(chartTipText(c, 0, -1), std::string("S1"));
 }

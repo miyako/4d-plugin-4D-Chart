@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+sys.platform = "darwin"
+sys.argv = sys.argv[1:]
+if sys.argv[0] == "-":
+    exec(compile(sys.stdin.read(), "<fixture stdin>", "exec"), {"__name__": "__main__"})
+else:
+    sys.path.insert(0, str(Path(sys.argv[0]).resolve().parent))
+    runpy.run_path(sys.argv[0], run_name="__main__")

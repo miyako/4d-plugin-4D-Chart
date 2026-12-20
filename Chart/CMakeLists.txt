@@ -74,7 +74,7 @@ option(CT_BUILD_PLUGIN "Build the interactive layer and the 4D plugin" ON)
 # --------------------------------------------------------------------------------------------
 # Native tests (no 4D runtime required).
 enable_testing()
-add_executable(chart_tests tests/core_tests.cpp tests/render_tests.cpp tests/test_main.cpp)
+add_executable(chart_tests tests/core_tests.cpp tests/chart_types_tests.cpp tests/render_tests.cpp tests/test_main.cpp)
 target_include_directories(chart_tests PRIVATE tests)
 target_link_libraries(chart_tests PRIVATE chart_render)
 add_test(NAME chart_tests COMMAND chart_tests WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
@@ -102,6 +102,10 @@ add_executable(editor_tests tests/editor_tests.cpp tests/test_main.cpp)
 target_include_directories(editor_tests PRIVATE tests)
 target_link_libraries(editor_tests PRIVATE chart_ui)
 add_test(NAME editor_tests COMMAND editor_tests WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+
+# Screenshots of the interactive editor for the user manual (tools/render_manual_images.py).
+add_executable(manual_screens tests/manual_screens.cpp)
+target_link_libraries(manual_screens PRIVATE chart_ui)
 
 # --------------------------------------------------------------------------------------------
 # 4D plugin

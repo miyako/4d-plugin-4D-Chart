@@ -1,0 +1,261 @@
+// Pulls the repository's documentation into the site before every build:
+//
+//   docs/manual/**             -> src/content/docs/docs/manual/**      (the user manual)
+//   docs/migration/**          -> src/content/docs/docs/migration/**   (the migration guide)
+//   docs/compatibility.md, chart-extensions.md, legacy-formats.md
+//                              -> src/content/docs/docs/reference/*
+//   Component/ChartKit/Documentation/Classes/*.md
+//                              -> src/content/docs/docs/chartkit/*
+//   Samples/ChartTutorial/README.md -> src/content/docs/docs/tutorial-project.md
+//   docs/brochure/4D-Chart-brochure.pdf -> public/downloads/4D-Chart-brochure.pdf
+//
+// A source that does not exist yet gets a placeholder page (or none, for the brochure), and
+// src/generated/site.json records what is available, so the navigation and the download buttons
+// show only what is there. Everything written here is ignored by Git (site/.gitignore).
+//
+// Markdown is copied as is, except: a title is taken from the first "# Heading" when there is no
+// frontmatter title (and that heading is removed, as Starlight prints the title), README.md
+// becomes the section's index page, and relative links are rewritten: to the site page for a
+// document the site carries, and to GitHub for anything else in the repository.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// CHART_REPO: read the documentation from another checkout (used to test the site with content).
+const repo = path.resolve(process.env.CHART_REPO || path.resolve(site, '..'));
+const content = path.join(site, 'src/content/docs');
+const generated = path.join(site, 'src/generated');
+const downloads = path.join(site, 'public/downloads');
+export const GITHUB = 'https://github.com/miyako/4d-plugin-4D-Chart';
+
+const rel = (p) => path.relative(repo, p).split(path.sep).join('/');
+const exists = (p) => fs.existsSync(p);
+const isDir = (p) => exists(p) && fs.statSync(p).isDirectory();
+
+function walk(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+// Starlight's default ids: the path without extension, slugified per segment.
+function slugSegment(s) {
+  return s
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+function pageId(destRel) {
+  const noExt = destRel.replace(/\.(md|mdx)$/i, '');
+  const segs = noExt.split('/').map(slugSegment);
+  if (segs[segs.length - 1] === 'index') segs.pop();
+  return segs.join('/');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sources
+
+const sections = [
+  { key: 'manual', title: 'User manual', from: 'docs/manual', to: 'docs/manual' },
+  { key: 'migration', title: 'Migration guide', from: 'docs/migration', to: 'docs/migration' },
+];
+const singles = [
+  { key: 'compatibility', from: 'docs/compatibility.md', to: 'docs/reference/compatibility.md', order: 1 },
+  { key: 'extensions', from: 'docs/chart-extensions.md', to: 'docs/reference/chart-extensions.md', order: 2 },
+  { key: 'legacy-formats', from: 'docs/legacy-formats.md', to: 'docs/reference/legacy-formats.md', order: 3 },
+  { key: 'tutorial-readme', from: 'Samples/ChartTutorial/README.md', to: 'docs/tutorial-project.md', order: 1 },
+];
+const classesDir = 'Component/ChartKit/Documentation/Classes';
+const classOrder = ['Area', 'Chart', 'Shape', 'Type', 'Style'];
+const brochure = 'docs/brochure/4D-Chart-brochure.pdf';
+const tutorialDir = 'Samples/ChartTutorial';
+
+// Output folders owned by this script (cleaned on every run).
+const owned = ['docs/manual', 'docs/migration', 'docs/reference', 'docs/chartkit', 'docs/tutorial-project.md'];
+for (const o of owned) fs.rmSync(path.join(content, o), { recursive: true, force: true });
+fs.rmSync(downloads, { recursive: true, force: true });
+fs.mkdirSync(generated, { recursive: true });
+
+// Every file to copy: [absolute source, destination relative to src/content/docs, extra frontmatter]
+const files = [];
+const available = {};
+
+for (const s of sections) {
+  const src = path.join(repo, s.from);
+  const md = isDir(src) ? walk(src).filter((f) => /\.md$/i.test(f)) : [];
+  available[s.key] = md.length > 0;
+  if (!available[s.key]) continue;
+  const hasIndex = md.some((f) => /^(readme|index)\.md$/i.test(path.relative(src, f)));
+  for (const f of walk(src)) {
+    let r = path.relative(src, f).split(path.sep).join('/');
+    if (/(^|\/)readme\.md$/i.test(r)) r = r.replace(/readme\.md$/i, 'index.md');
+    files.push([f, `${s.to}/${r}`, {}]);
+  }
+  if (!hasIndex) available[`${s.key}NoIndex`] = true;
+}
+for (const s of singles) {
+  const src = path.join(repo, s.from);
+  available[s.key] = exists(src);
+  if (available[s.key]) files.push([src, s.to, { sidebar: { order: s.order } }]);
+}
+{
+  const src = path.join(repo, classesDir);
+  available.chartkitClasses = isDir(src);
+  if (available.chartkitClasses) {
+    for (const f of walk(src).filter((f) => /\.md$/i.test(f))) {
+      const name = path.basename(f, '.md');
+      const order = classOrder.indexOf(name);
+      files.push([f, `docs/chartkit/${name.toLowerCase()}.md`, { sidebar: { order: order < 0 ? 99 : order + 1 } }]);
+    }
+  }
+}
+available.tutorial = isDir(path.join(repo, tutorialDir));
+available.brochure = exists(path.join(repo, brochure));
+
+// Map of repository path -> site page id, for link rewriting.
+const pageOf = new Map();
+for (const [src, dest] of files) if (/\.md$/i.test(src)) pageOf.set(rel(src), pageId(dest));
+
+// ---------------------------------------------------------------------------------------------
+// Markdown transform
+
+function splitFrontmatter(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  return m ? { fm: m[1], body: text.slice(m[0].length) } : { fm: null, body: text };
+}
+
+const yamlString = (s) => JSON.stringify(s);
+
+function rewriteTarget(target, srcFile, fromId) {
+  if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target)) return target; // absolute URL, anchor
+  const [pathPart, hash = ''] = target.split('#');
+  const clean = decodeURI(pathPart.split('?')[0]);
+  if (!clean) return target;
+  const resolved = clean.startsWith('/')
+    ? path.join(repo, clean)
+    : path.resolve(path.dirname(srcFile), clean);
+  const r = rel(resolved);
+  if (r.startsWith('..')) return target;
+  const anchor = hash ? `#${hash}` : '';
+  if (pageOf.has(r)) {
+    // A relative URL between pages: works under any base path.
+    const fromDir = `/${fromId}/`.replace(/\/+$/, '/');
+    const toDir = `/${pageOf.get(r)}/`.replace(/\/+/g, '/');
+    let u = path.posix.relative(fromDir, toDir);
+    u = u ? `${u}/` : './';
+    return u + anchor;
+  }
+  // Assets copied with the section keep their relative path.
+  const copied = files.find(([s]) => s === resolved);
+  if (copied && !/\.md$/i.test(resolved)) return target;
+  const kind = isDir(resolved) ? 'tree' : 'blob';
+  return `${GITHUB}/${kind}/main/${r}${anchor}`;
+}
+
+function rewriteLinks(body, srcFile, fromId) {
+  let inFence = false;
+  return body
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      if (inFence) return line;
+      return line
+        .replace(/(!?\[[^\]]*\]\()(<[^>]+>|[^)\s]+)((?:\s+"[^"]*")?\))/g, (m, a, t, b) => {
+          const bare = t.startsWith('<') ? t.slice(1, -1) : t;
+          return a + rewriteTarget(bare, srcFile, fromId) + b;
+        })
+        .replace(/^(\s*\[[^\]]+\]:\s*)(\S+)/, (m, a, t) => a + rewriteTarget(t, srcFile, fromId))
+        .replace(/(<(?:img|a)\b[^>]*?\s(?:src|href)=")([^"]+)(")/g, (m, a, t, b) => a + rewriteTarget(t, srcFile, fromId) + b);
+    })
+    .join('\n');
+}
+
+function transform(srcFile, dest, extra) {
+  const text = fs.readFileSync(srcFile, 'utf8');
+  let { fm, body } = splitFrontmatter(text);
+  const lines = fm ? fm.split('\n') : [];
+  if (!lines.some((l) => /^title\s*:/.test(l))) {
+    const h1 = /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(body);
+    let title = h1 ? h1[1] : path.basename(srcFile, '.md').replace(/^\d+[-_ ]*/, '').replace(/[-_]/g, ' ');
+    if (h1) body = body.slice(0, h1.index) + body.slice(h1.index + h1[0].length).replace(/^\s*\n/, '');
+    lines.unshift(`title: ${yamlString(title.replace(/`/g, ''))}`);
+  }
+  if (extra.sidebar && !lines.some((l) => /^sidebar\s*:/.test(l))) {
+    lines.push(`sidebar:\n  order: ${extra.sidebar.order}`);
+  }
+  if (!lines.some((l) => /^sidebar\s*:/.test(l)) && /(^|\/)index\.md$/.test(dest)) {
+    lines.push('sidebar:\n  order: 0\n  label: Overview');  // a section's landing page comes first
+  }
+  if (!lines.some((l) => /^sidebar\s*:/.test(l))) {
+    const m = /^(\d+)[-_ ]/.exec(path.basename(srcFile));
+    if (m) lines.push(`sidebar:\n  order: ${Number(m[1])}`);
+  }
+  lines.push(`editUrl: ${yamlString(`${GITHUB}/edit/main/${rel(srcFile)}`)}`);
+  body = rewriteLinks(body, srcFile, pageId(dest));
+  return `---\n${lines.join('\n')}\n---\n\n${body}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Write
+
+let count = 0;
+for (const [src, dest, extra] of files) {
+  const out = path.join(content, dest);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  if (/\.md$/i.test(src)) fs.writeFileSync(out, transform(src, dest, extra));
+  else fs.copyFileSync(src, out);
+  count++;
+}
+
+function placeholder(dest, title, body) {
+  const out = path.join(content, dest);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, `---\ntitle: ${yamlString(title)}\nsidebar:\n  order: 0\n  label: Overview\neditUrl: false\npagefind: false\n---\n\n${body}\n`);
+}
+
+for (const s of sections) {
+  if (!available[s.key]) {
+    placeholder(`${s.to}/index.md`, s.title,
+      `:::note[In preparation]\nThe ${s.title.toLowerCase()} is being written. It will appear here, generated from ` +
+      `[\`${s.from}/\`](${GITHUB}/tree/main/${s.from}) in the repository, once it is merged.\n:::`);
+  } else if (available[`${s.key}NoIndex`]) {
+    const pages = files.filter(([src, d]) => d.startsWith(`${s.to}/`) && /\.md$/i.test(src));
+    const links = pages
+      .map(([src, d]) => `- [${transform(src, d, {}).match(/^title: (.*)$/m)[1].replace(/^"|"$/g, '')}](./${pageId(d).slice(s.to.length + 1)}/)`)
+      .join('\n');
+    placeholder(`${s.to}/index.md`, s.title, links);
+  }
+}
+if (available.brochure) {
+  fs.mkdirSync(downloads, { recursive: true });
+  fs.copyFileSync(path.join(repo, brochure), path.join(downloads, '4D-Chart-brochure.pdf'));
+}
+
+const version = fs.readFileSync(path.join(repo, 'VERSION'), 'utf8').trim();
+const galleryFile = path.join(site, 'public/gallery/gallery.json');
+const gallery = exists(galleryFile) ? JSON.parse(fs.readFileSync(galleryFile, 'utf8')) : [];
+const brochureBytes = available.brochure ? fs.statSync(path.join(repo, brochure)).size : 0;
+const data = {
+  version,
+  github: GITHUB,
+  release: `${GITHUB}/releases/tag/v${version}`,
+  available,
+  brochureSize: brochureBytes,
+  gallery,
+};
+fs.writeFileSync(path.join(generated, 'site.json'), JSON.stringify(data, null, 2) + '\n');
+
+const flags = Object.entries(available)
+  .filter(([k]) => !k.endsWith('NoIndex'))
+  .map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`)
+  .join(', ');
+console.log(`sync-content: ${count} files; ${flags}`);

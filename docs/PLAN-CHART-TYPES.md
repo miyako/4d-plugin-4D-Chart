@@ -17,15 +17,27 @@ Sources:
 - **Phase 1: in progress.**
   - Done: the extension block (kept, validated, returned by GET only when set, kept across type
     changes), the palette (element 32), and [chart-extensions.md](chart-extensions.md).
-  - Still to do: menu codes 12009+ and their strings, which come with the new types (phases 4–5)
-    so that no menu offers a type that doesn't exist yet. Validation of the new type codes, for
-    the same reason.
+  - Done with phase 4: menu codes 12009–12011 and their strings in all five languages, validation
+    of the new type codes (31 unknown, 52 type option out of range, 29/30 data that doesn't fit).
+  - Still to do: menu codes 12012+ with phase 5.
 
 - **Phase 2: done.** Options 21 and 23–29, parts 10 and 13, and gradient patterns 100–103.
   Leader lines (part 13) share one style per chart rather than one per category.
 
 - **Phase 3: done.** Option 22, axis code 3 across the axis, label, title and grid commands,
   options 30 (series on the second axis) and 31 (combination column and line charts).
+
+- **Phase 4: done.** Bubble (9), waterfall (10, connector part 11) and stock (11), menu codes
+  12009–12011. Too many series for a waterfall or stock chart is error 30 (too many series)
+  rather than 29. Stock style 0 with 2 or 3 series draws as bars (a candlestick needs an open).
+  `CT Get legend text` and `CT SET LEGEND TEXT` follow each type's legend items.
+
+- **3D enhancements: accepted** (see [below](#3d-enhancements-accepted)).
+  - Phase A: done. Depth order by column, rotation 0–360 with walls and labels following it,
+    lighting (option 33).
+  - Phase B: done. Drag to rotate (Option/Alt-drag), surface charts (options 36-38),
+    perspective (34), column shapes (35), value labels and tips on 3D charts, seamless faces
+    and floor shadows (39).
 
 ## What the legacy API already has
 
@@ -164,9 +176,11 @@ notes, and editor menu entries.
 Phases 2–5 each depend only on phase 1, and they touch mostly separate layout functions. Phase 6
 follows UI parity phase 3.
 
-### Proposed: 3D enhancements (not yet agreed)
+### 3D enhancements (accepted)
 
-The 3D types (100–105) use an orthographic projection with rotation and elevation clamped to
+Proposed after phase 3 and accepted; done in two PRs, phase A (items 1–3) and phase B (the rest).
+
+Before this work, the 3D types (100–105) used an orthographic projection with rotation and elevation clamped to
 0–90°, fixed side and top shades, and one painter's sort of all faces by their average depth.
 
 1. **Correct depth order.** Sorting single faces by average depth draws some faces of neighbouring
@@ -185,9 +199,23 @@ The 3D types (100–105) use an orthographic projection with rotation and elevat
 8. **Details.** Value labels and tips on 3D columns; hairline seams between adjacent faces
    removed; optional floor shadow and wall transparency.
 
-New settings would go in the extension block (elements 33 and up), like phases 2–3: none needs a
-new command. Suggested order: 1, 2 and 3 (correctness and the look most charts get), then 7, then
-5, then 4 and 6.
+New settings go in the extension block, like phases 2–3: none needs a new command.
+
+| Element | Meaning | Values | Phase |
+|---|---|---|---|
+| 33 | Lighting | 0 fixed shades (legacy), 1 Lambert shading from a light fixed to the view | A |
+| 34 | Projection | 0 orthographic (legacy), 1 perspective | B |
+| 35 | Column shape (3D column) | 0 box, 1 cylinder, 2 cone, 3 pyramid | B |
+| 36 | Surface colours | 0 legacy shades of series 1, 1 by value in bands of the palette | B |
+| 37 | Surface smoothing | 0 none, 1–3 subdivision levels | B |
+| 38 | Surface extras (bit mask) | 1 contour lines, 2 floor projection, 4 colour-scale legend | B |
+| 39 | Floor shadow | 0 none, 1 shadow under columns | B |
+
+Rotation 0–360 is accepted by `CT SET 3D VIEW` itself (error 66 above 360, as before above 90).
+Interactive rotation (7) needs no element: it changes the 3D view, one undo step per drag.
+Value labels, tips and seamless faces (8) need none either; wall transparency stays out.
+
+Order: 1, 2 and 3 (correctness and the look most charts get), then 7, then 5, then 4 and 6.
 
 ## Tests
 

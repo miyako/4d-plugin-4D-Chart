@@ -1,0 +1,1 @@
+# synthetic offline helper fixture

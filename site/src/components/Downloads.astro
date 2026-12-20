@@ -1,0 +1,41 @@
+---
+// The download options: the release, the brochure (when docs/brochure has it) and the tutorial.
+import Icon from './Icon.astro';
+import { href } from './url';
+import data from '../generated/site.json';
+const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
+const tutorial = `${data.github}/tree/main/Samples/ChartTutorial`;
+---
+<div class="ct-grid">
+  <a class="ct-card" href={data.release}>
+    <span class="ct-icon"><Icon name="download" /></span>
+    <h3>4D Chart {data.version}</h3>
+    <p>The plugin and the compiled ChartKit component, as a ZIP or a DMG, with SHA-256 checksums and provenance.</p>
+  </a>
+  {data.available.brochure ? (
+    <a class="ct-card" href={href('downloads/4D-Chart-brochure.pdf')} download>
+      <span class="ct-icon"><Icon name="file" /></span>
+      <h3>Product brochure</h3>
+      <p>Features, gallery and requirements on a few pages. PDF, {mb(data.brochureSize)}.</p>
+    </a>
+  ) : (
+    <div class="ct-card" aria-disabled="true">
+      <span class="ct-icon"><Icon name="file" /></span>
+      <h3>Product brochure</h3>
+      <p>Coming soon: a printable PDF of features, gallery and requirements.</p>
+    </div>
+  )}
+  {data.available.tutorial ? (
+    <a class="ct-card" href={tutorial}>
+      <span class="ct-icon"><Icon name="compass" /></span>
+      <h3>Tutorial project</h3>
+      <p>A 4D project of lessons, each with a live chart and its code, from <code>Samples/ChartTutorial</code>.</p>
+    </a>
+  ) : (
+    <a class="ct-card" href={href('tutorial/')}>
+      <span class="ct-icon"><Icon name="compass" /></span>
+      <h3>Tutorial project</h3>
+      <p>Lessons from a first column chart to dashboards. In preparation.</p>
+    </a>
+  )}
+</div>

@@ -121,6 +121,66 @@ CT SET 3D VIEW($area; $chart; 45; 30)
 CT GET 3D VIEW($area; $chart; $rot; $elev)
 ASSERT($rot=45)
 ASSERT($elev=30)
+// Rotation 0-360 (an extension of the legacy 0-90); elevation stays 0-90.
+CT SET 3D VIEW($area; $chart; 250; 60)
+ASSERT(CT Error=0)
+CT GET 3D VIEW($area; $chart; $rot; $elev)
+ASSERT(($rot=250) & ($elev=60))
+CT SET 3D VIEW($area; $chart; 361; 60)
+ASSERT(CT Error=66)
+CT SET 3D VIEW($area; $chart; 90; 91)
+ASSERT(CT Error=66)
+CT GET 3D VIEW($area; $chart; $rot; $elev)
+ASSERT(($rot=250) & ($elev=60))
+CT SET 3D VIEW($area; $chart; 45; 30)
+// Element 33: 3D lighting (0 legacy shades, 1 lit by angle)
+ARRAY INTEGER($options; 0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=5)
+ARRAY INTEGER($options; 33)
+$options{33}:=1
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+ARRAY INTEGER($options; 0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT((Size of array($options)=40) & ($options{33}=1) & ($options{3}=70))
+$options{33}:=2
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+// Elements 34-39: perspective, column shape, surface colours, smoothing, surface extras, shadow
+$options{33}:=0
+$options{34}:=1
+$options{35}:=1
+$options{36}:=1
+$options{37}:=3
+$options{38}:=7
+$options{39}:=1
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+ARRAY INTEGER($check; 0)
+CT GET CHART OPTIONS($area; $chart; $check)
+ASSERT(($check{34}=1) & ($check{35}=1) & ($check{36}=1) & ($check{37}=3) & ($check{38}=7) & ($check{39}=1))
+var $shot : Picture
+var $i : Integer
+$shot:=CT Area to picture($area; -2)  // lays out with every option set
+ASSERT(Picture size($shot)>0)
+CT SET CHART TYPE($area; $chart; 103)
+$shot:=CT Area to picture($area; -2)
+ASSERT(Picture size($shot)>0)
+CT SET CHART TYPE($area; $chart; 100)
+$options{35}:=4
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+$options{35}:=1
+$options{38}:=8
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+For ($i; 34; 39)
+	$options{$i}:=0
+End for 
+CT SET CHART OPTIONS($area; $chart; $options)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=5)
 
 // Options
 ARRAY INTEGER($options; 0)

@@ -1,9 +1,9 @@
 // Colours and fonts as the plugin's commands take them: cs.Chart.Style.me.color("#1F6FB4").
 shared singleton Class constructor
 	
-// A 4D Chart colour from "#RRGGBB", an object {red; green; blue} (0-255; CT RGB to color takes
-// 16-bit components, so each is scaled by 257), a palette index
-// object {index} (1-256), or a colour value already made by CT RGB to color.
+// A 4D Chart colour from "#RRGGBB", an object {red; green; blue} (0-255), a palette index
+// object {index} (1-256), or a colour value already made by CT RGB to color (which takes
+// 16-bit components, so 8-bit ones are scaled by 257).
 Function color($value : Variant) : Integer
 	var $hex : Text
 	Case of 

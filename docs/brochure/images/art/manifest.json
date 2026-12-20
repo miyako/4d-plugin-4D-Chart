@@ -1,0 +1,84 @@
+{
+  "$comment": "Illustrations generated through OpenRouter's Image API for the brochure. They are decoration only: every picture of the product (charts, the editor, panels) is in ../product and is rendered by the plugin's own libraries (see ../../shots). Each image was saved as delivered and re-encoded to JPEG (quality 84); none was edited. Generated on 2026-12-20.",
+  "service": "OpenRouter Image API (generate-image)",
+  "images": [
+    {
+      "file": "cover.jpg",
+      "used_on": "page 1, cover",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "3:4",
+      "resolution": "2K",
+      "delivered": "1776x2368 PNG",
+      "generation": "gen-img-1797760414-9UHx8PFkKU43tI84q8fS",
+      "cost_usd": 0.10,
+      "prompt": "Editorial 3D illustration for a software product brochure cover. A stream of small glowing spheres and particles flows in from the left like a river of raw data, and as it moves right it gradually assembles into elegant abstract chart forms floating in space: a row of rounded translucent columns of different heights, a thick ring split into segments like a donut chart, and a smooth ribbon curve rising upward. Materials: frosted glass and soft matte ceramic with subtle inner glow. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) background with gentle gradient lighting and soft depth of field. Clean, premium, minimal, lots of calm negative space in the upper third. Absolutely no text, no letters, no numbers, no logos, no user interface, no screens."
+    },
+    {
+      "file": "developer.jpg",
+      "used_on": "page 2, overview",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "1.5K",
+      "delivered": "2336x992 PNG",
+      "generation": "gen-img-1797760522-sgNYBmLzdusgcNHJqKrD",
+      "cost_usd": 0.07,
+      "prompt": "Editorial 3D illustration, wide banner. A calm developer seen from behind and slightly to the side, sitting at a minimal wooden desk in a dim room, lit by the soft glow coming from floating abstract shapes in front of them instead of a screen: translucent rounded columns, a segmented ring and a smooth ribbon curve hovering above the desk as if being arranged by hand; a coffee cup and a closed notebook on the desk. Materials: frosted glass and soft matte ceramic with subtle inner glow. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) environment with gentle gradient lighting and soft depth of field. Clean, premium, minimal. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface, no monitors, no laptops, no keyboards with legible keys."
+    },
+    {
+      "file": "export.jpg",
+      "used_on": "page 5, data, print and export",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "1.5K",
+      "delivered": "2336x992 PNG",
+      "generation": "gen-img-1797760527-hEMrMyno9XCpB7qFfvGo",
+      "cost_usd": 0.07,
+      "prompt": "Editorial 3D illustration, wide banner, about exporting and printing. From a single glowing translucent rounded chart column in the centre, four thin floating sheets fan out like cards: a sheet of fine frosted glass, a sheet of matte paper, a sheet showing a soft pixel mosaic, and a sheet made of clean vector-like line work; each sheet carries only a simple abstract chart silhouette (bars or a curve), no writing. Gentle particles drift between them. Materials: frosted glass and soft matte ceramic with subtle inner glow. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) background with gentle gradient lighting and soft depth of field. Clean, premium, minimal. Absolutely no text, no letters, no numbers, no file names, no logos, no brand marks, no user interface, no printers, no screens."
+    },
+    {
+      "file": "continuity.jpg",
+      "used_on": "page 6, legacy compatibility",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "1.5K",
+      "delivered": "2336x992 PNG",
+      "generation": "gen-img-1797760525-D3RMJtkQKkc8s8D365TO",
+      "cost_usd": 0.07,
+      "prompt": "Editorial 3D illustration, wide banner, about continuity between old and new. On the left, a weathered classic stone arch bridge segment in muted grey; it continues seamlessly into a sleek modern span of frosted glass and soft matte ceramic on the right, with a thin line of glowing blue, teal and amber particles travelling along the deck from the old part into the new part without interruption. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) background with gentle gradient lighting and soft depth of field. Clean, premium, minimal, calm negative space. Absolutely no text, no letters, no numbers, no logos, no brand marks, no people, no user interface."
+    },
+    {
+      "file": "modules.jpg",
+      "used_on": "page 6, ChartKit component",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "1.5K",
+      "delivered": "2336x992 PNG",
+      "generation": "gen-img-1797760526-fEEKAV092K0NTwC4xCYX",
+      "cost_usd": 0.07,
+      "prompt": "Editorial 3D illustration, wide banner. A tidy set of modular building blocks clicking together in mid-air: rounded translucent cubes and slabs of different colours slotting into one another like precise construction pieces, some blocks with a small abstract bar-chart relief or ring relief embossed on their faces (shapes only), forming a neat structure. Materials: frosted glass and soft matte ceramic with subtle inner glow. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) background with gentle gradient lighting and soft depth of field. Clean, premium, minimal, calm negative space on the right. Absolutely no text, no letters, no numbers, no code, no logos, no brand marks, no user interface."
+    },
+    {
+      "file": "cross-platform.jpg",
+      "used_on": "page 7, cross-platform and signed builds",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "1.5K",
+      "delivered": "2336x992 PNG",
+      "generation": "gen-img-1797760521-HaGoaBwh986mgMoAyPHG",
+      "cost_usd": 0.07,
+      "prompt": "Editorial 3D illustration, wide banner. Two sleek abstract pedestals side by side, one a rounded brushed-metal slab and one a flat glass slab, connected by an arching bridge of glowing particles; above the bridge floats the same set of abstract chart shapes (translucent rounded columns, a segmented ring, a smooth ribbon curve), identical on both sides, suggesting one thing working the same on two platforms. Materials: frosted glass and soft matte ceramic with subtle inner glow. Colour palette strictly limited to royal blue (#2563EB), teal (#0EA5A4), warm amber (#F59E0B), soft coral (#EF6F51) on a deep navy (#1B2A4A) background with gentle gradient lighting and soft depth of field. Clean, premium, minimal, calm negative space. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface, no screens, no computers."
+    },
+    {
+      "file": "back.jpg",
+      "used_on": "page 7, background",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "3:4",
+      "resolution": "1.5K",
+      "delivered": "1328x1760 PNG",
+      "generation": "gen-img-1797760529-Sm6SCdDwqZj5fMNbURRQ",
+      "cost_usd": 0.07,
+      "prompt": "Abstract background texture for the back page of a brochure. Deep navy (#1B2A4A) field with very subtle flowing contour lines and a sparse scattering of tiny glowing particles in royal blue (#2563EB), teal (#0EA5A4) and warm amber (#F59E0B), denser toward the bottom right corner and fading to almost plain navy in the upper two thirds so text can sit on top. Soft, low contrast, elegant, slightly blurred depth of field. Absolutely no text, no letters, no numbers, no logos, no objects, no user interface."
+    }
+  ],
+  "total_cost_usd": 0.52
+}

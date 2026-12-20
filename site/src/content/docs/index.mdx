@@ -1,0 +1,142 @@
+---
+title: 4D Chart — charts for 4D, rebuilt for today
+description: "The classic 4D Chart command language rebuilt with Skia for macOS and Windows. 14 chart types including 3D, an interactive editor, ChartKit classes and PNG, PDF and SVG export."
+template: splash
+editUrl: false
+prev: false
+next: false
+hero:
+  title: 4D Chart
+---
+
+import Gallery from '../../components/Gallery.astro';
+import Downloads from '../../components/Downloads.astro';
+import Icon from '../../components/Icon.astro';
+import { href } from '../../components/url';
+import data from '../../generated/site.json';
+
+<section class="ct-bleed" aria-labelledby="why">
+<div class="ct-inner">
+<span class="ct-eyebrow">Why 4D Chart</span>
+<h2 id="why" class="ct-section-title">Your chart code keeps working. Everything around it is new.</h2>
+<p class="ct-lead">4D Chart keeps the command language of the original plugin, so code written for 4D 2004 to v18 runs as it is. Underneath, a new engine draws anti-aliased charts with Unicode text on high-resolution displays, and adds what the original never had.</p>
+
+<div class="ct-stats">
+  <div class="ct-stat"><b>115</b><span>CT commands, each with its legacy syntax</span></div>
+  <div class="ct-stat"><b>14</b><span>chart types, six of them in 3D</span></div>
+  <div class="ct-stat"><b>4</b><span>export formats: PNG, JPEG, PDF, SVG</span></div>
+  <div class="ct-stat"><b>5</b><span>interface languages</span></div>
+</div>
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('features/chart-types/')}>
+    <span class="ct-icon"><Icon name="chart" /></span>
+    <h3>14 chart types</h3>
+    <p>Area, column, line, scatter, pie, polar, XY and picture charts, plus 3D column, line, area, surface, triangle and spike.</p>
+  </a>
+  <a class="ct-card" href={href('features/editor/')}>
+    <span class="ct-icon"><Icon name="cursor" /></span>
+    <h3>An editor in your forms</h3>
+    <p>Menus, tools, panels, selection, text editing and undo, in light and dark appearance, inside a plugin area.</p>
+  </a>
+  <a class="ct-card" href={href('features/chartkit/')}>
+    <span class="ct-icon"><Icon name="code" /></span>
+    <h3>ChartKit classes</h3>
+    <p><code>cs.Chart</code>: charts from collections and ORDA entity selections, named options and chained calls.</p>
+  </a>
+  <a class="ct-card" href={href('features/database/')}>
+    <span class="ct-icon"><Icon name="database" /></span>
+    <h3>Database and print merge</h3>
+    <p>Charts from the current selection, live field and expression references, and one page per record.</p>
+  </a>
+  <a class="ct-card" href={href('features/export/')}>
+    <span class="ct-icon"><Icon name="export" /></span>
+    <h3>Export and printing</h3>
+    <p>PNG, JPEG, PDF and SVG to a file, a blob or a picture, from offscreen areas in preemptive processes.</p>
+  </a>
+  <a class="ct-card" href={href('features/chart-types/#modern-options')}>
+    <span class="ct-icon"><Icon name="palette" /></span>
+    <h3>Modern styling</h3>
+    <p>Gradients, rounded columns, donuts, smooth lines, trend lines, second axes and colour-blind safe palettes.</p>
+  </a>
+</div>
+</div>
+</section>
+
+<section class="ct-bleed ct-alt" aria-labelledby="gallery">
+<div class="ct-inner">
+<span class="ct-eyebrow">Gallery</span>
+<h2 id="gallery" class="ct-section-title">Every chart here was drawn by the plugin</h2>
+<p class="ct-lead">These images are not mock-ups. A script builds each document with the plugin's own code and exports it with the same Skia renderer your 4D application uses.</p>
+<Gallery groups={['2d']} limit={6} />
+<div class="ct-actions"><a class="ct-btn ct-btn-secondary" href={href('features/chart-types/')}>See all chart types, including 3D <Icon name="arrow" /></a></div>
+</div>
+</section>
+
+<section class="ct-bleed" aria-labelledby="code">
+<div class="ct-inner">
+<span class="ct-eyebrow">Two ways to write it</span>
+<h2 id="code" class="ct-section-title">The commands you know, or classes that read well</h2>
+<p class="ct-lead">Keep using the <code>CT</code> commands, or use the ChartKit component that ships with the plugin: collections and ORDA in, errors collected instead of checked after each call.</p>
+
+<div class="ct-compare">
+<div>
+<p class="ct-label">Classic commands</p>
+
+```4d
+$area:=CT New offscreen area
+$chart:=CT Chart arrays($area; 2; 1; $categories; $series; $values)
+CT SET TITLE ATTRIBUTES($area; $chart; 2; 2; 3; "Students")
+CT SAVE DOCUMENT($area; System folder(Desktop)+"students.pdf"; "PDF"; -1)
+CT DELETE OFFSCREEN AREA($area)
+```
+
+</div>
+<div>
+<p class="ct-label">ChartKit (<code>cs.Chart</code>)</p>
+
+```4d
+var $area : cs.Chart.Area
+$area:=cs.Chart.Area.new()
+$area.chartFromEntities("column"; ds.Sales.all(); "region"; "amount") \
+.options({palette: "colorblind"; cornerRadius: 6}).legend(True; "bottom")
+$area.save(File("/RESOURCES/sales.png"))
+$area.close()
+```
+
+</div>
+</div>
+</div>
+</section>
+
+<section class="ct-bleed ct-alt" aria-labelledby="trust">
+<div class="ct-inner ct-split">
+<div>
+<span class="ct-eyebrow">Ready to install</span>
+<h2 id="trust" class="ct-section-title">Signed and notarized for macOS and Windows</h2>
+<p class="ct-lead">Each release is built, tested, signed and published by the repository's own pipeline, from a recorded source commit.</p>
+<ul class="ct-checks">
+  <li>macOS universal binary for Apple silicon and Intel, signed with a Developer ID and notarized by Apple, including the ChartKit component's library.</li>
+  <li>Windows x64 plugin signed with Authenticode and timestamped.</li>
+  <li>SHA-256 checksums and provenance published with every release.</li>
+  <li>MIT licensed, with the source on GitHub.</li>
+</ul>
+<div class="ct-actions">
+  <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> Download v{data.version}</a>
+  <a class="ct-btn ct-btn-secondary" href={data.github}><Icon name="github" /> View on GitHub</a>
+</div>
+</div>
+<div>
+<img class="ct-shot" src={href('gallery/editor-dark.png')} width="680" height="494" loading="lazy" decoding="async" alt="The 4D Chart area in dark appearance, with its menu bar, tools and a selected column chart." />
+</div>
+</div>
+</section>
+
+<section class="ct-bleed" aria-labelledby="start">
+<div class="ct-inner">
+<span class="ct-eyebrow">Get started</span>
+<h2 id="start" class="ct-section-title">Download, learn, and upgrade</h2>
+<p class="ct-lead">Put <code>Chart.bundle</code> in your project's <code>Plugins</code> folder and <code>ChartKit.4dbase</code> in <code>Components</code>. Then follow the tutorial, read the manual, or check the migration guide if you have 4D Chart code from an earlier version.</p>
+<Downloads />
+</div>
+</section>

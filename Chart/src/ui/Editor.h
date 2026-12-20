@@ -55,6 +55,8 @@ public:
     // True while the editor needs more frames (ImGui animations, pending input).
     bool wantsFrames() const;
     bool hasFocus() const { return focused_; }
+    // The hover tip shown over a chart (Tips panel), empty when none.
+    const std::string& tip() const { return tip_; }
 
     // Menu commands chosen in the chrome are queued for the host (CT ON MENU support).
     std::vector<int32_t> takeMenuCommands();
@@ -167,7 +169,9 @@ private:
     std::string buttonTitle_;
     bool buttonPressed_ = false;  // tool and chart buttons wrap onto this many rows
 
-    enum class Drag { None, Move, Resize, RubberBand, Create, Chrome, Text } drag_ = Drag::None;
+    enum class Drag { None, Move, Resize, RubberBand, Create, Chrome, Text, Rotate } drag_ = Drag::None;
+    // Drag::Rotate (Option/Alt-drag on a 3D chart): the view when the drag started.
+    double rotateFrom_ = 0, elevateFrom_ = 0;
     int32_t textAnchor_ = 0;  // the fixed end of a selection in the edited text (content index)
     Point dragStart_, dragLast_;
     int handle_ = -1;
