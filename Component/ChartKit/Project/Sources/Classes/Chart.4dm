@@ -37,7 +37,8 @@ Function type($type : Variant) : cs.Chart
 //   "hollow"); waterfall: horizontal, total (Boolean), gap (0-100); stock: stockStyle
 //   ("candlestick", "ohlc", "highLow"); histogram: bins (0 automatic, 1-200), cumulative
 //   (Boolean), binsAs ("counts", "percent"); box plot: whiskers ("minMax", "iqr"), outliers and
-//   mean (Boolean); heat map: colorScale ("sequential", "diverging"), cellValues (Boolean).
+//   mean (Boolean); heat map: colorScale ("sequential", "diverging"; on other charts colorScale is
+//   the 3D surface option), cellValues (Boolean).
 Function options($options : Object) : cs.Chart
 	var $name : Text
 	var $element; $type; $i; $mask; $bit : Integer
@@ -88,7 +89,8 @@ Function options($options : Object) : cs.Chart
 			: ($name="mean")
 				$element:=3
 				$value:=Bool($value) ? 1 : 0
-			: ($name="colorScale")
+			: ($name="colorScale") & ($type=14)
+				// A heat map's colour scale; for 3D surfaces colorScale is a bit of element 38 (below).
 				$element:=1
 				$value:=(Value type($value)=Is text) ? (["sequential"; "diverging"].indexOf($value)) : $value
 			: ($name="logarithmic")
