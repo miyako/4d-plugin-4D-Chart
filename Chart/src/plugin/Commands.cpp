@@ -1449,7 +1449,8 @@ void CT_GET_3D_VIEW(P p) {
 void CT_SET_3D_VIEW(P p) {
     onChart(p, [&](Document&, Object& o) {
         double r = argR(p, 3), e = argR(p, 4);
-        if (r < 0 || r > 90 || e < 0 || e > 90) return int32_t(kErrChartValue);
+        // Rotation 0-360 extends the legacy 0-90 (docs/chart-extensions.md); elevation stays 0-90.
+        if (r < 0 || r > 360 || e < 0 || e > 90) return int32_t(kErrChartValue);
         if (!is3D(o.chart->type)) return int32_t(kErrNotForChart);
         o.chart->rotation = r;
         o.chart->elevation = e;

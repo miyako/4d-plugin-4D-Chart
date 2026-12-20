@@ -75,6 +75,7 @@ bool validExtension(size_t element, int32_t value) {
         case 29: return in(0, 1);                     // pie leader lines
         case 30: case 31: return value >= 0;          // series bit masks (series 1-31)
         case ChartSpec::kOptionPalette: return in(0, ChartSpec::kPaletteCount - 1);
+        case ChartSpec::kOption3DLighting: return in(0, 1);
         default: return true;                         // not yet used: stored as given
     }
 }

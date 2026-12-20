@@ -42,6 +42,7 @@ type. Elements 9–20 are unused.
 | 30 | Series on the second values axis | Bit mask: bit *n* − 1 set puts series *n* (1–31) on axis 3, scaled on its own and drawn on the far side (right, or top for a horizontal chart). These series are never stacked. | area, column, line, scatter |
 | 31 | Series drawn as lines (combination chart) | Bit mask, as 30: those series of a column chart are drawn as lines over the bars (markers per 24; none when 24 = 1) and take no bar position. Never stacked. | column |
 | 32 | Default series colours | 0 the plugin's default, 1 the classic Macintosh 16-colour palette, 2 colour-blind safe (Okabe & Ito), 3 greys, 4 pastel. Series still in the previous palette's colours change; colours set with `CT SET CHART FILL/LINE ATTRIBUTES` stay. | all |
+| 33 | 3D lighting | 0 fixed shades (legacy: sides darker, tops lighter), 1 each face shaded by its angle to a light above and to the left of the viewer, so faces lighten and darken as the chart turns | 3D types (100–105) |
 
 Example:
 
@@ -100,6 +101,15 @@ CT SET CHART LINE ATTRIBUTES($area; $chart; 11; 0; 2; CT Index to color(16); 1) 
 
 They work as 12001–12008: they change the selected chart's type, are checked for its current
 type, and are unavailable when the chart's data doesn't fit the type.
+
+## 3D view (`CT SET 3D VIEW`)
+
+Rotation accepts 0–360 degrees, an extension of the legacy 0–90; elevation stays 0–90. Values
+outside these ranges set error 66, as before. As the chart turns, the back
+and side walls move to the far sides, the value labels go up the open edge of the side wall, and
+the category and series labels go along the near edges of the floor. 360 shows the same view
+as 0. Columns, ribbons and surface cells are drawn back to front for the current angle, so
+neighbouring columns never cover each other wrongly.
 
 ## Axis 3: the second values axis
 
