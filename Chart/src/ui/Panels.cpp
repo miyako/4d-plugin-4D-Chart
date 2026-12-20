@@ -33,6 +33,7 @@ struct OptionSpec {
     const char* label;
     std::vector<const char*> choices;  // empty: a number from lo to hi (a check box for 0-1)
     int32_t lo = 0, hi = 1;
+    int32_t bit = 0;  // non-zero: a check box for this bit of the element (a bit mask)
 };
 
 std::vector<OptionSpec> legacyOptions(int32_t type) {
@@ -99,7 +100,20 @@ std::vector<OptionSpec> extensionOptions(int32_t type, int32_t trend) {
         out.push_back({29, "o.leaders", {}, 0, 1});
     }
     if (type == kColumn) out.push_back({28, "o.corner", {}, 0, 20});
-    if (is3D(type)) out.push_back({ChartSpec::kOption3DLighting, "o.lighting", {}, 0, 1});
+    if (is3D(type)) {
+        out.push_back({ChartSpec::kOption3DLighting, "o.lighting", {}, 0, 1});
+        out.push_back({ChartSpec::kOption3DProjection, "o.perspective", {}, 0, 1});
+    }
+    if (type == k3DColumn) out.push_back({ChartSpec::kOption3DShape, "o.shape", {"o.box", "o.cylinder", "o.cone", "o.pyramid"}});
+    if (type == k3DSurface) {
+        out.push_back({ChartSpec::kOption3DSurfaceColors, "o.surfaceColors", {"o.shades", "o.valueBands"}});
+        out.push_back({ChartSpec::kOption3DSmoothing, "o.smoothing", {}, 0, 3});
+        out.push_back({ChartSpec::kOption3DSurfaceExtras, "o.contours", {}, 0, 1, 1});
+        out.push_back({ChartSpec::kOption3DSurfaceExtras, "o.floorMap", {}, 0, 1, 2});
+        out.push_back({ChartSpec::kOption3DSurfaceExtras, "o.colorScale", {}, 0, 1, 4});
+    }
+    if (type == k3DColumn || type == k3DTriangle || type == k3DSpike)
+        out.push_back({ChartSpec::kOption3DShadow, "o.shadow", {}, 0, 1});
     return out;
 }
 
@@ -443,7 +457,11 @@ void Editor::drawPanelBody() {
         std::vector<int32_t>& o = panel_.options;
         auto edit = [&](const OptionSpec& spec) {
             int32_t& v = o[spec.element - 1];
-            if (!spec.choices.empty()) combo(spec.label, v, spec.choices, range(0, spec.choices.size()));
+            if (spec.bit) {
+                int32_t on = (v & spec.bit) ? 1 : 0;
+                check(spec.label, on);
+                v = on ? (v | spec.bit) : (v & ~spec.bit);
+            } else if (!spec.choices.empty()) combo(spec.label, v, spec.choices, range(0, spec.choices.size()));
             else if (spec.lo == 0 && spec.hi == 1) check(spec.label, v);
             else integer(spec.label, v, spec.lo, spec.hi);
         };

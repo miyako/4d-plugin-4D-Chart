@@ -29,11 +29,13 @@ Function type($type : Variant) : cs.Chart
 //   ("straight", "smooth", "step"), markers ("default", "none", "circle", "square", "diamond",
 //   "triangle"), trend ("none", "linear", "average"), averagePeriod (2-100), donutHole (0-90),
 //   cornerRadius (0-20), leaderLines (Boolean), secondAxis and asLines (collections of series
-//   numbers, from 1), lighting (Boolean; 3D faces shaded by their angle to a light). Any element
-//   by number: {element21: 1}.
+//   numbers, from 1), and for 3D charts lighting (Boolean; faces shaded by their angle to a
+//   light), perspective (Boolean), shape ("box", "cylinder", "cone", "pyramid"; 3D column),
+//   surfaceColors ("shades", "bands"), smoothing (0-3), contours, floorMap and colorScale
+//   (Booleans; 3D surface), shadow (Boolean). Any element by number: {element21: 1}.
 Function options($options : Object) : cs.Chart
 	var $name : Text
-	var $element; $type; $i; $mask : Integer
+	var $element; $type; $i; $mask; $bit : Integer
 	var $value : Variant
 	ARRAY INTEGER($codes; 0)
 	CT GET CHART OPTIONS(This.area.ref; This.id; $codes)
@@ -44,6 +46,7 @@ Function options($options : Object) : cs.Chart
 	For each ($name; $options)
 		$value:=$options[$name]
 		$element:=0
+		$bit:=-1
 		Case of
 			: ($name="horizontal")
 				$element:=1
@@ -93,6 +96,21 @@ Function options($options : Object) : cs.Chart
 			: ($name="lighting")
 				$element:=33
 				$value:=Bool($value) ? 1 : 0
+			: ($name="perspective") | ($name="shadow")
+				$element:=($name="perspective") ? 34 : 39
+				$value:=Bool($value) ? 1 : 0
+			: ($name="shape")
+				$element:=35
+				$value:=(Value type($value)=Is text) ? (["box"; "cylinder"; "cone"; "pyramid"].indexOf($value)) : $value
+			: ($name="surfaceColors")
+				$element:=36
+				$value:=(Value type($value)=Is text) ? (["shades"; "bands"].indexOf($value)) : $value
+			: ($name="smoothing")
+				$element:=37
+			: ($name="contours") | ($name="floorMap") | ($name="colorScale")
+				// Bits of element 38
+				$element:=38
+				$bit:=["contours"; "floorMap"; "colorScale"].indexOf($name)
 			: ($name="palette")
 				$element:=32
 				$value:=(Value type($value)=Is text) ? (["default"; "classic"; "colorblind"; "greys"; "pastel"].indexOf($value)) : $value
@@ -104,7 +122,11 @@ Function options($options : Object) : cs.Chart
 				// The extension block (elements 21-40) comes after the type's own elements.
 				ARRAY INTEGER($codes; ($element>20) ? 40 : $element)
 			End if
-			$codes{$element}:=Num($value)
+			If ($bit>=0)
+				$codes{$element}:=Bool($value) ? ($codes{$element} ?+ $bit) : ($codes{$element} ?- $bit)
+			Else 
+				$codes{$element}:=Num($value)
+			End if
 		End if
 	End for each
 	CT SET CHART OPTIONS(This.area.ref; This.id; $codes)

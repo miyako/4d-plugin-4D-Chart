@@ -30,7 +30,9 @@ Sources:
 - **3D enhancements: accepted** (see [below](#3d-enhancements-accepted)).
   - Phase A: done. Depth order by column, rotation 0–360 with walls and labels following it,
     lighting (option 33).
-  - Phase B: to do. Drag to rotate, surface charts, perspective, column shapes, details.
+  - Phase B: done. Drag to rotate (Option/Alt-drag), surface charts (options 36-38),
+    perspective (34), column shapes (35), value labels and tips on 3D charts, seamless faces
+    and floor shadows (39).
 
 ## What the legacy API already has
 

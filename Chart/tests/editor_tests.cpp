@@ -385,7 +385,7 @@ TEST(every_panel_draws) {
     data.categories = {"A", "B"};
     data.series = {"1", "2"};
     data.values = {3, 5, 2, 4};
-    for (int32_t type : {kColumn, kPie, kXY, kPictureChart, k3DColumn, k3DTriangle}) {
+    for (int32_t type : {kColumn, kPie, kXY, kPictureChart, k3DColumn, k3DTriangle, k3DSurface}) {
         area->doc = Document{};
         ObjectId chart = 0, rect = 0;
         CHECK(api::chartFromData(area->doc, type, 1, data, {}, chart) == 0);
@@ -567,6 +567,64 @@ TEST(registry_alias_shares_the_area) {
     api::Registry::shared().destroy(alias);  // closing the full window keeps the form's area
     CHECK(api::Registry::shared().get(id) != nullptr);
     CHECK(api::Registry::shared().alias(alias) == 0);
+    api::Registry::shared().destroy(id);
+}
+
+// Option/Alt-drag on a 3D chart turns and tilts it: live while dragging, one undo step per drag,
+// whole degrees as in the 3D View panel, and only in an enterable area.
+TEST(drag_rotates_3d_charts) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    Document& d = area->doc;
+    ChartData data;
+    data.categories = {"Q1", "Q2", "Q3"};
+    data.series = {"North", "South"};
+    data.values = {3, 5, 4, 2, 4, 6};
+    ObjectId chart = 0;
+    CHECK(api::chartFromData(d, k3DColumn, 1, data, {}, chart) == 0);
+    ui::Editor editor(area);
+    editor.setViewport(800, 600, 1);
+    const ChartSpec& c = *d.find(chart)->chart;
+    Rect b = d.find(chart)->bounds.normalized();
+    double cx = (b.l + b.r) / 2, cy = (b.t + b.b) / 2;
+    auto send = [&](ui::InputEvent::Type type, double x, double y, uint32_t modifiers) {
+        ui::InputEvent e{type};
+        e.x = x;
+        e.y = y;
+        e.modifiers = modifiers;
+        editor.handle(e);
+    };
+    CHECK(c.rotation == 30 && c.elevation == 20);
+    bool couldUndo = d.canUndo();
+    // An Option-click without a move changes nothing and leaves no undo step.
+    send(ui::InputEvent::Type::MouseDown, cx, cy, ui::kAlt);
+    send(ui::InputEvent::Type::MouseUp, cx, cy, ui::kAlt);
+    CHECK(c.rotation == 30 && c.elevation == 20 && d.canUndo() == couldUndo);
+    // A drag: live preview, half a degree per point, rounded.
+    send(ui::InputEvent::Type::MouseDown, cx, cy, ui::kAlt);
+    send(ui::InputEvent::Type::MouseMove, cx + 41, cy + 21, ui::kAlt);
+    CHECK(c.rotation == 51 && c.elevation == 31);
+    send(ui::InputEvent::Type::MouseMove, cx - 100, cy - 100, ui::kAlt);  // past 0: wraps, clamps
+    CHECK(c.rotation == 340 && c.elevation == 0);
+    send(ui::InputEvent::Type::MouseMove, cx - 100, cy + 300, ui::kAlt);
+    CHECK(c.rotation == 340 && c.elevation == 90);
+    send(ui::InputEvent::Type::MouseUp, cx - 100, cy + 300, ui::kAlt);
+    CHECK(b == d.find(chart)->bounds.normalized());  // not moved
+    // One undo step for the whole drag.
+    CHECK(d.undo());
+    CHECK(d.find(chart)->chart->rotation == 30 && d.find(chart)->chart->elevation == 20);
+    // Without Option the drag moves the chart as before.
+    const ChartSpec* spec = d.find(chart)->chart.get();
+    send(ui::InputEvent::Type::MouseDown, cx, cy, 0);
+    send(ui::InputEvent::Type::MouseMove, cx + 10, cy, 0);
+    send(ui::InputEvent::Type::MouseUp, cx + 10, cy, 0);
+    CHECK(spec->rotation == 30 && d.find(chart)->bounds.normalized().l == b.l + 10);
+    // Not in an area that is not enterable.
+    editor.setEnterable(false);
+    send(ui::InputEvent::Type::MouseDown, cx + 10, cy, ui::kAlt);
+    send(ui::InputEvent::Type::MouseMove, cx + 60, cy, ui::kAlt);
+    send(ui::InputEvent::Type::MouseUp, cx + 60, cy, ui::kAlt);
+    CHECK(d.find(chart)->chart->rotation == 30);
     api::Registry::shared().destroy(id);
 }
 
