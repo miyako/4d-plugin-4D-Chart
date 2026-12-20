@@ -147,7 +147,37 @@ ASSERT((Size of array($options)=40) & ($options{33}=1) & ($options{3}=70))
 $options{33}:=2
 CT SET CHART OPTIONS($area; $chart; $options)
 ASSERT(CT Error=52)
+// Elements 34-39: perspective, column shape, surface colours, smoothing, surface extras, shadow
 $options{33}:=0
+$options{34}:=1
+$options{35}:=1
+$options{36}:=1
+$options{37}:=3
+$options{38}:=7
+$options{39}:=1
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+ARRAY INTEGER($check; 0)
+CT GET CHART OPTIONS($area; $chart; $check)
+ASSERT(($check{34}=1) & ($check{35}=1) & ($check{36}=1) & ($check{37}=3) & ($check{38}=7) & ($check{39}=1))
+var $shot : Picture
+var $i : Integer
+$shot:=CT Area to picture($area; -2)  // lays out with every option set
+ASSERT(Picture size($shot)>0)
+CT SET CHART TYPE($area; $chart; 103)
+$shot:=CT Area to picture($area; -2)
+ASSERT(Picture size($shot)>0)
+CT SET CHART TYPE($area; $chart; 100)
+$options{35}:=4
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+$options{35}:=1
+$options{38}:=8
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+For ($i; 34; 39)
+	$options{$i}:=0
+End for 
 CT SET CHART OPTIONS($area; $chart; $options)
 CT GET CHART OPTIONS($area; $chart; $options)
 ASSERT(Size of array($options)=5)

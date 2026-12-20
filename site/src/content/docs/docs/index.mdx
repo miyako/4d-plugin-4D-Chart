@@ -1,0 +1,43 @@
+---
+title: Documentation
+description: "The 4D Chart user manual, the migration guide for legacy 4D Chart code, the ChartKit class reference and the command compatibility matrix."
+---
+
+import Icon from '../../../components/Icon.astro';
+import { href } from '../../../components/url';
+import data from '../../../generated/site.json';
+
+export const a = data.available;
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('docs/manual/')}>
+    <span class="ct-icon"><Icon name="book" /></span>
+    <h3>User manual</h3>
+    <p>{a.manual ? 'Getting started, concepts, the interactive area, every chart type and the command reference.' : 'In preparation: getting started, concepts, the interactive area, chart types and the command reference.'}</p>
+  </a>
+  <a class="ct-card" href={href('docs/migration/')}>
+    <span class="ct-icon"><Icon name="compass" /></span>
+    <h3>Migration guide</h3>
+    <p>{a.migration ? 'For 4D Chart code from 4D 2004 to v18: what stays, what changed, and a checklist.' : 'In preparation: for 4D Chart code from 4D 2004 to v18, what stays and what changed.'}</p>
+  </a>
+  <a class="ct-card" href={a.chartkitClasses ? href('docs/chartkit/area/') : href('features/chartkit/')}>
+    <span class="ct-icon"><Icon name="code" /></span>
+    <h3>ChartKit classes</h3>
+    <p>The reference of <code>cs.Chart.Area</code>, <code>Chart</code>, <code>Shape</code>, <code>Type</code> and <code>Style</code>.</p>
+  </a>
+  <a class="ct-card" href={href('docs/reference/compatibility/')}>
+    <span class="ct-icon"><Icon name="layers" /></span>
+    <h3>Command compatibility</h3>
+    <p>All 115 commands with their syntax, thread safety and any difference from the original.</p>
+  </a>
+  <a class="ct-card" href={href('docs/reference/chart-extensions/')}>
+    <span class="ct-icon"><Icon name="palette" /></span>
+    <h3>Chart extensions</h3>
+    <p>The extension option block, the second values axis, new chart parts and gradient fills.</p>
+  </a>
+  <a class="ct-card" href={href('tutorial/')}>
+    <span class="ct-icon"><Icon name="cursor" /></span>
+    <h3>Tutorial</h3>
+    <p>A sample project of lessons, each with a live chart and its code.</p>
+  </a>
+</div>

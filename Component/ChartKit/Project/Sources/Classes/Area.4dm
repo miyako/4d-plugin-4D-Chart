@@ -34,9 +34,10 @@ Function get ok() : Boolean
 	// MARK: - Charts
 
 // A chart from collections. $data: {categories: Collection of text; series: Collection of
-// {name: Text; values: Collection of numbers}} (missing values: Null). $type: a code or a
-// name ("column", "3D line"; see cs.Chart.Type). $size: 1 default frame, 2 the area, 3 the
-// document (as CT Chart arrays).
+// {name: Text; values: Collection of numbers}}. A Null or missing value is drawn as 0 (the
+// plugin's arrays have no missing value). $type: a code or a name ("column", "3D line"; see
+// cs.Chart.Type). $size, as CT Chart arrays: 1 (default) or 2 the default frame, 3 the
+// document.
 Function chart($type : Variant; $data : Object; $size : Integer) : cs.Chart
 	var $code; $i; $c : Integer
 	var $serie : Object

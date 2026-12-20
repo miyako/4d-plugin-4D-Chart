@@ -9,6 +9,7 @@
   ],
   "consumer_workflows": [
     "canonical-checks.yml",
+    "pages.yml",
     "windows-signing-verifier.yml"
   ],
   "dependencies": {

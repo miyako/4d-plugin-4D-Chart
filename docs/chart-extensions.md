@@ -43,6 +43,12 @@ type. Elements 9–20 are unused.
 | 31 | Series drawn as lines (combination chart) | Bit mask, as 30: those series of a column chart are drawn as lines over the bars (markers per 24; none when 24 = 1) and take no bar position. Never stacked. | column |
 | 32 | Default series colours | 0 the plugin's default, 1 the classic Macintosh 16-colour palette, 2 colour-blind safe (Okabe & Ito), 3 greys, 4 pastel. Series still in the previous palette's colours change; colours set with `CT SET CHART FILL/LINE ATTRIBUTES` stay. | all |
 | 33 | 3D lighting | 0 fixed shades (legacy: sides darker, tops lighter), 1 each face shaded by its angle to a light above and to the left of the viewer, so faces lighten and darken as the chart turns | 3D types (100–105) |
+| 34 | 3D projection | 0 orthographic (legacy), 1 perspective (a mild one: the eye 2.5 box diagonals away). Axis labels are drawn over the chart. | 3D types |
+| 35 | 3D column shape | 0 box (legacy), 1 cylinder, 2 cone, 3 pyramid, in the column's footprint. Cones and pyramids point from the zero line to the value. Curved and slanted sides are always shaded by their angle to the light. | 3D column |
+| 36 | 3D surface colours | 0 shades of series 1 by height (legacy), 1 bands of the palette (element 32) between the values axis' major ticks | 3D surface |
+| 37 | 3D surface smoothing | 0 none (legacy), 1–3: each cell divided 2, 4 or 8 times along each side, on a smooth (Catmull-Rom) surface through every data point | 3D surface |
+| 38 | 3D surface extras | Bit mask: 1 contour lines at the major ticks, 2 a map on the floor (the bands when 36 = 1, and the contour lines), 4 a colour scale beside the chart (with 36 = 1) | 3D surface |
+| 39 | 3D floor shadow | 0 none, 1 a soft shadow under each column, clipped to the floor | 3D column, triangle, spike |
 
 Example:
 
@@ -131,6 +137,15 @@ and side walls move to the far sides, the value labels go up the open edge of th
 the category and series labels go along the near edges of the floor. 360 shows the same view
 as 0. Columns, ribbons and surface cells are drawn back to front for the current angle, so
 neighbouring columns never cover each other wrongly.
+
+In an enterable area, Option-drag (Alt-drag on Windows) on a 3D chart turns it (left and right)
+and tilts it (up and down), half a degree per point, with the chart redrawn as the mouse moves.
+The values are whole degrees in the same ranges as the 3D View dialog (rotation 0–359, elevation
+0–90), and one drag is one undo step. A plain drag still moves the chart.
+
+3D charts also draw value labels (`CT SET VALUES`) by their columns, cones, spikes and line
+points (not on surfaces), hidden by the columns in front of them, and tips name the category and
+value under the mouse (`CT SET TIPS` contents: value, percentage of the category, or both).
 
 ## Axis 3: the second values axis
 
