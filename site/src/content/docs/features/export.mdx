@@ -1,0 +1,75 @@
+---
+title: Export and printing
+description: "PNG, JPEG, PDF and SVG export to files, blobs and pictures, from offscreen areas in preemptive processes, and printing from forms and code."
+---
+
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/export.jpg';
+import { href } from '../../../components/url';
+
+<div class="ct-split">
+<div>
+Charts leave 4D as files, blobs or pictures, in four formats, from any process.
+
+| Format | Use it for |
+|---|---|
+| PNG | Screens, web pages and e-mail; the chart document is embedded, so it can be opened again |
+| JPEG | Photographic backgrounds and small files |
+| PDF | Print and documents, with vector graphics and text |
+| SVG | The web, with vector graphics; the chart document is embedded |
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## Offscreen charts for reports and servers
+
+An offscreen area needs no form and no window. Most commands are thread-safe, so charts can be
+rendered in preemptive processes: dashboards, scheduled reports and web servers.
+
+```4d
+$area:=CT New offscreen area
+$chart:=CT Chart arrays($area; 2; 1; $categories; $series; $values)
+CT SAVE DOCUMENT($area; $folder+"sales.svg"; "SVG"; -1)
+CT SAVE DOCUMENT($area; $folder+"sales.pdf"; "PDF"; -1)
+var $picture : Picture
+$picture:=CT Area to picture($area; -2)  // a PNG that CT PICTURE TO AREA turns back into a chart
+CT DELETE OFFSCREEN AREA($area)
+```
+
+With ChartKit: `$area.save(File("/RESOURCES/sales.pdf"))`, `$area.toBlob("SVG")` or
+`$area.picture()`.
+
+## Vector output you can inspect
+
+These two files were exported as SVG by the plugin: open them, zoom in, and the lines and text
+stay sharp.
+
+<div class="ct-grid">
+  <a class="ct-card" href={href('gallery/column.svg')}>
+    <img class="ct-shot" src={href('gallery/column.svg')} width="640" height="400" alt="A column chart exported as SVG by 4D Chart." loading="lazy" />
+    <h3>column.svg</h3>
+  </a>
+  <a class="ct-card" href={href('gallery/donut.svg')}>
+    <img class="ct-shot" src={href('gallery/donut.svg')} width="640" height="400" alt="A donut chart exported as SVG by 4D Chart." loading="lazy" />
+    <h3>donut.svg</h3>
+  </a>
+</div>
+
+## Printing
+
+`CT PRINT` and **File > Print** print to 4D's current printer (`SET CURRENT PRINTER`), with the
+system print dialog when asked. **File > Page Setup** stores the paper, orientation and margins in
+the document. With 4D's file destination, printing writes a file without a dialog: a PDF on macOS,
+or through Microsoft Print to PDF on Windows. Charts in plugin areas also print with their form.
+
+:::caution[Printing forms on Windows]
+4D prints forms through Direct2D by default, which leaves plugin areas blank. Turn on the GDI
+printing layer first: `SET PRINT OPTION(Legacy printing layer option; 1)`.
+:::
+
+## Native documents
+
+`CT SAVE DOCUMENT` with the native format writes a versioned JSON document (`.4dct`) that
+`CT OPEN DOCUMENT` reads back; PNG and SVG exports embed it too. The binary documents and templates
+of the original 4D Chart cannot be opened: see
+[legacy formats](../../docs/reference/legacy-formats/) for how to move them over.

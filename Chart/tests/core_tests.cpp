@@ -1043,3 +1043,180 @@ TEST(lighting_3d_option) {
     ObjectId id = chart3D(d, k3DColumn, 3, 2);
     CHECK_EQ(d.find(id)->chart->setOptions(withOptions({{33, 2}})), int32_t(kErrNoAttribute));
 }
+
+// In perspective (option 34) the order follows the eye, not the rotation alone: a column is in
+// front across a separating plane when the eye is on its side of it. Columns are found by their
+// faces' series and category.
+TEST(depth_order_3d_columns_in_perspective) {
+    EstimatingMeasurer m;
+    const int nc = 5, ns = 4;
+    const double kDeg = 3.14159265358979 / 180;
+    int failures = 0, overlaps = 0;
+    for (double elevation : {10.0, 30.0, 60.0})
+        for (double rotation = 0; rotation < 360; rotation += 15) {
+            Document d;
+            ObjectId id = chart3D(d, k3DColumn, nc, ns);
+            ChartSpec& c = *d.find(id)->chart;
+            c.rotation = rotation;
+            c.elevation = elevation;
+            std::vector<int32_t> codes = c.options;
+            codes[2] = codes[3] = 95;
+            codes.resize(40, 0);
+            codes[33] = 1;  // element 34: perspective
+            CHECK_EQ(c.setOptions(codes), kOK);
+            Scene s;
+            buildDocumentScene(d, s, m);
+            struct Column {
+                int s, i;
+                std::vector<std::vector<Point>> faces;
+            };
+            std::vector<Column> columns;
+            for (const auto& op : s.ops) {
+                if (op.partType != kPartSeries) continue;
+                int sr = op.partSpecifics / 100 - 1;
+                if (columns.empty() || columns.back().s != sr || columns.back().i != op.category) columns.push_back({sr, op.category, {}});
+                columns.back().faces.push_back(opPoints(op));
+            }
+            CHECK_EQ(columns.size(), size_t(nc * ns));  // each column's faces together
+            double W = nc, D = ns, H = nc * 0.75, diag = std::sqrt(W * W + H * H + D * D);
+            double sr = std::sin(rotation * kDeg), cr = std::cos(rotation * kDeg), ce = std::cos(elevation * kDeg);
+            double eyeX = W / 2 + sr * ce * 2.5 * diag, eyeZ = D / 2 - cr * ce * 2.5 * diag;
+            for (size_t a = 0; a < columns.size(); ++a)
+                for (size_t b = a + 1; b < columns.size(); ++b) {
+                    double overlap = 0;
+                    for (const auto& fa : columns[a].faces)
+                        for (const auto& fb : columns[b].faces) overlap = std::max(overlap, screenOverlap(fa, fb));
+                    if (overlap < 0.5) continue;
+                    ++overlaps;
+                    int ia = columns[a].i, ib = columns[b].i, sa = columns[a].s, sb = columns[b].s;
+                    // > 0: b on the eye's side of a plane between them
+                    double byX = ia == ib ? 0 : (ib > ia ? eyeX - (ia + 1) : (ia) - eyeX);
+                    double byZ = sa == sb ? 0 : (sb > sa ? eyeZ - (sa + 1) : (sa) - eyeZ);
+                    bool ok = (ia == ib || byX > 0) && (sa == sb || byZ > 0);
+                    if (!ok && failures++ < 5)
+                        std::printf("  perspective %g/%g: column (%d,%d) drawn over (%d,%d)\n", rotation, elevation, sb, ib, sa, ia);
+                }
+        }
+    CHECK_EQ(failures, 0);
+    CHECK(overlaps > 200);
+}
+
+TEST(options_3d_phase_b) {
+    EstimatingMeasurer m;
+    // Ranges of elements 34-39
+    {
+        Document d;
+        ObjectId id = chart3D(d, k3DColumn, 3, 2);
+        ChartSpec& c = *d.find(id)->chart;
+        for (auto [e, bad] : std::vector<std::pair<int, int32_t>>{{34, 2}, {35, 4}, {36, 2}, {37, 4}, {38, 8}, {39, 2}, {35, -1}})
+            CHECK_EQ(c.setOptions(withOptions({{3, 70}, {4, 70}, {e, bad}})), int32_t(kErrNoAttribute));
+        CHECK_EQ(c.setOptions(withOptions({{3, 70}, {4, 70}, {34, 1}, {35, 3}, {36, 1}, {37, 3}, {38, 7}, {39, 1}})), kOK);
+        CHECK_EQ(c.optionsForGet().size(), size_t(40));
+        CHECK_EQ(c.option(38, 0), 7);
+    }
+    auto sceneOf = [&](int32_t type, std::initializer_list<std::pair<int, int32_t>> opts, bool labels = false) {
+        Document d;
+        ObjectId id = chart3D(d, type, 4, 3);
+        ChartSpec& c = *d.find(id)->chart;
+        std::vector<int32_t> codes = c.options;
+        codes.resize(40, 0);
+        for (auto [e, v] : opts) codes[size_t(e - 1)] = v;
+        CHECK_EQ(c.setOptions(codes), kOK);
+        if (labels) c.values.position = 1;
+        Scene s;
+        buildDocumentScene(d, s, m);
+        return s;
+    };
+    auto count = [](const Scene& s, auto pred) { return std::count_if(s.ops.begin(), s.ops.end(), pred); };
+    auto series = [](const DrawOp& op) { return op.partType == kPartSeries; };
+    // Perspective changes the picture; the legacy projection is the default.
+    Scene ortho = sceneOf(k3DColumn, {}), persp = sceneOf(k3DColumn, {{34, 1}});
+    CHECK(opPoints(*plotPart(ortho, 3))[0].x != opPoints(*plotPart(persp, 3))[0].x ||
+          opPoints(*plotPart(ortho, 3))[1].y != opPoints(*plotPart(persp, 3))[1].y);
+    // Shapes: cylinders have a 32-sided top, cones no top, pyramids triangles only.
+    Scene cyl = sceneOf(k3DColumn, {{35, 1}}), cone = sceneOf(k3DColumn, {{35, 2}}), pyr = sceneOf(k3DColumn, {{35, 3}});
+    CHECK_EQ(count(cyl, [](const DrawOp& op) { return op.partType == kPartSeries && op.partSpecifics % 100 == 4 && opPoints(op).size() == 32; }), 12);
+    CHECK(count(cyl, series) > 12 * 8);
+    CHECK_EQ(count(cone, [](const DrawOp& op) { return op.partType == kPartSeries && op.partSpecifics % 100 == 4; }), 0);
+    CHECK(count(cone, series) > 12 * 8);
+    CHECK(count(pyr, series) >= 12 * 2);
+    CHECK_EQ(count(pyr, [](const DrawOp& op) { return op.partType == kPartSeries && opPoints(op).size() != 3; }), 0);
+    // Shadows: translucent, on the floor and inside it.
+    Scene shadow = sceneOf(k3DColumn, {{39, 1}});
+    std::vector<Point> floor = opPoints(*plotPart(shadow, 3));
+    auto insideFloor = [&](Point p) {
+        bool inside = false;
+        for (size_t i = 0, j = floor.size() - 1; i < floor.size(); j = i++)
+            if ((floor[i].y > p.y) != (floor[j].y > p.y) &&
+                p.x < (floor[j].x - floor[i].x) * (p.y - floor[i].y) / (floor[j].y - floor[i].y) + floor[i].x)
+                inside = !inside;
+        return inside;
+    };
+    int shadows = 0;
+    for (const auto& op : shadow.ops)
+        if (op.partType == kPartPlot && op.partSpecifics == 3 && op.opacity < 1) {
+            ++shadows;
+            Point c{0, 0};
+            for (Point p : opPoints(op)) c = {c.x + p.x, c.y + p.y};
+            c = {c.x / double(opPoints(op).size()), c.y / double(opPoints(op).size())};
+            CHECK(insideFloor(c));
+        }
+    CHECK(shadows > 0 && shadows <= 12);
+    CHECK_EQ(count(ortho, [](const DrawOp& op) { return op.opacity < 1; }), 0);
+    // Surfaces: bands in palette colours, contour lines, a floor map, a colour scale, smoothing.
+    Scene legacy = sceneOf(k3DSurface, {}), bands = sceneOf(k3DSurface, {{36, 1}, {38, 7}}), smooth = sceneOf(k3DSurface, {{37, 2}});
+    CHECK(count(bands, [](const DrawOp& op) {
+              return op.partType == kPartSeries && op.kind == DrawOp::Kind::Path && op.fill.color == ChartSpec::paletteColor(0, 1);
+          }) > 0);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartSeries && op.kind == DrawOp::Kind::Line; }) > 0);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartPlot && op.partSpecifics == 3; }) > 10);
+    CHECK(count(bands, [](const DrawOp& op) { return op.partType == kPartLegend && op.kind == DrawOp::Kind::Rect; }) >= 2);
+    CHECK_EQ(count(legacy, [](const DrawOp& op) { return op.partType == kPartPlot && op.partSpecifics == 3; }), 1);
+    CHECK(count(smooth, series) >= 16 * count(legacy, series));  // 4 x 4 cells, 2 triangles each
+    // Value labels: one per column, by its column.
+    Scene labelled = sceneOf(k3DColumn, {}, true);
+    CHECK_EQ(count(labelled, [](const DrawOp& op) { return op.partType == kPartValueLabels; }), 12);
+    CHECK_EQ(count(ortho, [](const DrawOp& op) { return op.partType == kPartValueLabels; }), 0);
+}
+
+// Tips on 3D charts: the hit test knows the category, and the tip shows the value.
+TEST(tips_on_3d_columns) {
+    EstimatingMeasurer m;
+    Document d;
+    ObjectId id = chart3D(d, k3DColumn, 4, 3);
+    const Object& o = *d.find(id);
+    Scene s;
+    buildDocumentScene(d, s, m);
+    int checked = 0;
+    for (const auto& op : s.ops) {
+        if (op.partType != kPartSeries || op.partSpecifics % 100 != 4) continue;
+        // The middle of a top face: a front column may cover it, so compare with the last face drawn there.
+        std::vector<Point> q = opPoints(op);
+        Point c{(q[0].x + q[2].x) / 2, (q[0].y + q[2].y) / 2};
+        const DrawOp* top = nullptr;
+        for (const auto& other : s.ops)
+            if (other.partType == kPartSeries && other.kind == DrawOp::Kind::Path && screenOverlap(opPoints(other), {c, {c.x + 0.1, c.y}, {c.x, c.y + 0.1}}) > 0)
+                top = &other;
+        int32_t pt = 0, ps = 0, category = -7;
+        CHECK(hitTestChart(o, c, m, pt, ps, &category));
+        CHECK(top != nullptr);
+        if (!top) continue;
+        CHECK_EQ(pt, kPartSeries);
+        // The face reported is the topmost one there, or a later one whose outline passes within
+        // the hit tolerance (3 points); either way its series and category belong together.
+        bool found = false;
+        for (const auto& other : s.ops)
+            if (other.partType == kPartSeries && other.partSpecifics == ps && other.category == category &&
+                screenOverlap(opPoints(other), {{c.x - 3, c.y - 3}, {c.x + 3, c.y - 3}, {c.x + 3, c.y + 3}, {c.x - 3, c.y + 3}}) > 0)
+                found = true;
+        CHECK(found);
+        if (ps == top->partSpecifics && category == top->category) ++checked;
+    }
+    CHECK(checked >= 8);
+    // "Series, Category: value", per the tips' contents (0 value, 1 percentage, 2 both).
+    ChartSpec c = *o.chart;
+    CHECK_EQ(chartTipText(c, 1, 2), std::string("S2, C3: ") + formatNumber(c.data.value(1, 2), ""));
+    c.tips.contents = 1;
+    CHECK(chartTipText(c, 0, 0).find('%') != std::string::npos);
+    CHECK_EQ(chartTipText(c, 0, -1), std::string("S1"));
+}

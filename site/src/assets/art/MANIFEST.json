@@ -1,0 +1,43 @@
+{
+  "purpose": "Decorative art only (backgrounds and section illustrations). No product UI, text, brands or charts: every chart and screenshot on the site is rendered by the plugin (site/gallery).",
+  "generated": "2026-12-20",
+  "service": "OpenRouter Image API",
+  "images": [
+    {
+      "file": "hero.jpg",
+      "used_on": "landing page hero background",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "21:9",
+      "resolution": "2K",
+      "post_processing": "PNG 3136x1344 converted to JPEG, resized to 2400 px wide",
+      "prompt": "Abstract wide background art: soft flowing translucent ribbons and layered gradient curves in deep indigo, violet and teal on a very dark navy background, gentle glowing light, subtle fine grain, lots of calm empty space on the left half, elegant and minimal. No text, no letters, no numbers, no logos, no user interface, no charts."
+    },
+    {
+      "file": "features.jpg",
+      "used_on": "chart types page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract isometric composition of floating translucent glass blocks and soft extruded geometric forms of varying heights, catching light, in violet, teal and warm coral tones on a pale neutral background, clean studio lighting, minimal and elegant. No text, no letters, no numbers, no logos, no user interface, no axes."
+    },
+    {
+      "file": "component.jpg",
+      "used_on": "ChartKit page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract illustration of interlocking smooth modular shapes, like rounded puzzle pieces and gently connected rings, softly lit, in indigo and teal with a single warm coral accent, on a pale background, minimal, calm, generous negative space. No text, no letters, no numbers, no logos, no user interface, no screens."
+    },
+    {
+      "file": "export.jpg",
+      "used_on": "export and printing page illustration",
+      "model": "black-forest-labs/flux-3-image",
+      "aspect_ratio": "4:3",
+      "resolution": "1K",
+      "post_processing": "PNG 1184x880 converted to JPEG",
+      "prompt": "Abstract illustration of soft paper sheets gently fanning out and floating, with subtle colored light passing through them in violet and teal gradients, on a pale background, minimal, elegant, airy. No text, no letters, no numbers, no logos, no printed content, no user interface."
+    }
+  ]
+}
