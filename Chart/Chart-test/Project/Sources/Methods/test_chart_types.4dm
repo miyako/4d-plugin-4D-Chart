@@ -2,6 +2,7 @@
 // The extension chart types (docs/chart-extensions.md) through the legacy commands.
 var $area; $chart; $checked; $available : Integer
 var $name : Text
+var $picture : Picture
 
 $area:=CT New offscreen area
 
@@ -127,7 +128,67 @@ ARRAY REAL($values; 4)
 ASSERT(CT Chart arrays($area; 11; 1; $categories; $series; $values)=-32000)
 ASSERT(CT Error=29)
 
-// Unknown type codes stay error 31.
+// Histogram (12): observations per series; option 1 bins (0 Sturges), 2 cumulative, 3 percent.
+ARRAY TEXT($series; 2)
+$series{1}:="A"
+$series{2}:="B"
+ARRAY REAL($values; 8)
+For ($i; 1; 8)
+	$values{$i}:=$i*1.5
+End for
+$chart:=CT Chart arrays($area; 12; 1; $categories; $series; $values)
+ASSERT($chart>0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=3)
+$options{1}:=201
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+$options{1}:=4
+$options{2}:=1
+$options{3}:=1
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+ARRAY INTEGER($options; 32)  // keeps elements 1-3
+$options{1}:=5
+$options{28}:=3  // the extension block: corner radius applies to histograms
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=40)
+
+// Box plot (13): one box per series; part 12 is the median and whiskers.
+$chart:=CT Chart arrays($area; 13; 1; $categories; $series; $values)
+ASSERT($chart>0)
+ARRAY INTEGER($options; 0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=3)
+ASSERT($options{1}=1)  // 1.5 x IQR whiskers
+$options{3}:=2
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+CT SET CHART LINE ATTRIBUTES($area; $chart; 12; 200; 2; CT Index to color(4); 2)
+ASSERT(CT Error=0)
+CT GET CHART LINE ATTRIBUTES($area; $chart; 12; 200; $pattern; $color; $width)
+ASSERT($width=2)
+CT SET CHART LINE ATTRIBUTES($area; $chart; 12; 900; 2; CT Index to color(4); 2)
+ASSERT(CT Error=14)
+
+// Heat map (14): categories x series coloured by value; option 1 scale, 2 values in cells.
+$chart:=CT Chart arrays($area; 14; 1; $categories; $series; $values)
+ASSERT($chart>0)
+CT GET CHART OPTIONS($area; $chart; $options)
+ASSERT(Size of array($options)=2)
+$options{1}:=1
+$options{2}:=1
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+ASSERT(CT Get legend text($area; $chart; 5)#"")  // five steps of the scale
+$picture:=CT Get chart picture($area; $chart; 0; 0)
+ASSERT(Picture size($picture)>0)
+
+// Unknown type codes stay error 31 (with one series again).
+ARRAY TEXT($series; 1)
+ARRAY REAL($values; 4)
 ASSERT(CT Chart arrays($area; 15; 1; $categories; $series; $values)=-32000)
 ASSERT(CT Error=31)
 $chart:=CT Chart arrays($area; 2; 1; $categories; $series; $values)
@@ -146,9 +207,11 @@ ASSERT(CT Error=0)
 ASSERT(CT Get chart type($area; $chart)=10)
 CT MENU STATUS($area; $checked; 12010; $available; $name)
 ASSERT($checked=1)
+CT MENU STATUS($area; $checked; 12014; $available; $name)
+ASSERT($available=1)
+ASSERT($name#"")
 
 // Pictures render.
-var $picture : Picture
 $picture:=CT Get chart picture($area; $chart; 0; 0)
 ASSERT(Picture size($picture)>0)
 

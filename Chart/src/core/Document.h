@@ -102,6 +102,9 @@ enum ChartType : int32_t {
     kBubble = 9,     // XY: series pairs of Y and bubble size
     kWaterfall = 10, // one series of changes
     kStock = 11,     // high-low, high-low-close or open-high-low-close series
+    kHistogram = 12, // each series' values are observations
+    kBoxPlot = 13,   // one box per series, its values the samples
+    kHeatMap = 14,   // categories x series, coloured by value
     k3DColumn = 100,
     k3DLine = 101,
     k3DArea = 102,
@@ -132,6 +135,7 @@ enum PartType : int32_t {
     // Extensions (docs/chart-extensions.md)
     kPartTrend = 10,   // trend lines, partSpecifics = series * 100
     kPartConnector = 11,  // waterfall connector lines (one style per chart)
+    kPartBox = 12,        // box plot median and whiskers, partSpecifics = series * 100
     kPartLeader = 13,  // pie label leader lines (one style per chart)
 };
 
@@ -193,6 +197,7 @@ struct SeriesStyle {
     TextStyle valueText{0, 9, kStylePlain, kBlack, kJustCenter};
     std::vector<uint8_t> picture;  // encoded image for picture charts
     LineStyle trend;               // trend line (option 25), part 10
+    LineStyle box{kPatternSolid, kBlack, 1};  // box plot median, whiskers and mean (part 12)
     static LineStyle defaultTrend(Color c) { return {5, c, 1.5}; }  // pattern 5 draws dashed
 };
 

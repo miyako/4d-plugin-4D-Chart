@@ -183,6 +183,44 @@ const SeriesStyle& seriesStyle(const ChartSpec& c, int i) {
     return c.series[size_t(i) % c.series.size()];
 }
 
+// Heat map (type 14) colours. Option 1 = 0, sequential: from a pale tint of series 1's fill colour
+// at the smallest value to the colour itself at the largest. 1, diverging: white at 0, series 1's
+// colour at the largest |value| above 0, series 2's below.
+void heatRange(const ChartSpec& c, double& lo, double& hi) {
+    lo = 0, hi = 0;
+    bool any = false;
+    for (int s = 0; s < c.data.seriesCount(); ++s)
+        for (int i = 0; i < c.data.categoryCount(); ++i)
+            if (c.data.has(s, i)) {
+                double v = c.data.value(s, i);
+                lo = any ? std::min(lo, v) : v, hi = any ? std::max(hi, v) : v, any = true;
+            }
+    if (c.option(1, 0) == 1) {
+        double m = std::max(std::fabs(lo), std::fabs(hi));
+        lo = -m, hi = m;
+    }
+}
+
+Color heatColor(const ChartSpec& c, double v, double lo, double hi) {
+    auto fillOf = [&](size_t s) { return s < c.series.size() ? c.series[s].fill.color : ChartSpec::paletteColor(0, s); };
+    if (c.option(1, 0) == 1) {
+        double m = std::max(std::fabs(lo), std::fabs(hi));
+        double t = m > 0 ? std::clamp(std::fabs(v) / m, 0.0, 1.0) : 0;
+        return tint(fillOf(v >= 0 ? 0 : 1), 1 - t);
+    }
+    double t = hi > lo ? std::clamp((v - lo) / (hi - lo), 0.0, 1.0) : 1;
+    return tint(fillOf(0), 0.92 * (1 - t));
+}
+
+// The heat map legend: five steps of the scale, smallest first.
+std::vector<double> heatLegendValues(const ChartSpec& c) {
+    double lo, hi;
+    heatRange(c, lo, hi);
+    std::vector<double> out;
+    for (int k = 0; k < 5; ++k) out.push_back(lo + (hi - lo) * k / 4);
+    return out;
+}
+
 // The legend's default text for item i (0-based), and the number of items. Pie slices are
 // categories; waterfall and stock items name the meaning of their colours (series styles 1-3,
 // 1-2); bubble items are the series pairs, named by their Y series.
@@ -200,6 +238,9 @@ std::vector<std::string> defaultLegendItems(const ChartSpec& c) {
         case kStock: return {i18n::tr("chart.up", lang), i18n::tr("chart.down", lang)};
         case kBubble:
             for (int k = 0; k < c.data.seriesCount() / 2; ++k) out.push_back(seriesName(c, 2 * k));
+            return out;
+        case kHeatMap:
+            for (double v : heatLegendValues(c)) out.push_back(formatNumber(v, c.values.format));
             return out;
         default:
             for (int s = 0; s < c.data.seriesCount(); ++s) out.push_back(seriesName(c, s));
@@ -294,7 +335,14 @@ Rect layoutLegend(Ctx& x, Rect& avail, bool draw) {
         double textX = L.reverseKey ? cx : cx + key + pad;
         Rect k{keyX, cy + (lh - key) / 2, keyX + key, cy + (lh + key) / 2};
         int32_t spec = int32_t(index + 1) * 100;
-        if (lineKey && !pie) {
+        if (x.c.type == kHeatMap) {  // a step of the colour scale
+            double lo, hi;
+            heatRange(x.c, lo, hi);
+            auto steps = heatLegendValues(x.c);
+            FillStyle f{kPatternSolid, heatColor(x.c, steps[std::min(index, steps.size() - 1)], lo, hi)};
+            LineStyle border{kPatternSolid, makeColor(0x99, 0x99, 0x99), 0.5};
+            x.scene.add(rectOp(k, &f, &border, x.id, kPartLegend, 0));
+        } else if (lineKey && !pie) {
             LineStyle ls = st.line;
             x.scene.add(lineOp({k.l, (k.t + k.b) / 2}, {k.r, (k.t + k.b) / 2}, ls, x.id, kPartSeries, spec));
         } else {
@@ -1515,6 +1563,204 @@ void layoutBubble(Ctx& x, Rect avail) {
 }
 
 // --------------------------------------------------------------------------------------------
+// Histogram (type 12): each series' values are observations, counted in bins shared by every
+// series (from the smallest observation to the largest). Option 1: bin count, 0 automatic
+// (Sturges: ceil(log2 n) + 1 for the largest series' n); 2 cumulative; 3 percent of the series'
+// observations instead of counts. Each bin holds one bar per series, side by side.
+
+void layoutHistogram(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    std::vector<std::vector<double>> obs(size_t(std::max(0, x.ns)));
+    for (int s = 0; s < x.ns; ++s)
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(s, i)) obs[size_t(s)].push_back(c.data.value(s, i));
+    std::vector<double> all;
+    size_t largest = 0;
+    for (const auto& o : obs) all.insert(all.end(), o.begin(), o.end()), largest = std::max(largest, o.size());
+    int bins = c.option(1, 0) > 0 ? c.option(1, 0) : sturgesBins(largest);
+    double lo = 0, width = 1;
+    histogramBins(all, bins, lo, width);  // the shared edges
+    bool cumulative = c.option(2, 0) == 1, percent = c.option(3, 0) == 1;
+    std::vector<std::vector<double>> heights;
+    double top = 0;
+    for (const auto& o : obs) {
+        std::vector<double> h(size_t(bins), 0);
+        for (double v : o) h[size_t(binIndex(v, lo, width, bins))] += 1;
+        for (int b = 1; cumulative && b < bins; ++b) h[size_t(b)] += h[size_t(b - 1)];
+        for (auto& v : h) {
+            if (percent && !o.empty()) v = v / double(o.size()) * 100;
+            top = std::max(top, v);
+        }
+        heights.push_back(h);
+    }
+    // Axes: the observations along x, ticks where the nice scale puts them; counts up the y axis.
+    Axis xa;
+    double nmin, nmax, nmajor;
+    xa.min = lo, xa.max = lo + width * bins;
+    niceScale(xa.min, xa.max, 6, nmin, nmax, nmajor);
+    xa.major = nmajor, xa.minor = 0, xa.reverse = c.axes[0].reverse != 0;
+    Axis ya = scaledAxis(c.axes[2], 0, std::max(top, 1.0));
+    const auto& xs = c.axes[0];
+    const auto& ys = c.axes[2];
+    auto yLabels = valueTickLabels(ya, ys), xLabels = valueTickLabels(xa, xs);
+    double valExtent = ys.labelPosition ? labelDepth(x, yLabels, ys, false, avail.height() / std::max<size_t>(1, yLabels.size())) + 8 : 0;
+    double catExtent = xs.labelPosition ? labelDepth(x, xLabels, xs, true, avail.width() / std::max<size_t>(1, xLabels.size())) + 8 : 0;
+    Rect plot = avail;
+    reserveLabels(plot, ys, false, valExtent);
+    reserveLabels(plot, xs, true, catExtent);
+    plot.r -= 8;
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = plot;
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+    drawValueAxis(x, ya, true, 2, plot.l);
+    drawValueAxis(x, xa, false, 0, plot.b);
+    int ns = std::max(1, x.ns);
+    for (int s = 0; s < x.ns; ++s) {
+        const SeriesStyle& st = seriesStyle(c, s);
+        for (int b = 0; b < bins; ++b) {
+            double v = heights[size_t(s)][size_t(b)];
+            if (v <= 0) continue;
+            double x0 = xa.map(lo + width * b, plot.l, plot.r), x1 = xa.map(lo + width * (b + 1), plot.l, plot.r);
+            if (x1 < x0) std::swap(x0, x1);
+            double w = (x1 - x0) / ns;
+            Rect r{x0 + w * s, ya.map(v, plot.b, plot.t), x0 + w * (s + 1), ya.map(0, plot.b, plot.t)};
+            barOp(x, r.normalized(), st, (s + 1) * 100 + 1);
+            if (c.values.position > 0)
+                x.scene.add(textOp(formatNumber(v, c.values.format.empty() ? (percent ? "0.#" : "0") : c.values.format),
+                                   st.valueText, {(r.l + r.r) / 2, r.t - 2}, 1, 2, 0, x.id, kPartValueLabels, (s + 1) * 100));
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Box plot (type 13): one box per series along the category axis, from its values. The box runs
+// from the first to the third quartile, with a line at the median; whiskers reach the extremes
+// (option 1 = 0) or the farthest values within 1.5 x IQR of the box (1). Option 2 marks the values
+// beyond the whiskers, option 3 the mean (a diamond). Box fill: the series' fill (part 8); median,
+// whiskers and mean: part 12.
+
+void layoutBoxPlot(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    int whiskers = c.option(1, 1);
+    bool outliers = c.option(2, 1) == 1, mean = c.option(3, 0) == 1;
+    std::vector<BoxStats> boxes;
+    std::vector<std::string> labels;
+    double lo = 0, hi = 0;
+    bool any = false;
+    for (int s = 0; s < x.ns; ++s) {
+        std::vector<double> v;
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(s, i)) v.push_back(c.data.value(s, i));
+        boxes.push_back(boxStats(v, whiskers));
+        labels.push_back(seriesName(c, s));
+        const BoxStats& b = boxes.back();
+        if (b.count == 0) continue;
+        double l = b.low, h = b.high;
+        if (outliers)
+            for (double o : b.outliers) l = std::min(l, o), h = std::max(h, o);
+        lo = any ? std::min(lo, l) : l, hi = any ? std::max(hi, h) : h, any = true;
+    }
+    CategoryFrame f = categoryFrame(x, avail, labels, scaledAxis(c.axes[2], lo, hi), false);
+    double w = f.slot * 0.5;
+    for (int s = 0; s < x.ns; ++s) {
+        const BoxStats& b = boxes[size_t(s)];
+        if (b.count == 0) continue;
+        const SeriesStyle& st = seriesStyle(c, s);
+        int32_t spec = (s + 1) * 100;
+        double mid = f.mid(s);
+        // Whiskers and caps, then the box over them, then the median.
+        x.scene.add(lineOp(f.at(mid, b.q3), f.at(mid, b.high), st.box, x.id, kPartBox, spec));
+        x.scene.add(lineOp(f.at(mid, b.q1), f.at(mid, b.low), st.box, x.id, kPartBox, spec));
+        x.scene.add(lineOp(f.at(mid - w / 4, b.high), f.at(mid + w / 4, b.high), st.box, x.id, kPartBox, spec));
+        x.scene.add(lineOp(f.at(mid - w / 4, b.low), f.at(mid + w / 4, b.low), st.box, x.id, kPartBox, spec));
+        LineStyle border{kPatternSolid, st.box.color, std::min(st.box.width, 1.0)};
+        x.scene.add(rectOp(f.bar(mid - w / 2, mid + w / 2, b.q1, b.q3), &st.fill, &border, x.id, kPartSeries, spec + 1));
+        LineStyle median = st.box;
+        median.width = std::max(1.5, st.box.width * 1.5);
+        x.scene.add(lineOp(f.at(mid - w / 2, b.median), f.at(mid + w / 2, b.median), median, x.id, kPartBox, spec));
+        if (mean) {
+            Point p = f.at(mid, b.mean);
+            double r = std::max(3.0, w * 0.08);
+            FillStyle mf{kPatternSolid, kWhite};
+            x.scene.add(polyOp({{p.x, p.y - r}, {p.x + r, p.y}, {p.x, p.y + r}, {p.x - r, p.y}}, true, &mf, &st.box, x.id, kPartBox, spec));
+        }
+        if (outliers)
+            for (double o : b.outliers) {
+                Point p = f.at(mid, o);
+                LineStyle ring{kPatternSolid, shade(st.fill.color, 0.7), 1};
+                DrawOp op = rectOp({p.x - 2.5, p.y - 2.5, p.x + 2.5, p.y + 2.5}, nullptr, &ring, x.id, kPartSeries, spec + 1);
+                op.kind = DrawOp::Kind::Oval;
+                x.scene.add(op);
+            }
+        if (c.values.position > 0)
+            x.scene.add(textOp(formatNumber(b.median, c.values.format), st.valueText, f.at(mid + w / 2 + 3, b.median), 0, 1, 0,
+                               x.id, kPartValueLabels, spec));
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Heat map (type 14): a grid of categories (columns) by series (rows, the first at the top),
+// each cell coloured by its value (heatColor). Option 2 writes the values in the cells. The
+// legend shows the scale.
+
+void layoutHeatMap(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    const auto& catSpec = c.axes[0];
+    const auto& serSpec = c.axes[1];
+    std::vector<std::string> cats, rows;
+    for (int i = 0; i < x.nc; ++i) cats.push_back(categoryName(c, i));
+    for (int s = 0; s < x.ns; ++s) rows.push_back(seriesName(c, s));
+    int nc = std::max(1, x.nc), nr = std::max(1, x.ns);
+    double catExtent = catSpec.labelPosition ? labelDepth(x, cats, catSpec, true, avail.width() / nc) + 6 : 0;
+    // Row labels beside the grid: the series axis' labels, on the left unless placed right (4).
+    AxisSpec rowSpec = serSpec;
+    if (rowSpec.labelPosition != 4 && rowSpec.labelPosition != 0) rowSpec.labelPosition = 2;
+    double rowExtent = rowSpec.labelPosition ? labelDepth(x, rows, rowSpec, false, avail.height() / nr) + 6 : 0;
+    Rect plot = avail;
+    reserveLabels(plot, catSpec, true, catExtent);
+    reserveLabels(plot, rowSpec, false, rowExtent);
+    plot.r = std::max(plot.r, plot.l + 10);
+    plot.b = std::max(plot.b, plot.t + 10);
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = plot;
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+    double cw = plot.width() / nc, rh = plot.height() / nr;
+    double lo, hi;
+    heatRange(c, lo, hi);
+    bool showValues = c.option(2, 0) == 1;
+    for (int s = 0; s < x.ns; ++s)
+        for (int i = 0; i < x.nc; ++i) {
+            if (!c.data.has(s, i)) continue;
+            int col = catSpec.reverse ? nc - 1 - i : i, row = serSpec.reverse ? nr - 1 - s : s;
+            Rect r{plot.l + cw * col, plot.t + rh * row, plot.l + cw * (col + 1), plot.t + rh * (row + 1)};
+            double v = c.data.value(s, i);
+            FillStyle fill{kPatternSolid, heatColor(c, v, lo, hi)};
+            LineStyle grid{kPatternSolid, kWhite, 1};
+            x.scene.add(rectOp(r, &fill, &grid, x.id, kPartSeries, (s + 1) * 100 + 1));
+            if (showValues) {
+                TextStyle ts = seriesStyle(c, 0).valueText;
+                Color f = fill.color;
+                ts.color = (red(f) * 299 + green(f) * 587 + blue(f) * 114) / 1000 < 128 ? kWhite : kBlack;
+                x.scene.add(textOp(formatNumber(v, c.values.format), ts, {(r.l + r.r) / 2, (r.t + r.b) / 2}, 1, 1, 0, x.id,
+                                   kPartValueLabels, (s + 1) * 100));
+            }
+        }
+    int step = labelStep(x, cats, catSpec, true, cw);
+    double edge = labelEdge(plot, catSpec, true);
+    for (int i = 0; i < x.nc; ++i)
+        if (catSpec.labelPosition && showLabel(i, x.nc, step)) {
+            int col = catSpec.reverse ? nc - 1 - i : i;
+            axisLabel(x, cats[size_t(i)], catSpec, true, edge, plot.l + cw * (col + 0.5), i / step, cw, 0);
+        }
+    double rowEdge = labelEdge(plot, rowSpec, false);
+    for (int s = 0; s < x.ns; ++s)
+        if (rowSpec.labelPosition) {
+            int row = serSpec.reverse ? nr - 1 - s : s;
+            axisLabel(x, rows[size_t(s)], rowSpec, false, rowEdge, plot.t + rh * (row + 0.5), s, rh, 1);
+        }
+}
+
+// --------------------------------------------------------------------------------------------
 // Pie
 
 // A pie wedge, or with `inner` > 0 a ring segment (donut, option 27).
@@ -1892,6 +2138,54 @@ void layout3D(Ctx& x, Rect avail) {
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY) { return shapedLine(pts, shape, alongY); }
 std::vector<std::string> legendDefaults(const ChartSpec& c) { return defaultLegendItems(c); }
 
+int sturgesBins(size_t n) { return n <= 1 ? 1 : int(std::ceil(std::log2(double(n)))) + 1; }
+
+std::vector<int32_t> histogramBins(const std::vector<double>& values, int bins, double& lo, double& width) {
+    bins = std::max(1, bins);
+    lo = 0, width = 1;
+    if (values.empty()) return std::vector<int32_t>(size_t(bins), 0);
+    lo = *std::min_element(values.begin(), values.end());
+    double hi = *std::max_element(values.begin(), values.end());
+    width = hi > lo ? (hi - lo) / bins : 1.0;
+    if (!(hi > lo)) lo -= width * bins / 2;  // all equal: centred in the middle bin
+    std::vector<int32_t> counts(size_t(bins), 0);
+    for (double v : values) ++counts[size_t(binIndex(v, lo, width, bins))];
+    return counts;
+}
+
+int binIndex(double v, double lo, double width, int bins) {
+    int b = width > 0 ? int(std::floor((v - lo) / width + 1e-9)) : 0;
+    return std::clamp(b, 0, std::max(1, bins) - 1);  // the largest value falls in the last bin
+}
+
+namespace {
+double quantile(const std::vector<double>& sorted, double p) {
+    double h = (double(sorted.size()) - 1) * p;
+    size_t k = size_t(std::floor(h));
+    double frac = h - double(k);
+    return k + 1 < sorted.size() ? sorted[k] + (sorted[k + 1] - sorted[k]) * frac : sorted[k];
+}
+}  // namespace
+
+BoxStats boxStats(std::vector<double> v, int whiskers) {
+    BoxStats b;
+    b.count = int32_t(v.size());
+    if (v.empty()) return b;
+    std::sort(v.begin(), v.end());
+    b.q1 = quantile(v, 0.25), b.median = quantile(v, 0.5), b.q3 = quantile(v, 0.75);
+    b.mean = std::accumulate(v.begin(), v.end(), 0.0) / double(v.size());
+    b.low = v.front(), b.high = v.back();
+    if (whiskers == 1) {
+        double iqr = b.q3 - b.q1, fenceLo = b.q1 - 1.5 * iqr, fenceHi = b.q3 + 1.5 * iqr;
+        b.low = b.q1, b.high = b.q3;
+        for (double x : v) {
+            if (x < fenceLo || x > fenceHi) b.outliers.push_back(x);
+            else b.low = std::min(b.low, x), b.high = std::max(b.high, x);
+        }
+    }
+    return b;
+}
+
 // --------------------------------------------------------------------------------------------
 // Public API
 
@@ -2068,6 +2362,9 @@ static Rect chartLayoutInternal(const Object& o, Scene& scene, TextMeasurer& m) 
         case kBubble: layoutBubble(x, avail); break;
         case kWaterfall: layoutWaterfall(x, avail); break;
         case kStock: layoutStock(x, avail); break;
+        case kHistogram: layoutHistogram(x, avail); break;
+        case kBoxPlot: layoutBoxPlot(x, avail); break;
+        case kHeatMap: layoutHeatMap(x, avail); break;
         default:
             if (is3D(c.type)) layout3D(x, avail);
             else layoutCategoryChart(x, avail);

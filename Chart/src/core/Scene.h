@@ -118,6 +118,20 @@ std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alon
 // The legend items' default texts (CT Get legend text): series, pie slices, or for the extension
 // types the meaning of their colours (waterfall, stock) or the series pairs (bubble).
 std::vector<std::string> legendDefaults(const ChartSpec& c);
+// Histograms (type 12): Sturges' bin count, ceil(log2 n) + 1; equal bins from the smallest value
+// to the largest (the largest in the last bin), their counts, and the bin of a value.
+int sturgesBins(size_t n);
+std::vector<int32_t> histogramBins(const std::vector<double>& values, int bins, double& lo, double& width);
+int binIndex(double v, double lo, double width, int bins);
+// Box plots (type 13): quartiles by linear interpolation between order statistics (as Excel's
+// QUARTILE.INC); whiskers 0 reach the extremes, 1 the farthest values within 1.5 x IQR of the box,
+// the others being outliers.
+struct BoxStats {
+    int32_t count = 0;
+    double q1 = 0, median = 0, q3 = 0, low = 0, high = 0, mean = 0;
+    std::vector<double> outliers;
+};
+BoxStats boxStats(std::vector<double> values, int whiskers);
 size_t utf8Length(const std::string& s);
 std::string utf8Substr(const std::string& s, size_t start, size_t count);
 
