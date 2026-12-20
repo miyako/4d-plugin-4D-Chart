@@ -33,6 +33,11 @@ Function type($type : Variant) : cs.Chart
 //   light), perspective (Boolean), shape ("box", "cylinder", "cone", "pyramid"; 3D column),
 //   surfaceColors ("shades", "bands"), smoothing (0-3), contours, floorMap and colorScale
 //   (Booleans; 3D surface), shadow (Boolean). Any element by number: {element21: 1}.
+// The extension types' own options: bubble: bubbleSize (1-100), negativeSizes ("hidden",
+//   "hollow"); waterfall: horizontal, total (Boolean), gap (0-100); stock: stockStyle
+//   ("candlestick", "ohlc", "highLow"); histogram: bins (0 automatic, 1-200), cumulative
+//   (Boolean), binsAs ("counts", "percent"); box plot: whiskers ("minMax", "iqr"), outliers and
+//   mean (Boolean); heat map: colorScale ("sequential", "diverging"), cellValues (Boolean).
 Function options($options : Object) : cs.Chart
 	var $name : Text
 	var $element; $type; $i; $mask; $bit : Integer
@@ -57,12 +62,35 @@ Function options($options : Object) : cs.Chart
 			: ($name="overlap")
 				$element:=3
 			: ($name="gap")
-				$element:=4
+				$element:=($type=10) ? 3 : 4  // a waterfall's gap is element 3
 			: ($name="points")
 				$element:=3
 				$value:=Bool($value) ? 1 : 0
 			: ($name="startAngle")
 				$element:=1
+			: ($name="bubbleSize") | ($name="bins")
+				$element:=1
+			: ($name="negativeSizes")
+				$element:=2
+				$value:=(Value type($value)=Is text) ? (["hidden"; "hollow"].indexOf($value)) : $value
+			: ($name="total") | ($name="cumulative") | ($name="outliers") | ($name="cellValues")
+				$element:=2
+				$value:=Bool($value) ? 1 : 0
+			: ($name="stockStyle")
+				$element:=1
+				$value:=(Value type($value)=Is text) ? (["candlestick"; "ohlc"; "highLow"].indexOf($value)) : $value
+			: ($name="binsAs")
+				$element:=3
+				$value:=(Value type($value)=Is text) ? (["counts"; "percent"].indexOf($value)) : $value
+			: ($name="whiskers")
+				$element:=1
+				$value:=(Value type($value)=Is text) ? (["minMax"; "iqr"].indexOf($value)) : $value
+			: ($name="mean")
+				$element:=3
+				$value:=Bool($value) ? 1 : 0
+			: ($name="colorScale")
+				$element:=1
+				$value:=(Value type($value)=Is text) ? (["sequential"; "diverging"].indexOf($value)) : $value
 			: ($name="logarithmic")
 				$element:=21
 				$value:=Bool($value) ? 1 : 0

@@ -123,6 +123,12 @@ CT SET CHART LINE ATTRIBUTES($area; $chart; 11; 0; 2; CT Index to color(16); 1) 
 They work as 12001–12008: they change the selected chart's type, are checked for its current
 type, and are unavailable when the chart's data doesn't fit the type.
 
+In the editor they are in Chart > 2D, after the legacy types, and in the New chart panel's type
+list. The Options panel (4010) shows each type's own options above the extension block, and a
+click selects parts 11 and 12 (`CT GET CHART PART`). The ChartKit component names them in
+`cs.Chart.Type` (`bubble`, `waterfall`, `stock`, `histogram`, `boxPlot`, `heatMap`) and takes their
+options by name in `.options()`.
+
 ## 3D view (`CT SET 3D VIEW`)
 
 Rotation accepts 0–360 degrees, an extension of the legacy 0–90; elevation stays 0–90. Values

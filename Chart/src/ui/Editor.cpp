@@ -294,10 +294,17 @@ bool Editor::handle(const InputEvent& e) {
                         // Series parts are series x 100; a pie's slices are categories x 100.
                         int32_t n = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
-                        const auto& names = o.chart->type == kPie ? data.categories : data.series;
-                        // With the category (3D charts) the tip shows the value too.
-                        if (n >= 0 && n < int32_t(names.size()))
-                            tip_ = category >= 0 && o.chart->type != kPie ? chartTipText(*o.chart, n, category) : names[size_t(n)];
+                        int32_t type = o.chart->type;
+                        if (type == kWaterfall || type == kStock || type == kBubble) {
+                            // Their colours mean increase/decrease/total, up/down, or a series pair.
+                            auto names = legendDefaults(*o.chart);
+                            if (n >= 0 && n < int32_t(names.size())) tip_ = names[size_t(n)];
+                        } else {
+                            const auto& names = type == kPie ? data.categories : data.series;
+                            // With the category (3D charts) the tip shows the value too.
+                            if (n >= 0 && n < int32_t(names.size()))
+                                tip_ = category >= 0 && type != kPie ? chartTipText(*o.chart, n, category) : names[size_t(n)];
+                        }
                         tipAt_ = {e.x, e.y};
                     }
                     break;
@@ -904,6 +911,9 @@ void Editor::menuBar() {
             item(tr("type.area"), 12001); item(tr("type.column"), 12002); item(tr("type.line"), 12003);
             item(tr("type.scatter"), 12004); item(tr("type.pie"), 12005); item(tr("type.picture"), 12006);
             item(tr("type.polar"), 12007); item(tr("type.xy"), 12008);
+            ImGui::Separator();  // extension types (docs/chart-extensions.md)
+            item(tr("type.bubble"), 12009); item(tr("type.waterfall"), 12010); item(tr("type.stock"), 12011);
+            item(tr("type.histogram"), 12012); item(tr("type.boxplot"), 12013); item(tr("type.heatmap"), 12014);
             ImGui::EndMenu();
         }
         if (menu("menu.3d")) {
