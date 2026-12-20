@@ -9,8 +9,9 @@ const tutorial = `${data.github}/tree/main/Samples/ChartTutorial`;
 <div class="ct-grid">
   <a class="ct-card" href={data.release}>
     <span class="ct-icon"><Icon name="download" /></span>
-    <h3>4D Chart {data.version}</h3>
-    <p>The plugin and the compiled ChartKit component, as a ZIP or a DMG, with SHA-256 checksums and provenance.</p>
+    <h3>{data.releaseVersion ? `4D Chart ${data.releaseVersion}` : '4D Chart, latest release'}</h3>
+    <p>The plugin and the compiled ChartKit component, as a ZIP or a DMG, with SHA-256 checksums and provenance.
+    {data.releaseVersion !== data.version && <>Version {data.version} is in preparation.</>}</p>
   </a>
   {data.available.brochure ? (
     <a class="ct-card" href={href('downloads/4D-Chart-brochure.pdf')} download>

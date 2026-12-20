@@ -28,6 +28,8 @@ const repo = path.resolve(process.env.CHART_REPO || path.resolve(site, '..'));
 const content = path.join(site, 'src/content/docs');
 const generated = path.join(site, 'src/generated');
 const downloads = path.join(site, 'public/downloads');
+// Files of the synced folders that pages link to (not embed): served as they are.
+const publicDocs = path.join(site, 'public/docs');
 export const GITHUB = 'https://github.com/miyako/4d-plugin-4D-Chart';
 
 const rel = (p) => path.relative(repo, p).split(path.sep).join('/');
@@ -83,6 +85,7 @@ const tutorialDir = 'Samples/ChartTutorial';
 const owned = ['docs/manual', 'docs/migration', 'docs/reference', 'docs/chartkit', 'docs/tutorial-project.md'];
 for (const o of owned) fs.rmSync(path.join(content, o), { recursive: true, force: true });
 fs.rmSync(downloads, { recursive: true, force: true });
+fs.rmSync(publicDocs, { recursive: true, force: true });
 fs.mkdirSync(generated, { recursive: true });
 
 // Every file to copy: [absolute source, destination relative to src/content/docs, extra frontmatter]
@@ -95,10 +98,16 @@ for (const s of sections) {
   available[s.key] = md.length > 0;
   if (!available[s.key]) continue;
   const hasIndex = md.some((f) => /^(readme|index)\.md$/i.test(path.relative(src, f)));
+  const pageDirs = new Set(md.map((f) => path.relative(src, f).split(path.sep)).filter((p) => p.length > 1).map((p) => p[0]));
   for (const f of walk(src)) {
     let r = path.relative(src, f).split(path.sep).join('/');
     if (/(^|\/)readme\.md$/i.test(r)) r = r.replace(/readme\.md$/i, 'index.md');
-    files.push([f, `${s.to}/${r}`, {}]);
+    // A subfolder (manual/reference/) becomes a sidebar group after the section's own pages,
+    // labelled with its capitalized name (ids stay lowercase).
+    const parts = r.split('/');
+    const nested = parts.length > 1 && pageDirs.has(parts[0]);
+    if (nested) parts[0] = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+    files.push([f, `${s.to}/${parts.join('/')}`, nested && /\.md$/i.test(f) ? { offset: 100 } : {}]);
   }
   if (!hasIndex) available[`${s.key}NoIndex`] = true;
 }
@@ -135,7 +144,9 @@ function splitFrontmatter(text) {
 
 const yamlString = (s) => JSON.stringify(s);
 
-function rewriteTarget(target, srcFile, fromId) {
+// embed: an image shown in the page (![]() or <img>), which Astro processes from the copied
+// file; any other link to a non-Markdown file is served from public/ at the same path.
+function rewriteTarget(target, srcFile, fromId, embed = false) {
   if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(target)) return target; // absolute URL, anchor
   const [pathPart, hash = ''] = target.split('#');
   const clean = decodeURI(pathPart.split('?')[0]);
@@ -154,9 +165,15 @@ function rewriteTarget(target, srcFile, fromId) {
     u = u ? `${u}/` : './';
     return u + anchor;
   }
-  // Assets copied with the section keep their relative path.
   const copied = files.find(([s]) => s === resolved);
-  if (copied && !/\.md$/i.test(resolved)) return target;
+  if (copied && !/\.md$/i.test(resolved)) {
+    if (embed) return target;  // relative to the copied Markdown file
+    const out = path.join(publicDocs, ...copied[1].replace(/^docs\//, '').split('/'));
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.copyFileSync(resolved, out);
+    const fromDir = `/${fromId}/`.replace(/\/+/g, '/');
+    return path.posix.relative(fromDir, `/${copied[1]}`) + anchor;
+  }
   const kind = isDir(resolved) ? 'tree' : 'blob';
   return `${GITHUB}/${kind}/main/${r}${anchor}`;
 }
@@ -171,10 +188,10 @@ function rewriteLinks(body, srcFile, fromId) {
       return line
         .replace(/(!?\[[^\]]*\]\()(<[^>]+>|[^)\s]+)((?:\s+"[^"]*")?\))/g, (m, a, t, b) => {
           const bare = t.startsWith('<') ? t.slice(1, -1) : t;
-          return a + rewriteTarget(bare, srcFile, fromId) + b;
+          return a + rewriteTarget(bare, srcFile, fromId, a.startsWith('!')) + b;
         })
         .replace(/^(\s*\[[^\]]+\]:\s*)(\S+)/, (m, a, t) => a + rewriteTarget(t, srcFile, fromId))
-        .replace(/(<(?:img|a)\b[^>]*?\s(?:src|href)=")([^"]+)(")/g, (m, a, t, b) => a + rewriteTarget(t, srcFile, fromId) + b);
+        .replace(/(<(img|a)\b[^>]*?\s(?:src|href)=")([^"]+)(")/g, (m, a, tag, t, b) => a + rewriteTarget(t, srcFile, fromId, tag === 'img') + b);
     })
     .join('\n');
 }
@@ -192,12 +209,13 @@ function transform(srcFile, dest, extra) {
   if (extra.sidebar && !lines.some((l) => /^sidebar\s*:/.test(l))) {
     lines.push(`sidebar:\n  order: ${extra.sidebar.order}`);
   }
+  const offset = extra.offset ?? 0;
   if (!lines.some((l) => /^sidebar\s*:/.test(l)) && /(^|\/)index\.md$/.test(dest)) {
-    lines.push('sidebar:\n  order: 0\n  label: Overview');  // a section's landing page comes first
+    lines.push(`sidebar:\n  order: ${offset}\n  label: Overview`);  // a folder's landing page comes first
   }
   if (!lines.some((l) => /^sidebar\s*:/.test(l))) {
     const m = /^(\d+)[-_ ]/.exec(path.basename(srcFile));
-    if (m) lines.push(`sidebar:\n  order: ${Number(m[1])}`);
+    lines.push(`sidebar:\n  order: ${offset + (m ? Number(m[1]) : 50)}`);
   }
   lines.push(`editUrl: ${yamlString(`${GITHUB}/edit/main/${rel(srcFile)}`)}`);
   body = rewriteLinks(body, srcFile, pageId(dest));
@@ -241,13 +259,34 @@ if (available.brochure) {
 }
 
 const version = fs.readFileSync(path.join(repo, 'VERSION'), 'utf8').trim();
+
+// The download buttons link to the latest *published* release, which can be behind VERSION
+// (bumped before the release is built). Without network access they fall back to
+// releases/latest, which GitHub redirects to that same release.
+async function latestRelease() {
+  try {
+    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': '4d-chart-site-build' };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const api = GITHUB.replace('https://github.com/', 'https://api.github.com/repos/');
+    const r = await fetch(`${api}/releases/latest`, { headers, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { tag: j.tag_name, version: String(j.tag_name).replace(/^v/, ''), url: j.html_url };
+  } catch {
+    return null;
+  }
+}
+const published = await latestRelease();
 const galleryFile = path.join(site, 'public/gallery/gallery.json');
 const gallery = exists(galleryFile) ? JSON.parse(fs.readFileSync(galleryFile, 'utf8')) : [];
 const brochureBytes = available.brochure ? fs.statSync(path.join(repo, brochure)).size : 0;
 const data = {
   version,
   github: GITHUB,
-  release: `${GITHUB}/releases/tag/v${version}`,
+  // version: the repository's VERSION; releaseVersion: the latest published release (null when
+  // unknown); release: where the download buttons go.
+  releaseVersion: published?.version ?? null,
+  release: published?.url ?? `${GITHUB}/releases/latest`,
   available,
   brochureSize: brochureBytes,
   gallery,
@@ -258,4 +297,4 @@ const flags = Object.entries(available)
   .filter(([k]) => !k.endsWith('NoIndex'))
   .map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`)
   .join(', ');
-console.log(`sync-content: ${count} files; ${flags}`);
+console.log(`sync-content: ${count} files; ${flags}; VERSION ${version}, latest release ${published?.tag ?? 'unknown'}`);

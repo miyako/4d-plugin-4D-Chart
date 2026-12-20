@@ -122,7 +122,7 @@ $area.close()
   <li>MIT licensed, with the source on GitHub.</li>
 </ul>
 <div class="ct-actions">
-  <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> Download v{data.version}</a>
+  <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> {data.releaseVersion ? `Download v${data.releaseVersion}` : 'Download the latest release'}</a>
   <a class="ct-btn ct-btn-secondary" href={data.github}><Icon name="github" /> View on GitHub</a>
 </div>
 </div>
