@@ -4,6 +4,7 @@
             "test_all",
             "test_area",
             "test_chart",
+            "test_chart_types",
             "test_errors",
             "test_objects",
             "test_utilities"

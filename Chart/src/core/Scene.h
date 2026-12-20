@@ -115,6 +115,9 @@ std::vector<StyledLine> layoutStyledText(const std::string& text, const std::vec
                                          const TextStyle& base, double width, TextMeasurer& m);
 // Chart option 23: 0 straight, 1 smooth (monotone cubic), 2 step (points along x, or y when alongY).
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY);
+// The legend items' default texts (CT Get legend text): series, pie slices, or for the extension
+// types the meaning of their colours (waterfall, stock) or the series pairs (bubble).
+std::vector<std::string> legendDefaults(const ChartSpec& c);
 size_t utf8Length(const std::string& s);
 std::string utf8Substr(const std::string& s, size_t start, size_t count);
 
