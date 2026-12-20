@@ -21,6 +21,6 @@ DIALOG("chart_form"; $form)
 CLOSE WINDOW($window)
 // setText writes native line endings (CRLF on Windows), so drop the carriage returns.
 $form.events:=$events.exists ? Split string(Replace string($events.getText(); "\r"; ""); "\n"; sk ignore empty strings) : []
-$form.pass:=($form.error=0) & ($form.area>0) & ($form.selectedBefore=0) & ($form.selectedAfter=1) & ($form.events.indexOf("1024")>=0)\
+$form.pass:=($form.error=0) & ($form.panelError=0) & ($form.area>0) & ($form.selectedBefore=0) & ($form.selectedAfter=1) & ($form.events.indexOf("1024")>=0)\
  & ($form.countAfterDelete=0) & ($form.events.indexOf("32")>=0) & ($form.textContent=($form.ime ? "Helloab日本" : "Hello 世界!"))
 TEXT TO DOCUMENT($form.out+"form_result.json"; JSON Stringify($form; *))

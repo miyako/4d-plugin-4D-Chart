@@ -70,7 +70,12 @@ The main ones (details in the [compatibility matrix](docs/compatibility.md)):
   destination (3, macOS only) they write the PDF directly.
 - Field and expression references are live: `CT DO COMMAND(area; 6006)` switches between their
   labels and their values.
-- `CT INSERT FIELD` and `CT INSERT EXPRESSION` insert the current value as static text.
+- The interface (menus, tools, dialogs, `CT MENU STATUS` names) is in English, Japanese, French,
+  German or Spanish. It follows 4D's language (`Get database localization`); the extension area
+  property 100 chooses one: `CT SET AREA PROPERTY(area; 100; 2)` for Japanese, area -1 for every
+  area created afterwards. The non-English texts are drafts awaiting native-speaker review.
+- Dialogs are panels drawn inside the area. `CT DO COMMAND` opens one and returns while it is open
+  (the original waited for the dialog to close); an offscreen area has none (error 4).
 
 ## Building
 

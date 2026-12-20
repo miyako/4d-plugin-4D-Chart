@@ -69,8 +69,26 @@ public:
     // Caret (at the start of the composition) in view coordinates, points: for the candidate window.
     bool caretRect(Rect& out) const;
 
+    // Dialogs as modal panels drawn inside the area, one at a time. While a panel is open it takes
+    // all input. openPanel returns false when the command has no panel or is not available.
+    static bool hasPanel(int32_t command);
+    bool openPanel(int32_t command);
+    bool panelOpen() const { return panel_.command != 0; }
+    int32_t panelCommand() const { return panel_.command; }
+    // The value a number panel edits (Other Size, Other Width), and closing the panel: apply
+    // confirms (as OK does), otherwise it is cancelled. Returns the CT error of applying.
+    double panelNumber() const { return panel_.number; }
+    void setPanelNumber(double value) { panel_.number = value; }
+    int32_t closePanel(bool apply);
+    // The interface language of this area (i18n::kEnglish...).
+    int32_t language() const;
+    // Height of the menu bar and tool rows above the document, points.
+    double chromeHeight() const;
+
 private:
     void drawChrome();
+    void drawPanel();
+    std::string tr(const char* key) const;
     void menuBar();
     void toolRow();
     void inspector();
@@ -84,7 +102,6 @@ private:
     void insertText(const std::string& utf8);
     bool caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const;
     int hitHandle(Point p) const;
-    double chromeHeight() const;
 
     std::shared_ptr<api::Area> area_;
     ImGuiContext* imgui_ = nullptr;
@@ -92,6 +109,7 @@ private:
     double scrollX_ = 0, scrollY_ = 0;
     bool dark_ = false, enterable_ = true, focused_ = false;
     int framesWanted_ = 2;
+    int toolRows_ = 1;  // tool and chart buttons wrap onto this many rows
 
     enum class Drag { None, Move, Resize, RubberBand, Create, Chrome } drag_ = Drag::None;
     Point dragStart_, dragLast_;
@@ -105,6 +123,12 @@ private:
     Point tipAt_;
     std::string marked_;
     int32_t markedCaret_ = 0;
+    struct Panel {
+        int32_t command = 0;
+        double number = 0;
+        bool shown = false;  // the ImGui popup was opened
+        int32_t error = 0;   // last apply error, shown in the panel
+    } panel_;
 };
 
 }  // namespace ct::ui

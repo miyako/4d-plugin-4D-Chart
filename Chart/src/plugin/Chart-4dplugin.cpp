@@ -19,9 +19,11 @@ void PluginMain(PA_long32 selector, PA_PluginParameters params) {
                 ct::plugin::processClosed(PA_GetCurrentProcessNumber());
                 return;
             case 1:
+                ct::plugin::resolveLanguage();
                 ct::plugin::areaEvent(params);
                 return;
             default:
+                ct::plugin::resolveLanguage();
                 ct::plugin::dispatchCommand(selector, params);
                 return;
         }

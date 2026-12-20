@@ -28,6 +28,7 @@ If (Application info.headless)
 	ASSERT($doc.objects[0].references[0].value="East")
 	
 	// 6006 shows the values; the item names the mode it switches to
+	CT SET AREA PROPERTY($area; 100; 1)  // English names
 	CT MENU STATUS($area; $checked; 6006; $available; $name)
 	ASSERT($name="Show Values")
 	CT DO COMMAND($area; 6006)

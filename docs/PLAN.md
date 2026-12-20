@@ -46,6 +46,12 @@ export format, so on-screen and exported output come from one drawing path.
 | 5 Thread-safe offscreen rendering | Done: per-area mutex, no global mutable chart state, `concurrent_offscreen_rendering` test. Commands are declared `threadSafe` except record, field, clipboard, file-dialog, printing and callback commands. `test_compiled` (part of `test_all`) compiles the project, so the 4D compiler checks every preemptive method against the manifest's thread-safety flags, then runs `test_preemptive` in a second tool4d opened in compiled mode: 4 preemptive workers create, export and re-import charts concurrently. |
 | 6 Export parity | Done: one `Scene` feeds raster and vector backends. |
 
+## Interface parity
+
+[PLAN-UI-PARITY.md](PLAN-UI-PARITY.md) covers dialogs, rulers, alerts, text styles, button mode
+and the five interface languages, in phases. Phase 1 (string table, language selection, CJK UI
+font, dialog panel framework) is done.
+
 ## Open gates
 
 The automated Windows parts of G1, G3 and G6 pass in real 4D on Windows; what remains there
