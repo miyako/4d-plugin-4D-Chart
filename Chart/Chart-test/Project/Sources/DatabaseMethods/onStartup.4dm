@@ -13,3 +13,7 @@ If ($param="page_setup_test")
 	page_setup_test
 	QUIT 4D
 End if 
+If ($param="template_test")
+	template_test
+	QUIT 4D
+End if 

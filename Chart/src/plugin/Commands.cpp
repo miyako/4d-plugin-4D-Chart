@@ -291,6 +291,17 @@ void CT_DO_COMMAND(P p) {
         if (!onMainThread()) return reportError(kErrItemDisabled);
         return reportError(openAreaPanel(argL(p, 1), command));
     }
+    if (command == api::kCommandSaveTemplate) {
+        if (!onMainThread()) return reportError(kErrItemDisabled);
+        bool available = false;
+        int32_t err = withArea(argL(p, 1), [&](api::Area& a) {
+            available = api::menuStatus(a, command).available;
+            return kOK;
+        });
+        if (err) return reportError(err);
+        if (!available) return reportError(kErrItemDisabled);
+        return reportError(saveTemplate(argL(p, 1), areaName(argL(p, 1))));
+    }
     if (command == api::kCommandPrint || command == api::kCommandPageSetup) {
         if (!onMainThread()) return reportError(kErrItemDisabled);  // dialogs and printing are UI, not preemptive
         bool available = false;
@@ -464,13 +475,20 @@ void CT_SET_PROPERTIES(P p) {
 // (an extension: 0 follows 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish).
 bool validAreaProperty(int32_t prop) { return prop == 0 || prop == 1 || prop == i18n::kLanguageProperty; }
 
+// Unset template properties (0 saving, 1 loading) mean the server, the default the 2004
+// reference states ("By default, the templates are saved and read on the server machine").
+int32_t areaPropertyValue(const Document& d, int32_t prop) {
+    auto it = d.settings.areaProperties.find(prop);
+    if (it != d.settings.areaProperties.end()) return it->second;
+    return (prop == 0 || prop == 1) ? 1 : 0;
+}
+
 void CT_GET_AREA_PROPERTY(P p) {
     int32_t value = U;
     int32_t err = withDocument(argL(p, 1), [&](Document& d) {
         int32_t prop = argL(p, 2);
         if (!validAreaProperty(prop)) return int32_t(kErrScope);
-        auto it = d.settings.areaProperties.find(prop);
-        value = it == d.settings.areaProperties.end() ? 0 : it->second;
+        value = areaPropertyValue(d, prop);
         return int32_t(kOK);
     });
     outL(p, 3, value);
@@ -1941,6 +1959,128 @@ bool dispatchCommand(PA_long32 selector, PA_PluginParameters params) {
     if (it == table.end()) return false;
     it->second(params);
     return true;
+}
+
+// =============================================================================================
+// Templates (File > Save as Template, 1006)
+//
+// A template is a document saved as "<area name>_" in the database folder: every new area of that
+// name on a form starts with it, ahead of the default area (User Reference, chapter 10). In
+// client/server, area properties 0 (saving) and 1 (loading) choose the server (1, the default) or
+// the client's own database folder (0). Server templates go through the SDK's server document
+// routines, which keep them in the server's database folder.
+
+namespace {
+
+constexpr PA_ulong32 kTemplateType = 0x54455854;     // 'TEXT' (ignored by current 4D versions)
+constexpr PA_ulong32 kTemplateCreator = 0x34444354;  // '4DCT'
+
+std::string templateName(const std::string& areaName) { return areaName + "_"; }
+
+// The local folder for templates: Get 4D folder(Database folder), the folder that contains the
+// project; on a remote client, Get 4D folder(4D Client database folder), its local copy of the
+// database (Database folder there names the server's folder).
+std::string databaseFolderPath(const std::string& file) {
+    constexpr PA_long32 kGet4DFolder = 485, kClientDatabaseFolder = 3, kDatabaseFolder = 4;
+    PA_Variable arg = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&arg, PA_Is4DClient() ? kClientDatabaseFolder : kDatabaseFolder);
+    PA_Variable result = PA_ExecuteCommandByID(kGet4DFolder, &arg, 1);
+    std::string folder;
+    if (PA_GetVariableKind(result) == eVK_Unistring) {
+        PA_Unistring u = PA_GetStringVariable(result);
+        folder = utf8(PA_GetUnistring(&u), PA_GetUnistringLength(&u));
+    }
+    PA_ClearVariable(&result);
+    PA_ClearVariable(&arg);
+    return folder.empty() ? std::string() : host::nativePath(folder + file);
+}
+
+bool onServer(const Document& d, int32_t prop) { return PA_Is4DClient() && areaPropertyValue(d, prop) == 1; }
+
+bool readTemplate(const std::string& name, bool server, std::vector<uint8_t>& out) {
+    if (!server) {
+        std::string path = databaseFolderPath(name);
+        return !path.empty() && readFile(path, out) && !out.empty();
+    }
+    std::u16string docName = utf16(name);
+    auto* unichars = reinterpret_cast<PA_Unichar*>(docName.data());
+    if (!PA_DocumentExistOnServer(unichars, kTemplateType, kTemplateCreator)) return false;
+    PA_long32 size = PA_ReceiveDocumentFromServer(unichars, nullptr);
+    if (size <= 0) return false;
+    out.assign(size_t(size), 0);
+    PA_long32 got = PA_ReceiveDocumentFromServer(unichars, out.data());
+    if (got != size || PA_GetLastError() != eER_NoErr) return false;
+    return true;
+}
+
+bool writeTemplate(const std::string& name, bool server, const std::string& document) {
+    if (!server) {
+        std::string path = databaseFolderPath(name);
+        return !path.empty() && writeFile(path, std::vector<uint8_t>(document.begin(), document.end()));
+    }
+    std::u16string docName = utf16(name);
+    std::vector<char> buffer(document.begin(), document.end());
+    PA_SendDocumentToServer(reinterpret_cast<PA_Unichar*>(docName.data()), buffer.data(), PA_long32(buffer.size()),
+                            kTemplateType, kTemplateCreator);
+    return PA_GetLastError() == eER_NoErr;
+}
+
+}  // namespace
+
+bool loadTemplate(int32_t areaRef, const std::string& areaName) {
+    if (areaName.empty() || !onMainThread()) return false;
+    bool server = false;
+    withDocument(areaRef, [&](Document& d) {
+        server = onServer(d, 1);
+        return int32_t(kOK);
+    });
+    std::vector<uint8_t> bytes;
+    if (!readTemplate(templateName(areaName), server, bytes)) return false;
+    std::vector<std::pair<ObjectId, ChartSource>> sources;
+    int32_t err = withDocument(areaRef, [&](Document& d) {
+        // The session's area properties (template location, language) stay the area's own.
+        auto properties = d.settings.areaProperties;
+        if (int32_t e = loadDocumentBytes(d, bytes, false)) return e;
+        d.settings.areaProperties = properties;
+        d.clearHistory();
+        for (const auto& o : d.objects)
+            if (o.type == ObjectType::Chart && o.chart && o.chart->source.kind != 0) sources.push_back({o.id, o.chart->source});
+        return int32_t(kOK);
+    });
+    if (err) return false;
+    // Charts made from records are brought up to date, as the original did for each record.
+    for (const auto& [id, source] : sources) {
+        ChartData data;
+        if (dataFromSelection(source, data)) continue;
+        withDocument(areaRef, [&](Document& d) {
+            ChartSpec* c;
+            if (chartOf(d, id, c)) return int32_t(kOK);
+            c->data = std::move(data);
+            if (c->data.present.empty()) c->data.present.assign(c->data.values.size(), 1);
+            c->ensureSeriesStyles();
+            d.touch();
+            return int32_t(kOK);
+        });
+    }
+    refreshReferencesImpl(areaRef);
+    return true;
+}
+
+int32_t saveTemplate(int32_t areaRef, const std::string& areaName) {
+    if (!onMainThread()) return kErrItemDisabled;
+    if (areaName.empty()) return kErrItemDisabled;  // only areas on a form have a template
+    std::string document;
+    bool server = false;
+    int32_t err = withDocument(areaRef, [&](Document& d) {
+        server = onServer(d, 0);
+        Document copy = d;
+        for (auto& o : copy.objects) o.selected = false;
+        copy.editing = 0;
+        document = copy.serialize();
+        return int32_t(kOK);
+    });
+    if (err) return err;
+    return writeTemplate(templateName(areaName), server, document) ? kOK : kErrCanceled;
 }
 
 int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {

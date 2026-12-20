@@ -878,6 +878,8 @@ MenuItem menuStatus(Area& area, int32_t command) {
         m.available = false;
         for (auto* o : doc.selection())
             if (o->type == ObjectType::Group) m.available = true;
+    } else if (command == kCommandSaveTemplate) {
+        m.available = !area.offscreen;  // templates belong to areas on forms
     } else if (command == kCommandOtherSize || command == kCommandOtherWidth) {
         m.available = sel && !area.offscreen;  // dialogs need an area on screen
     } else if (command == kCommandPrint || command == kCommandPageSetup) {

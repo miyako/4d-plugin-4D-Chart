@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 #include "4DPluginAPI.h"
 
 #include <cstdint>
@@ -25,6 +28,13 @@ int32_t pageSetupArea(int32_t areaRef);
 // Opens a dialog panel (CT DO COMMAND) in an area shown on a form. Returns the CT error code:
 // 4 when the area is offscreen, not shown, or the command is not available.
 int32_t openAreaPanel(int32_t areaRef, int32_t command);
+
+// Templates: "<area name>_" in the database folder, or on the server in client/server (area
+// properties 0 and 1). loadTemplate returns true when one was found and loaded into the area.
+bool loadTemplate(int32_t areaRef, const std::string& areaName);
+// The name of an area shown on a form (empty for offscreen areas).
+std::string areaName(int32_t areaRef);
+int32_t saveTemplate(int32_t areaRef, const std::string& areaName);
 
 // Re-evaluates the live text references of an area (4D process, main thread only).
 void refreshReferences(int32_t areaRef);
