@@ -56,7 +56,7 @@ or 40 elements if you use the extension block, and change only what you need.
 **A legacy option has no visible effect.** Some options of the legacy plugin are stored but not
 drawn in this version ([Each type's own options](04-chart-types.md#each-types-own-options)).
 Settings of the Tips panel other than on and off are stored too, and the hover tip shows the
-series name.
+series name (a pie slice's category).
 
 **A 3D chart has no legend or value labels.** New 3D charts start with the legend hidden; show
 it with `CT SET LEGEND ATTRIBUTES` or Chart > Legend. Value labels are not drawn on 3D, XY and polar charts.

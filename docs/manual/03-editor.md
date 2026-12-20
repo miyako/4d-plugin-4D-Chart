@@ -37,8 +37,8 @@ and `CT MENU STATUS`.
 | New | 1001 | Removes every object; the settings stay. |
 | Open... | 1002 | Opens a `.4dct` document, or a PNG or SVG made by the plugin, chosen with 4D's file dialog. |
 | Import... | 1013 | Like Open, but adds the file's objects to the document. |
-| Save | 1003 | Saves the document's objects to its file (Save as the first time). The document's settings (size, display items, alerts, page setup) are not saved; see the note below. |
-| Save as... | 1004 | Saves the document's objects as a `.4dct` file. |
+| Save | 1003 | Saves the document, with its settings, to its file (Save as the first time). |
+| Save as... | 1004 | Saves the document as a `.4dct` file. |
 | Save as Template | 1006 | Makes the document the template of every area with this name ([Templates](#templates)). |
 | Export... | 1015 | Writes the document as PNG, JPEG, PDF or SVG, by the extension chosen. |
 | Export selection as... | 1014 | The same, for the selected objects only. |
@@ -46,9 +46,6 @@ and `CT MENU STATUS`.
 | Page Setup... | 1008 | 4D's page setup dialog; the paper, orientation and margins are stored in the document. |
 | Print... | 1009 | Prints the document, with the print dialog. |
 | Print Merge... | 1010 | Prints one page per record ([Print merge](#print-merge)). |
-
-In this version, File > Save and Save as write the objects with the default document settings.
-To keep the settings too, save from code with `CT SAVE DOCUMENT(area; path; ""; -2)`.
 
 **Edit**
 
@@ -192,7 +189,7 @@ Value labels: position (outside or inside the bar, on the left or right...), wha
 ![Tips panel](images/editor/panel-tips.png)
 
 Hover tips: off, always, or on request (with Ctrl or Command held). When on, the tip shows the
-name of the series under the pointer (on pie charts it does not name the slice correctly). The other settings of the panel are stored with the chart.
+name of the series under the pointer (on a pie chart, the slice's category). The other settings of the panel are stored with the chart.
 
 ### View
 

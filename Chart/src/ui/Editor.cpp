@@ -290,9 +290,11 @@ bool Editor::handle(const InputEvent& e) {
                     if (!o.bounds.normalized().contains(p)) continue;
                     int32_t pt = 0, ps = 0;
                     if (hitTestChart(o, p, sharedMeasurer(), pt, ps) && pt == kPartSeries) {
-                        int32_t s = ps / 100 - 1;
+                        // Series parts are series x 100; a pie's slices are categories x 100.
+                        int32_t n = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
-                        if (s >= 0 && s < data.seriesCount()) tip_ = data.series[size_t(s)];
+                        const auto& names = o.chart->type == kPie ? data.categories : data.series;
+                        if (n >= 0 && n < int32_t(names.size())) tip_ = names[size_t(n)];
                         tipAt_ = {e.x, e.y};
                     }
                     break;
