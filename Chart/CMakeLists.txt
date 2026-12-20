@@ -112,7 +112,7 @@ if(APPLE)
         LIBRARY_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins")
     set_source_files_properties(${PLUGIN_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_link_libraries(${PLUGIN_NAME} PRIVATE "-framework CoreGraphics" "-framework CoreFoundation"
-        "-framework AppKit" "-framework PDFKit" "-Wl,-dead_strip" "-Wl,-exported_symbol,_FourDPackex")
+        "-framework AppKit" "-framework PDFKit" "-framework ApplicationServices" "-Wl,-dead_strip" "-Wl,-exported_symbol,_FourDPackex")
 elseif(WIN32)
     add_library(${PLUGIN_NAME} SHARED ${PLUGIN_SOURCES} ${PLUGIN_HEADERS})
     set(PLUGIN_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${PLUGIN_NAME}-test/Plugins/${PLUGIN_NAME}/Contents/Windows64")

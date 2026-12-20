@@ -135,6 +135,32 @@ Else
 End if
 pdf_destination_restore($print)
 
+// macOS: 4D's file destination (2) saves the print job to that path as a PDF, without a dialog
+// (Windows covers 2 above, through Microsoft Print to PDF). The current printer is kept.
+If (Not(Is Windows))
+	var $destination2; $printError : Integer
+	var $previous2; $file : Text
+	GET PRINT OPTION(Destination option; $destination2; $previous2)
+	$file:=$folder+"ct_print_file.pdf"
+	If (Test path name($file)=Is a document)
+		DELETE DOCUMENT($file)
+	End if
+	SET PRINT OPTION(Destination option; 2; $file)
+	CT PRINT($area; 0; 0)
+	$printError:=CT Error
+	If ($printError=59)
+		LOG EVENT(Into system standard outputs; "CT PRINT to a file destination skipped: no print system in this runtime"+Char(Line feed); Information message)
+	Else
+		ASSERT($printError=0)
+		ASSERT(pdf_wait($file)>500)
+		var $fileHead : Blob
+		DOCUMENT TO BLOB($file; $fileHead)
+		$offset:=0
+		ASSERT(BLOB to text($fileHead; UTF8 text without length; $offset; 5)="%PDF-")
+	End if
+	SET PRINT OPTION(Destination option; $destination2; $previous2)
+End if
+
 CT DELETE OFFSCREEN AREA($copy)
 CT DELETE OFFSCREEN AREA($area)
 ASSERT(CT Error=0)

@@ -71,6 +71,26 @@ bool isDarkMode() {
     }
 }
 
+namespace {
+
+// 4D's Get current printer reports the CUPS queue name (HP_OfficeJet_Pro_9010_series), AppKit
+// names printers by display name (HP OfficeJet Pro 9010 series): try the name as given, then map
+// the queue name through Print Core.
+NSPrinter* printerNamed(const std::string& name) {
+    if (name.empty()) return nil;
+    NSString* given = [NSString stringWithUTF8String:name.c_str()];
+    if (!given) return nil;
+    if (NSPrinter* printer = [NSPrinter printerWithName:given]) return printer;
+    PMPrinter queue = PMPrinterCreateFromPrinterID((__bridge CFStringRef)given);
+    if (!queue) return nil;
+    NSString* display = (__bridge NSString*)PMPrinterGetName(queue);
+    NSPrinter* printer = display ? [NSPrinter printerWithName:display] : nil;
+    PMRelease(queue);
+    return printer;
+}
+
+}  // namespace
+
 int32_t print(const PrintJob& job) {
     @autoreleasepool {
         if (job.pdf.empty() || !NSApp) return 59;
@@ -79,7 +99,10 @@ int32_t print(const PrintJob& job) {
         if (!document) return 59;
         NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
         info.horizontallyCentered = YES;
-        info.verticallyCentered = NO;
+        info.verticallyCentered = YES;
+        // Without Page Setup the paper takes the document's orientation. (PDFKit's auto-rotation
+        // placed a landscape page partly off portrait paper, clipping its left and bottom.)
+        info.orientation = job.pageWidth > job.pageHeight ? NSPaperOrientationLandscape : NSPaperOrientationPortrait;
         if (job.paper) {
             // Each PDF page is the whole sheet (margins included), as chosen in Page Setup.
             info.orientation = job.orientation == 2 ? NSPaperOrientationLandscape : NSPaperOrientationPortrait;
@@ -87,12 +110,28 @@ int32_t print(const PrintJob& job) {
             info.leftMargin = info.rightMargin = info.topMargin = info.bottomMargin = 0;
             info.verticallyCentered = YES;
         }
+        // 4D's print settings: its current printer, and its "file" destination (2), which saves the
+        // job to that path without a print dialog, as on Windows. (The "PDF file" destination, 3,
+        // is written directly by the caller.)
+        NSPrinter* printer = printerNamed(job.printer);
+        if (printer) info.printer = printer;
+        if (tracing())
+            std::fprintf(stderr, "CT print printer '%s' -> '%s' file '%s'\n", job.printer.c_str(),
+                         printer ? printer.name.UTF8String : "(default)", job.outputPath.c_str());
+        bool toFile = !job.outputPath.empty();
+        if (toFile) {
+            NSString* path = [NSString stringWithUTF8String:job.outputPath.c_str()];
+            if (!path) return 59;
+            info.jobDisposition = NSPrintSaveJob;
+            info.dictionary[NSPrintJobSavingURL] = [NSURL fileURLWithPath:path];
+        }
         NSPrintOperation* operation = [document printOperationForPrintInfo:info
                                                                scalingMode:kPDFPrintPageScaleDownToFit
-                                                                autoRotate:job.paper ? NO : YES];
+                                                                autoRotate:NO];
         if (!operation) return 59;
-        operation.jobTitle = [NSString stringWithUTF8String:job.title.c_str()];
-        operation.showsPrintPanel = job.dialog;
+        NSString* title = [NSString stringWithUTF8String:job.title.c_str()];
+        if (title) operation.jobTitle = title;
+        operation.showsPrintPanel = job.dialog && !toFile;
         operation.showsProgressPanel = job.cancellable;
         return [operation runOperation] ? 0 : 20;
     }
