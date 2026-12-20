@@ -121,6 +121,9 @@ enum PartType : int32_t {
     kPartMinorGrid = 7,
     kPartSeries = 8,
     kPartValueLabels = 9,
+    // Extensions (docs/chart-extensions.md)
+    kPartTrend = 10,   // trend lines, partSpecifics = series * 100
+    kPartLeader = 13,  // pie label leader lines (one style per chart)
 };
 
 struct ScaleSpec {
@@ -180,6 +183,8 @@ struct SeriesStyle {
     LineStyle line;
     TextStyle valueText{0, 9, kStylePlain, kBlack, kJustCenter};
     std::vector<uint8_t> picture;  // encoded image for picture charts
+    LineStyle trend;               // trend line (option 25), part 10
+    static LineStyle defaultTrend(Color c) { return {5, c, 1.5}; }  // pattern 5 draws dashed
 };
 
 struct ChartData {
@@ -220,6 +225,7 @@ struct ChartSpec {
     std::vector<SeriesStyle> series;
     FillStyle plotFill{kPatternNone, kWhite};
     LineStyle plotLine{kPatternNone, kBlack, 1};
+    LineStyle leaderLine{kPatternSolid, makeColor(0x80, 0x80, 0x80), 0.75};  // pie leader lines (option 29), part 13
     std::array<FillStyle, 3> wallFills{FillStyle{kPatternSolid, makeColor(0xEE, 0xEE, 0xEE)},
                                        FillStyle{kPatternSolid, makeColor(0xDD, 0xDD, 0xDD)},
                                        FillStyle{kPatternSolid, makeColor(0xCC, 0xCC, 0xCC)}};

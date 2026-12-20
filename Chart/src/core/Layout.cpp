@@ -108,15 +108,41 @@ struct Axis {
     double min = 0, max = 1, major = 1, minor = 0;
     bool reverse = false;
     bool isDate = false;
+    // Logarithmic (option 21): min and max are positive; major ticks are powers of ten (major is
+    // 10), minor ticks 2-9 times each power (minor is 1, or 0 for none). Values <= 0 map to min.
+    bool log = false;
     double map(double v, double from, double to) const {
-        double t = (max == min) ? 0 : (v - min) / (max - min);
+        double t;
+        if (log) {
+            double lo = std::log10(min), hi = std::log10(max);
+            double lv = v > 0 ? std::log10(v) : lo;
+            t = (hi == lo) ? 0 : (lv - lo) / (hi - lo);
+        } else {
+            t = (max == min) ? 0 : (v - min) / (max - min);
+        }
         if (reverse) t = 1 - t;
         return from + (to - from) * t;
     }
+    // Whether a value can be drawn on this axis.
+    bool plottable(double v) const { return !log || v > 0; }
 };
 
 std::vector<double> ticks(const Axis& a, double step) {
     std::vector<double> out;
+    if (a.log) {
+        if (!(step > 0) || a.min <= 0) return out;
+        double first = std::pow(10.0, std::ceil(std::log10(a.min) - 1e-9));
+        bool minor = step < a.major;
+        for (double d = minor ? first / 10 : first; d <= a.max * (1 + 1e-9) && out.size() < 500; d *= 10) {
+            if (!minor) {
+                out.push_back(d);
+                continue;
+            }
+            for (int k = 2; k <= 9; ++k)
+                if (d * k >= a.min * (1 - 1e-9) && d * k <= a.max * (1 + 1e-9)) out.push_back(d * k);
+        }
+        return out;
+    }
     if (!(step > 0) || !std::isfinite(step)) return out;
     double first = std::ceil(a.min / step - 1e-9) * step;
     for (double v = first; v <= a.max + step * 1e-9 && out.size() < 500; v += step) out.push_back(v);
@@ -334,7 +360,39 @@ void dataRange(const ChartSpec& c, int stacked, double& lo, double& hi) {
     }
 }
 
+// Option 21: a logarithmic values axis, for the 2D charts that have one.
+bool logValues(const ChartSpec& c) {
+    if (c.option(21, 0) != 1) return false;
+    return c.type == kArea || c.type == kColumn || c.type == kLine || c.type == kScatter || c.type == kPictureChart ||
+           c.type == kXY;
+}
+
+Axis logAxis(const ChartSpec& c, int stacked, int axisIndex) {
+    Axis a;
+    const auto& spec = c.axes[size_t(axisIndex)];
+    double lo = 0, hi = 0, dlo, dhi;
+    for (int s = 0; s < c.data.seriesCount(); ++s)
+        for (int i = 0; i < c.data.categoryCount(); ++i)
+            if (c.data.has(s, i) && c.data.value(s, i) > 0) {
+                double v = c.data.value(s, i);
+                lo = lo > 0 ? std::min(lo, v) : v;
+                hi = std::max(hi, v);
+            }
+    dataRange(c, stacked, dlo, dhi);
+    if (stacked) hi = std::max(hi, dhi);
+    if (!(lo > 0)) lo = 1, hi = 10;
+    a.log = true;
+    a.min = (spec.scale.minAuto || spec.scale.minimum <= 0) ? std::pow(10.0, std::floor(std::log10(lo))) : spec.scale.minimum;
+    a.max = (spec.scale.maxAuto || spec.scale.maximum <= a.min) ? std::pow(10.0, std::ceil(std::log10(hi))) : spec.scale.maximum;
+    if (a.max <= a.min) a.max = a.min * 10;
+    a.major = 10;
+    a.minor = spec.scale.minorAuto ? 1 : 0;
+    a.reverse = spec.reverse != 0;
+    return a;
+}
+
 Axis valueAxis(const ChartSpec& c, int stacked, bool includeZero, int axisIndex = 2) {
+    if (axisIndex == 2 && logValues(c)) return logAxis(c, stacked, axisIndex);
     Axis a;
     const auto& spec = c.axes[size_t(axisIndex)];
     double lo, hi;
@@ -439,8 +497,9 @@ void drawValueAxis(Ctx& x, const Axis& a, bool vertical, int axisIndex, double c
             tickMark(x, pt, !vertical, spec.minorTick, 2.5, spec.line, axisIndex);
         }
     // Room along the axis between two labels (for Wrap around).
-    double slot = a.major > 0 ? std::fabs(vertical ? a.map(a.min + a.major, p.b, p.t) - a.map(a.min, p.b, p.t)
-                                                   : a.map(a.min + a.major, p.l, p.r) - a.map(a.min, p.l, p.r))
+    double next = a.log ? a.min * 10 : a.min + a.major;  // one major step further
+    double slot = a.major > 0 ? std::fabs(vertical ? a.map(next, p.b, p.t) - a.map(a.min, p.b, p.t)
+                                                   : a.map(next, p.l, p.r) - a.map(a.min, p.l, p.r))
                               : 0;
     double edge = labelEdge(p, spec, !vertical);
     int index = 0;
@@ -623,6 +682,129 @@ void pointLabel(Ctx& x, int s, int i, const Rect& bar, bool vertical) {
 }
 
 // --------------------------------------------------------------------------------------------
+// Extension options shared by the 2D charts (docs/chart-extensions.md)
+
+// Option 23: 0 straight, 1 smooth, 2 step. Points run along x (or along y when alongY). Smooth is
+// a monotone cubic (Fritsch-Carlson): it passes through every point and never overshoots them.
+// Step changes value halfway between neighbours. Points that do not run one way stay straight.
+std::vector<Point> shapedLine(const std::vector<Point>& pts, int shape, bool alongY) {
+    if ((shape != 1 && shape != 2) || pts.size() < 2) return pts;
+    auto A = [&](Point p) { return alongY ? p.y : p.x; };
+    auto B = [&](Point p) { return alongY ? p.x : p.y; };
+    auto P = [&](double a, double b) { return alongY ? Point{b, a} : Point{a, b}; };
+    std::vector<Point> out;
+    if (shape == 2) {
+        out.push_back(pts[0]);
+        for (size_t k = 0; k + 1 < pts.size(); ++k) {
+            double mid = (A(pts[k]) + A(pts[k + 1])) / 2;
+            out.push_back(P(mid, B(pts[k])));
+            out.push_back(P(mid, B(pts[k + 1])));
+        }
+        out.push_back(pts.back());
+        return out;
+    }
+    size_t n = pts.size();
+    bool increasing = A(pts[1]) > A(pts[0]);
+    for (size_t k = 0; k + 1 < n; ++k)
+        if ((A(pts[k + 1]) > A(pts[k])) != increasing || A(pts[k + 1]) == A(pts[k])) return pts;
+    std::vector<double> a(n), b(n), d(n - 1), m(n);
+    for (size_t k = 0; k < n; ++k) a[k] = A(pts[k]), b[k] = B(pts[k]);
+    for (size_t k = 0; k + 1 < n; ++k) d[k] = (b[k + 1] - b[k]) / (a[k + 1] - a[k]);
+    m[0] = d[0];
+    m[n - 1] = d[n - 2];
+    for (size_t k = 1; k + 1 < n; ++k) m[k] = (d[k - 1] * d[k] <= 0) ? 0 : (d[k - 1] + d[k]) / 2;
+    for (size_t k = 0; k + 1 < n; ++k) {
+        if (d[k] == 0) {
+            m[k] = m[k + 1] = 0;
+            continue;
+        }
+        double alpha = m[k] / d[k], beta = m[k + 1] / d[k], sq = alpha * alpha + beta * beta;
+        if (sq > 9) {
+            double tau = 3 / std::sqrt(sq);
+            m[k] = tau * alpha * d[k];
+            m[k + 1] = tau * beta * d[k];
+        }
+    }
+    for (size_t k = 0; k + 1 < n; ++k) {
+        double h = a[k + 1] - a[k];
+        for (int j = 0; j < 16; ++j) {
+            double t = j / 16.0, t2 = t * t, t3 = t2 * t;
+            double v = (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * h * m[k] + (-2 * t3 + 3 * t2) * b[k + 1] +
+                       (t3 - t2) * h * m[k + 1];
+            out.push_back(P(a[k] + h * t, v));
+        }
+    }
+    out.push_back(pts.back());
+    return out;
+}
+
+// Option 24: 2 circle, 3 square, 4 diamond, 5 triangle.
+void marker(Ctx& x, Point p, double r, int style, Color color, int32_t spec) {
+    FillStyle mf{kPatternSolid, color};
+    switch (style) {
+        case 2: {
+            DrawOp o = rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, spec);
+            o.kind = DrawOp::Kind::Oval;
+            x.scene.add(o);
+            break;
+        }
+        case 4: x.scene.add(polyOp({{p.x, p.y - r * 1.3}, {p.x + r * 1.3, p.y}, {p.x, p.y + r * 1.3}, {p.x - r * 1.3, p.y}}, true, &mf, nullptr, x.id, kPartSeries, spec)); break;
+        case 5: x.scene.add(polyOp({{p.x, p.y - r * 1.3}, {p.x + r * 1.2, p.y + r * 0.9}, {p.x - r * 1.2, p.y + r * 0.9}}, true, &mf, nullptr, x.id, kPartSeries, spec)); break;
+        default: x.scene.add(rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, spec)); break;
+    }
+}
+
+// Options 25 and 26: a trend line per series (part 10), 1 linear regression or 2 moving average
+// over `period` categories, from the series' own values (not stacked sums). `at` gives the point
+// of a value at a category position (fractional for the regression's ends).
+template <class At>
+void trendLines(Ctx& x, const Axis& va, At at) {
+    const ChartSpec& c = x.c;
+    int kind = c.option(25, 0);
+    if (kind != 1 && kind != 2) return;
+    int period = c.option(26, 0) == 0 ? 3 : std::clamp(c.option(26, 0), 2, 100);  // 0: the default, 3
+    for (int s = 0; s < x.ns; ++s) {
+        const LineStyle& style = seriesStyle(c, s).trend;
+        std::vector<Point> line;
+        if (kind == 1) {
+            double sx = 0, sy = 0, sxx = 0, sxy = 0;
+            int n = 0, first = -1, last = -1;
+            for (int i = 0; i < x.nc; ++i) {
+                if (!c.data.has(s, i) || !va.plottable(c.data.value(s, i))) continue;
+                double v = va.log ? std::log10(c.data.value(s, i)) : c.data.value(s, i);
+                sx += i, sy += v, sxx += double(i) * i, sxy += i * v, ++n;
+                if (first < 0) first = i;
+                last = i;
+            }
+            double denom = n * sxx - sx * sx;
+            if (n < 2 || std::fabs(denom) < 1e-12) continue;
+            double slope = (n * sxy - sx * sy) / denom, icpt = (sy - slope * sx) / n;
+            for (int k = 0; k <= 24; ++k) {
+                double i = first + (last - first) * k / 24.0, v = icpt + slope * i;
+                line.push_back(at(i, va.log ? std::pow(10.0, v) : v));
+            }
+        } else {
+            for (int i = period - 1; i < x.nc; ++i) {
+                double sum = 0;
+                bool complete = true;
+                for (int j = i - period + 1; j <= i; ++j) {
+                    if (!c.data.has(s, j)) complete = false;
+                    else sum += c.data.value(s, j);
+                }
+                if (!complete) {
+                    if (line.size() >= 2) x.scene.add(polyOp(line, false, nullptr, &style, x.id, kPartTrend, (s + 1) * 100));
+                    line.clear();
+                    continue;
+                }
+                double avg = sum / period;
+                if (va.plottable(avg)) line.push_back(at(double(i), avg));
+            }
+        }
+        if (line.size() >= 2) x.scene.add(polyOp(line, false, nullptr, &style, x.id, kPartTrend, (s + 1) * 100));
+    }
+}
+
+// --------------------------------------------------------------------------------------------
 // 2D category charts: area, column, picture, line, scatter
 
 void layoutCategoryChart(Ctx& x, Rect avail) {
@@ -731,6 +913,7 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                 } else {
                     lo = std::clamp(0.0, va.min, va.max);
                     hi = c.data.value(s, i);
+                    if (!va.plottable(hi)) continue;  // logarithmic axis
                 }
                 double offset = stacked ? 0 : s * barWidth * (1 - overlap);
                 double a0 = slotStart(i) + (slot - groupWidth) / 2 + offset;
@@ -758,7 +941,13 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                     x.scene.add(std::move(img));
                     x.scene.add(rectOp(bar, nullptr, &border, x.id, kPartSeries, spec));
                 } else {
-                    x.scene.add(rectOp(bar, &st.fill, &border, x.id, kPartSeries, spec + 1));
+                    DrawOp op = rectOp(bar, &st.fill, &border, x.id, kPartSeries, spec + 1);
+                    double radius = std::clamp(c.option(28, 0), 0, 20);  // option 28: corner radius
+                    if (radius > 0 && c.type == kColumn) {
+                        op.kind = DrawOp::Kind::RoundRect;
+                        op.radius = std::min({radius, bar.width() / 2, bar.height() / 2});
+                    }
+                    x.scene.add(op);
                 }
                 pointLabel(x, s, i, bar, !horizontal);
             }
@@ -774,8 +963,10 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                 top.push_back(pt(i, v));
                 bottom.push_back(pt(i, base));
             }
-            std::vector<Point> poly = top;
-            for (size_t k = bottom.size(); k-- > 0;) poly.push_back(bottom[k]);
+            int shape = c.option(23, 0);
+            std::vector<Point> topEdge = shapedLine(top, shape, horizontal), bottomEdge = shapedLine(bottom, shape, horizontal);
+            std::vector<Point> poly = topEdge;
+            for (size_t k = bottomEdge.size(); k-- > 0;) poly.push_back(bottomEdge[k]);
             LineStyle border = st.line;
             border.width = 1;
             border.color = shade(st.fill.color, 0.7);
@@ -785,20 +976,30 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
                     x.scene.add(polyOp({top[k], top[k + 1], {top[k + 1].x + depthH, top[k + 1].y - depthV}, {top[k].x + depthH, top[k].y - depthV}}, true, &topFill, &border, x.id, kPartSeries, (s + 1) * 100 + 4));
             }
             x.scene.add(polyOp(poly, true, &st.fill, &border, x.id, kPartSeries, (s + 1) * 100 + 1));
+            int markerStyle = c.option(24, 0);  // areas show markers only when asked
+            if (markerStyle >= 2)
+                for (int i = 0; i < x.nc; ++i)
+                    if (c.data.has(s, i))
+                        marker(x, top[size_t(i)], std::max(2.5, st.line.width * 1.8), markerStyle, shade(st.fill.color, 0.7), (s + 1) * 100 + 1);
             for (int i = 0; i < x.nc; ++i) pointLabel(x, s, i, Rect{top[size_t(i)].x, top[size_t(i)].y, top[size_t(i)].x, top[size_t(i)].y}, !horizontal);
         }
     } else {  // line, scatter
-        bool markers = c.type == kScatter || c.option(3, 1) == 1;
+        // Option 24: 0 as legacy (scatter always, line per its option 3, squares), 1 none, 2-5 shapes.
+        int markerStyle = c.option(24, 0);
+        bool markers = markerStyle == 0 ? (c.type == kScatter || c.option(3, 1) == 1) : markerStyle >= 2;
+        int markerShape = markerStyle == 0 ? 3 : markerStyle;
+        int shape = c.option(23, 0);
         for (int s = 0; s < x.ns; ++s) {
             const SeriesStyle& st = seriesStyle(c, s);
             std::vector<Point> run;
             auto flush = [&]() {
-                if (run.size() >= 2 && c.type == kLine) x.scene.add(polyOp(run, false, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
+                if (run.size() >= 2 && c.type == kLine)
+                    x.scene.add(polyOp(shapedLine(run, shape, horizontal), false, nullptr, &st.line, x.id, kPartSeries, (s + 1) * 100 + 1));
                 run.clear();
             };
             std::vector<Point> points;
             for (int i = 0; i < x.nc; ++i) {
-                if (!c.data.has(s, i)) { flush(); continue; }
+                if (!c.data.has(s, i) || !va.plottable(c.data.value(s, i))) { flush(); continue; }
                 double base = 0;
                 double v = stacked ? stackedValue(s, i, base) : c.data.value(s, i);
                 Point p = pt(i, v);
@@ -808,17 +1009,21 @@ void layoutCategoryChart(Ctx& x, Rect avail) {
             flush();
             if (markers) {
                 double r = std::max(2.5, st.line.width * 1.8);
-                FillStyle mf{kPatternSolid, st.line.color};
-                for (auto p : points) {
-                    x.scene.add(rectOp({p.x - r, p.y - r, p.x + r, p.y + r}, &mf, nullptr, x.id, kPartSeries, (s + 1) * 100 + 1));
-                }
+                for (auto p : points) marker(x, p, r, markerShape, st.line.color, (s + 1) * 100 + 1);
             }
             for (int i = 0, k = 0; i < x.nc; ++i)
-                if (c.data.has(s, i)) {
+                if (c.data.has(s, i) && va.plottable(c.data.value(s, i))) {
                     Point p = points[size_t(k++)];
                     pointLabel(x, s, i, Rect{p.x, p.y, p.x, p.y}, !horizontal);
                 }
         }
+    }
+    if (c.type != kPictureChart) {
+        trendLines(x, va, [&](double i, double v) {
+            double k = catSpec.reverse ? (n - 1) - i : i;
+            double along = horizontal ? plot.b - slot * (k + 0.5) : plot.l + slot * (k + 0.5);
+            return horizontal ? Point{valPos(v), along} : Point{along, valPos(v)};
+        });
     }
     (void)depthV;
 }
@@ -867,14 +1072,17 @@ void layoutXY(Ctx& x, Rect avail) {
         double sx = 0, sy = 0, sxx = 0, sxy = 0;
         int count = 0;
         for (int i = 0; i < x.nc; ++i) {
-            if (!c.data.has(s, i)) continue;
+            if (!c.data.has(s, i) || !ya.plottable(c.data.value(s, i))) continue;
             double xv = categoryX(c, i), yv = c.data.value(s, i);
             pts.push_back({xa.map(xv, plot.l, plot.r), ya.map(yv, plot.b, plot.t)});
+            if (ya.log) yv = std::log10(yv);  // the regression is fitted in the axis' space
             sx += xv; sy += yv; sxx += xv * xv; sxy += xv * yv; ++count;
         }
         int32_t spec = (s + 1) * 100 + 1;
         if (lineType >= 1 && pts.size() >= 2) {
-            DrawOp op = polyOp(pts, false, nullptr, &st.line, x.id, kPartSeries, spec);
+            // Option 23 shapes straight lines; arrow lines stay straight.
+            DrawOp op = polyOp(lineType == 1 ? shapedLine(pts, c.option(23, 0), false) : pts, false, nullptr, &st.line, x.id,
+                               kPartSeries, spec);
             x.scene.add(op);
             if (lineType == 2)
                 for (size_t k = 1; k < pts.size(); ++k) {
@@ -905,8 +1113,12 @@ void layoutXY(Ctx& x, Rect avail) {
                 LineStyle rl = st.line;
                 rl.pattern = 7;
                 rl.width = std::max(1.0, rl.width * 0.75);
-                x.scene.add(lineOp({plot.l, ya.map(icpt + slope * xa.min, plot.b, plot.t)},
-                                   {plot.r, ya.map(icpt + slope * xa.max, plot.b, plot.t)}, rl, x.id, kPartSeries, spec));
+                std::vector<Point> fit;
+                for (int k = 0; k <= 24; ++k) {
+                    double xv = xa.min + (xa.max - xa.min) * k / 24, yv = icpt + slope * xv;
+                    fit.push_back({xa.map(xv, plot.l, plot.r), ya.map(ya.log ? std::pow(10.0, yv) : yv, plot.b, plot.t)});
+                }
+                x.scene.add(polyOp(fit, false, nullptr, &rl, x.id, kPartSeries, spec));
             }
         }
     }
@@ -915,7 +1127,20 @@ void layoutXY(Ctx& x, Rect avail) {
 // --------------------------------------------------------------------------------------------
 // Pie
 
-void wedge(std::vector<Point>& pts, Point c, double r, double a0, double a1) {
+// A pie wedge, or with `inner` > 0 a ring segment (donut, option 27).
+void wedge(std::vector<Point>& pts, Point c, double r, double a0, double a1, double inner = 0) {
+    if (inner > 0) {
+        int steps = std::max(2, int(std::ceil(std::fabs(a1 - a0) / (kPi / 90))));
+        for (int k = 0; k <= steps; ++k) {
+            double a = a0 + (a1 - a0) * k / steps;
+            pts.push_back({c.x + r * std::cos(a), c.y + r * std::sin(a)});
+        }
+        for (int k = steps; k >= 0; --k) {
+            double a = a0 + (a1 - a0) * k / steps;
+            pts.push_back({c.x + inner * std::cos(a), c.y + inner * std::sin(a)});
+        }
+        return;
+    }
     pts.push_back(c);
     int steps = std::max(2, int(std::ceil(std::fabs(a1 - a0) / (kPi / 90))));
     for (int k = 0; k <= steps; ++k) {
@@ -933,7 +1158,9 @@ void layoutPie(Ctx& x, Rect avail) {
     bool labels = c.values.position != 0;
     for (int s = 0; s < pies; ++s) {
         Rect cellR{x.plot.l + cell * s, x.plot.t, x.plot.l + cell * (s + 1), x.plot.b};
-        double labelSpace = labels ? x.m.lineHeight(c.legend.text) * 1.6 : 4;
+        bool inside = c.values.position >= 3 && c.values.position <= 5;
+        bool leaders = labels && !inside && c.option(29, 0) == 1;  // option 29: leader lines
+        double labelSpace = labels ? x.m.lineHeight(c.legend.text) * 1.6 + (leaders ? 14 : 0) : 4;
         double r = std::max(4.0, std::min(cellR.width(), cellR.height()) / 2 - labelSpace - 4);
         Point center{(cellR.l + cellR.r) / 2, (cellR.t + cellR.b) / 2};
         double total = 0;
@@ -955,7 +1182,8 @@ void layoutPie(Ctx& x, Rect avail) {
             double off = ex != c.explode.end() ? r * std::clamp(ex->second, 0, 100) / 100.0 : 0;
             Point cc{center.x + off * std::cos(mid), center.y + off * std::sin(mid)};
             std::vector<Point> pts;
-            wedge(pts, cc, r, a, a + sweep);
+            double hole = r * std::clamp(c.option(27, 0), 0, 90) / 100.0;  // option 27: donut
+            wedge(pts, cc, r, a, a + sweep, hole);
             const SeriesStyle& st = seriesStyle(c, i);
             LineStyle border{kPatternSolid, kWhite, 1};
             if (st.line.pattern != kPatternNone) border = st.line, border.width = std::min(border.width, 1.0);
@@ -980,9 +1208,17 @@ void layoutPie(Ctx& x, Rect avail) {
             if (labels) {
                 std::string text = dataLabel(c, s, i);
                 const TextStyle& ts = st.valueText;
-                double lr = (c.values.position >= 3 && c.values.position <= 5) ? r * 0.62 : r + 6;
+                double lr = inside ? (hole > 0 ? (r + hole) / 2 : r * 0.62) : r + 6;
                 Point lp{cc.x + lr * std::cos(mid), cc.y + lr * std::sin(mid)};
-                int ha = (c.values.position >= 3 && c.values.position <= 5) ? 1 : (std::cos(mid) >= 0 ? 0 : 2);
+                int ha = inside ? 1 : (std::cos(mid) >= 0 ? 0 : 2);
+                if (leaders) {
+                    // From the rim out, then level to the label (part 13).
+                    Point rim{cc.x + r * std::cos(mid), cc.y + r * std::sin(mid)};
+                    Point elbow{cc.x + (r + 12) * std::cos(mid), cc.y + (r + 12) * std::sin(mid)};
+                    Point end{elbow.x + (std::cos(mid) >= 0 ? 8 : -8), elbow.y};
+                    x.scene.add(polyOp({rim, elbow, end}, false, nullptr, &c.leaderLine, x.id, kPartLeader, (i + 1) * 100));
+                    lp = {end.x + (std::cos(mid) >= 0 ? 2 : -2), end.y};
+                }
                 x.scene.add(textOp(text, ts, lp, ha, 1, 0, x.id, kPartValueLabels, (i + 1) * 100));
             }
             a += sweep;
@@ -1262,6 +1498,8 @@ void layout3D(Ctx& x, Rect avail) {
 }
 
 }  // namespace
+
+std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY) { return shapedLine(pts, shape, alongY); }
 
 // --------------------------------------------------------------------------------------------
 // Public API

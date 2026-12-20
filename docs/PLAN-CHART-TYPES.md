@@ -21,6 +21,9 @@ Sources:
     so that no menu offers a type that doesn't exist yet. Validation of the new type codes, for
     the same reason.
 
+- **Phase 2: done.** Options 21 and 23–29, parts 10 and 13, and gradient patterns 100–103.
+  Leader lines (part 13) share one style per chart rather than one per category.
+
 ## What the legacy API already has
 
 Not new, and must keep working:

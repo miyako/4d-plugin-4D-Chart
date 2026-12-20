@@ -25,6 +25,7 @@
 #include "include/core/SkTypeface.h"
 #include "include/docs/SkPDFDocument.h"
 #include "include/effects/SkDashPathEffect.h"
+#include "include/effects/SkGradientShader.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 #include "include/svg/SkSVGCanvas.h"
@@ -180,11 +181,30 @@ sk_sp<SkShader> patternShader(int32_t pattern, Color color, double opacity) {
     return bm.asImage()->makeShader(SkTileMode::kRepeat, SkTileMode::kRepeat, SkSamplingOptions());
 }
 
-bool fillPaint(const FillStyle& f, double opacity, SkPaint& p) {
+// Gradient patterns (100-103, an extension): from a lighter tint of the colour to the colour,
+// across the shape's bounds.
+sk_sp<SkShader> gradientShader(int32_t pattern, Color color, double opacity, const SkRect& b) {
+    auto mix = [](int c, double t) { return int(std::lround(c + (255 - c) * t)); };
+    Color light = makeColor(mix(red(color), 0.55), mix(green(color), 0.55), mix(blue(color), 0.55));
+    SkColor colors[2] = {skColor(light, opacity), skColor(color, opacity)};
+    if (pattern == kPatternGradientRadial) {
+        SkScalar radius = std::max(SkScalar(1), std::max(b.width(), b.height()) / 2);
+        return SkGradientShader::MakeRadial({b.centerX(), b.centerY()}, radius, colors, nullptr, 2, SkTileMode::kClamp);
+    }
+    SkPoint pts[2];
+    if (pattern == kPatternGradientHorizontal) pts[0] = {b.left(), b.centerY()}, pts[1] = {b.right(), b.centerY()};
+    else pts[0] = {b.centerX(), b.top()}, pts[1] = {b.centerX(), b.bottom()};
+    if (pattern == kPatternGradientVerticalDark) std::swap(colors[0], colors[1]);
+    return SkGradientShader::MakeLinear(pts, colors, nullptr, 2, SkTileMode::kClamp);
+}
+
+bool fillPaint(const FillStyle& f, double opacity, SkPaint& p, const SkRect& bounds = SkRect::MakeEmpty()) {
     p.setAntiAlias(true);
     p.setStyle(SkPaint::kFill_Style);
     if (f.pattern == kPatternNone) return false;
-    if (f.pattern == kPatternBackground) {
+    if (isGradientPattern(f.pattern) && !bounds.isEmpty()) {
+        p.setShader(gradientShader(f.pattern, f.color, opacity, bounds));
+    } else if (f.pattern == kPatternBackground) {
         p.setColor(skColor(kWhite, opacity));
     } else if (f.pattern == kPatternSolid || f.pattern < 1 || f.pattern > kPatternCount) {
         p.setColor(skColor(f.color, opacity));
@@ -347,9 +367,23 @@ void drawText(SkCanvas* c, const DrawOp& op) {
     c->restore();
 }
 
+// The shape's bounds (for gradient fills).
+SkRect opBounds(const DrawOp& op) {
+    if (op.kind != DrawOp::Kind::Path) return skRect(op.rect);
+    SkRect r = SkRect::MakeEmpty();
+    bool first = true;
+    for (const auto& cmd : op.path) {
+        if (cmd.verb == PathCommand::Close) continue;
+        SkRect p = SkRect::MakeXYWH(SkScalar(cmd.p.x), SkScalar(cmd.p.y), 0, 0);
+        if (first) r = SkRect::MakeLTRB(p.left(), p.top(), p.left() + 0.001f, p.top() + 0.001f), first = false;
+        else r.join(SkRect::MakeLTRB(p.left(), p.top(), p.left() + 0.001f, p.top() + 0.001f));
+    }
+    return r;
+}
+
 void drawOp(SkCanvas* c, const DrawOp& op) {
     SkPaint fill, stroke;
-    bool f = op.hasFill && fillPaint(op.fill, op.opacity, fill);
+    bool f = op.hasFill && fillPaint(op.fill, op.opacity, fill, isGradientPattern(op.fill.pattern) ? opBounds(op) : SkRect::MakeEmpty());
     bool s = op.hasStroke && strokePaint(op.stroke, 1.0, stroke);
     switch (op.kind) {
         case DrawOp::Kind::Rect:

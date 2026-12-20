@@ -26,10 +26,19 @@ type. Elements 9–20 are unused.
 - `CT SET CHART TYPE` keeps the block and resets the legacy elements to the new type's defaults.
 - A value out of range sets error 52 (invalid attribute) and changes nothing.
 
-| Element | Meaning | Values | Status |
+| Element | Meaning | Values | Applies to |
 |---|---|---|---|
-| 32 | Default series colours | 0 the plugin's default, 1 the classic Macintosh 16-colour palette, 2 colour-blind safe (Okabe & Ito), 3 greys, 4 pastel | **Available.** Series still in the previous palette's colours change; colours set with `CT SET CHART FILL/LINE ATTRIBUTES` stay. |
-| 21–31 | Logarithmic scale, line shape, markers, trend lines, donut, second axis, combination charts and more | See the plan | Planned. Values are stored and not yet used. |
+| 21 | Logarithmic values axis (the legacy dialog's "Logarithmic" check box, which no command could set) | 0 linear, 1 base 10. Ticks at powers of ten. Values ≤ 0 are not drawn; bars and areas start at the axis minimum. Manual scale limits (`CT SET REAL SCALE`) apply when positive. | area, column, line, scatter, picture, XY (Y axis) |
+| 22 | Second values axis scale | Planned (phase 3) | |
+| 23 | Line shape | 0 straight, 1 smooth (monotone cubic: through every point, no overshoot), 2 step (changes halfway between points) | line, area (edges), XY straight lines |
+| 24 | Point markers | 0 as legacy (scatter always, line per its option 3, squares), 1 none, 2 circle, 3 square, 4 diamond, 5 triangle | line, scatter; area (2–5 only) |
+| 25 | Trend line per series | 0 none, 1 linear regression (in the axis' space, so straight on a log axis), 2 moving average. Drawn as part 10. | area, column, line, scatter |
+| 26 | Moving average period | 0 the default (3), or 2–100 categories | with 25 = 2 |
+| 27 | Pie hole (donut) | 0–90, percent of the radius | pie |
+| 28 | Column corner radius | 0–20 points | column |
+| 29 | Pie label leader lines | 0 off, 1 on (for labels outside the pie). Drawn as part 13. | pie |
+| 30, 31 | Second-axis series, combination chart | Planned (phase 3) | |
+| 32 | Default series colours | 0 the plugin's default, 1 the classic Macintosh 16-colour palette, 2 colour-blind safe (Okabe & Ito), 3 greys, 4 pastel. Series still in the previous palette's colours change; colours set with `CT SET CHART FILL/LINE ATTRIBUTES` stay. | all |
 
 Example:
 
@@ -39,3 +48,21 @@ $options{1}:=0  // Column: vertical (legacy element 1)
 $options{32}:=2  // colour-blind safe palette
 CT SET CHART OPTIONS($area; $chart; $options)
 ```
+
+## Chart parts (`partType` of the chart attribute commands, `CT GET CHART PART`)
+
+| Part | What | `partSpecifics` | Attributes |
+|---|---|---|---|
+| 10 | Trend line (option 25) | series × 100 | line (default: the series colour, dashed, 1.5 pt) |
+| 13 | Pie leader lines (option 29) | category × 100 for `CT GET CHART PART`; any value for the attribute commands (one style per chart) | line (default: grey, 0.75 pt) |
+
+## Fill patterns (`pattern` of the fill attribute commands)
+
+| Code | Fill |
+|---|---|
+| 100 | Gradient, vertical: a lighter tint of the colour at the top, the colour at the bottom |
+| 101 | Gradient, horizontal: lighter at the left |
+| 102 | Gradient, radial: lighter at the centre |
+| 103 | Gradient, vertical: the colour at the top, lighter at the bottom |
+
+Line patterns stay 1–36.
