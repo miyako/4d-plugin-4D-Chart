@@ -36,6 +36,11 @@ bool loadTemplate(int32_t areaRef, const std::string& areaName);
 // chart_window form of the plugin's embedded chart_dialogs project). Returns the CT error code.
 int32_t goToFullWindow(int32_t areaRef);
 
+// File menu commands (api::isFileCommand): Open 1002, Save 1003, Save as 1004, Import 1013,
+// Export selection as 1014 and Export 1015, through 4D's Select document dialog. Returns the CT
+// error code (20 when the dialog is cancelled, 15 for Export selection with nothing selected).
+int32_t fileCommand(int32_t areaRef, int32_t command);
+
 // The name of an area shown on a form (empty for offscreen areas).
 std::string areaName(int32_t areaRef);
 int32_t saveTemplate(int32_t areaRef, const std::string& areaName);

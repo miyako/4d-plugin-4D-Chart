@@ -135,7 +135,8 @@ void Editor::runCommand(int32_t command) {
     // The host calls the CT ON MENU method, or carries out the commands that need system
     // dialogs or printing (Page Setup, Print) itself.
     if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint ||
-        command == api::kCommandSaveTemplate || command == api::kCommandFullWindow) {
+        command == api::kCommandSaveTemplate || command == api::kCommandFullWindow ||
+        api::isFileCommand(command)) {
         menuQueue_.push_back(command);
         return;
     }
@@ -621,7 +622,15 @@ void Editor::menuBar() {
     if (!ImGui::BeginMenuBar()) return;
     if (menu("menu.file")) {
         item(cmd(1001), 1001);
+        item(dialog(api::kCommandOpen), api::kCommandOpen);
+        item(dialog(api::kCommandImport), api::kCommandImport);
+        ImGui::Separator();
+        item(cmd(api::kCommandSave), api::kCommandSave);
+        item(dialog(api::kCommandSaveAs), api::kCommandSaveAs);
         item(cmd(api::kCommandSaveTemplate), api::kCommandSaveTemplate);
+        ImGui::Separator();
+        item(dialog(api::kCommandExport), api::kCommandExport);
+        item(dialog(api::kCommandExportSelection), api::kCommandExportSelection);
         ImGui::Separator();
         item(fullWindow_ ? tr("cmd.1012.return") : cmd(api::kCommandFullWindow), api::kCommandFullWindow);
         ImGui::Separator();

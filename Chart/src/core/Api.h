@@ -28,6 +28,7 @@ struct Area {
     double viewWidth = 0, viewHeight = 0;  // visible size of an on-form area (points)
     int32_t lastEvent = 0;           // CT Last event
     std::vector<int32_t> pending;    // queued events for CT ON EVENT
+    std::string path;                // the document file of File > Open / Save as (Save writes it)
     std::atomic<uint64_t> shownRevision{0};
     void* view = nullptr;            // interactive presentation state (owned by UI layer)
 };
@@ -137,6 +138,17 @@ constexpr int32_t kCommandPageSetup = 1008;
 constexpr int32_t kCommandSaveTemplate = 1006;
 // File > Go to Full Window / Return to Form (plugin layer, areas on a form).
 constexpr int32_t kCommandFullWindow = 1012;
+// File commands performed by the plugin layer through 4D's Select document dialog.
+constexpr int32_t kCommandOpen = 1002;
+constexpr int32_t kCommandSave = 1003;            // Save as when the area has no document path
+constexpr int32_t kCommandSaveAs = 1004;
+constexpr int32_t kCommandImport = 1013;          // Open, appending to the area's document
+constexpr int32_t kCommandExportSelection = 1014;
+constexpr int32_t kCommandExport = 1015;
+inline bool isFileCommand(int32_t c) {
+    return c == kCommandOpen || c == kCommandSave || c == kCommandSaveAs || c == kCommandImport ||
+           c == kCommandExportSelection || c == kCommandExport;
+}
 constexpr int32_t kCommandPrint = 1009;
 
 // Text > Size > Other Size and Object > Line Width > Other Width: dialogs (editor panels) that

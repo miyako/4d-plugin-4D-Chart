@@ -86,6 +86,12 @@ of each dialog is derived from the attributes the language can set, and those ch
     font.
   - The in-area panel framework, with Other Size (8010) and Other Width (22006) as its first two
     dialogs.
+- **Phase 2, file commands: done.** Open 1002, Save 1003, Save as 1004, Import 1013, Export 1015
+  and Export selection as 1014 go through 4D's `Select document` (command 905), from
+  `CT DO COMMAND` and the area's File menu. The area keeps the document path for Save; native
+  documents use `.4dct`. `CT_SELECTDOC_SELFTEST` answers the dialog for `file_commands_test`
+  (tool4d). Still to do in phase 2: New chart 4002, the Display items and the Text and Object
+  menu codes. Full window and button mode (phase 6) are also done.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.
