@@ -3,6 +3,7 @@
 #include "core/Api.h"
 #include "render/SkiaRenderer.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <thread>
@@ -106,4 +107,46 @@ TEST(concurrent_offscreen_rendering) {
         });
     for (auto& t : threads) t.join();
     for (int v : ok) CHECK_EQ(v, 1);
+}
+
+// Contact sheets of the 3D types at many rotations, written to $CT_RENDER_DIR (when set) to be
+// looked at: one sheet per type and lighting, rows of elevations, columns of rotations.
+TEST(render_3d_views) {
+    const char* dir = std::getenv("CT_RENDER_DIR");
+    const double rotations[] = {0, 30, 60, 90, 135, 180, 225, 270, 315};
+    const double elevations[] = {10, 30, 60};
+    for (int32_t type : {100, 101, 102, 103, 104, 105}) {
+        for (int lighting = 0; lighting < 2; ++lighting) {
+            Document doc;
+            doc.settings.width = 9 * 220;
+            doc.settings.height = 3 * 200;
+            ChartData d;
+            d.categories = {"Jan", "Feb", "Mar", "Apr", "May", "Jun"};
+            d.series = {"North", "South", "East", "West"};
+            for (int s = 0; s < 4; ++s)
+                for (int i = 0; i < 6; ++i) d.values.push_back(10 + ((s * 7 + i * 5) % 11) * 4 + (type == 103 ? s * 6 + i * 3 : 0));
+            for (int row = 0; row < 3; ++row)
+                for (int col = 0; col < 9; ++col) {
+                    ObjectId id;
+                    api::chartFromData(doc, type, 1, d, {}, id);
+                    Object* o = doc.find(id);
+                    o->bounds = {col * 220.0, row * 200.0, col * 220.0 + 215, row * 200.0 + 195};
+                    o->chart->rotation = rotations[col];
+                    o->chart->elevation = elevations[row];
+                    if (lighting) {
+                        std::vector<int32_t> codes = o->chart->options;
+                        codes.resize(33, 0);
+                        codes[32] = 1;
+                        CHECK_EQ(o->chart->setOptions(codes), kOK);
+                    }
+                }
+            Scene scene;
+            buildDocumentScene(doc, scene, sharedMeasurer());
+            std::vector<uint8_t> png;
+            CHECK(exportScene(scene, {0, 0, doc.settings.width, doc.settings.height}, ExportFormat::PNG, {1.0}, "", png));
+            if (!dir) continue;
+            std::string name = std::string(dir) + "/3d-" + std::to_string(type) + (lighting ? "-lit" : "") + ".png";
+            std::ofstream(name, std::ios::binary).write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+        }
+    }
 }
