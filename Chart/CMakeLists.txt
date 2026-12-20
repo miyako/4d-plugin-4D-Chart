@@ -86,6 +86,7 @@ endif()
 # Interactive presentation layer (Dear ImGui).
 add_library(chart_ui STATIC
     src/ui/Editor.cpp
+    src/ui/Panels.cpp
     src/ui/ImGuiSkia.cpp
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_draw.cpp

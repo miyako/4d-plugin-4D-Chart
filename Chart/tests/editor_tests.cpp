@@ -271,6 +271,153 @@ TEST(rulers_frame_the_document) {
     api::Registry::shared().destroy(id);
 }
 
+TEST(dialog_panels_edit_a_copy_and_apply_once) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    Document& d = area->doc;
+    ChartData data;
+    data.categories = {"Q1", "Q2", "Q3"};
+    data.series = {"North", "South"};
+    data.values = {3, 5, 4, 2, 4, 6};
+    ObjectId chart = 0;
+    CHECK(api::chartFromData(d, kColumn, 1, data, {}, chart) == 0);
+    ui::Editor editor(area);
+    editor.setViewport(600, 400, 1);
+    // Without a selected chart the chart panels are unavailable; Properties is not.
+    api::select(d, 0, 0);
+    CHECK(!editor.openPanel(4010));
+    CHECK(api::menuStatus(*area, 2011).available);
+    CHECK(api::select(d, chart, 1) == 0);
+    auto spec = [&]() -> ChartSpec& { return *d.find(chart)->chart; };
+
+    // Properties: alerts, print order and document size; one undo step.
+    CHECK(editor.openPanel(2011));
+    editor.panel().settings.changeAlert = 0;
+    editor.panel().settings.width = 5000;  // too large: stays open with error 51
+    CHECK(editor.closePanel(true) == kErrObjectSize);
+    CHECK(editor.panelOpen() && d.settings.changeAlert == 1);
+    editor.panel().settings.width = 800;
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(d.settings.changeAlert == 0 && d.settings.width == 800);
+    CHECK(d.undo());
+    CHECK(d.settings.changeAlert == 1 && d.settings.width == 588);
+
+    // Cancel leaves the document as it was.
+    CHECK(editor.openPanel(4007));
+    editor.panel().chart.legend.display = 0;
+    CHECK(editor.closePanel(false) == kOK);
+    CHECK(spec().legend.display == 1);
+
+    // Options: legacy elements and the extension block, through setOptions.
+    CHECK(editor.openPanel(4010));
+    CHECK(editor.panel().options.size() == 40 && editor.panel().options[3] == 30);  // the gap's default
+    editor.panel().options[0] = 1;   // horizontal
+    editor.panel().options[27] = 8;  // element 28: corner radius
+    editor.panel().options[29] = 2;  // element 30: series 2 on the second axis
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(spec().option(1, 0) == 1 && spec().option(28, 0) == 8 && spec().option(30, 0) == 2);
+    CHECK(editor.openPanel(4010));
+    editor.panel().options[26] = 95;  // element 27 out of range (0-90): error 52, nothing changes
+    CHECK(editor.closePanel(true) == kErrNoAttribute);
+    editor.closePanel(false);
+    CHECK(spec().option(1, 0) == 1);
+
+    // Axis: the second item is the values axis of a 2D chart.
+    CHECK(api::axisForCommand(14002, kColumn) == 2 && api::axisForCommand(14002, k3DColumn) == 1);
+    CHECK(!api::menuStatus(*area, 14003).available);  // 3D only
+    CHECK(editor.openPanel(14002));
+    editor.panel().chart.axes[2].scale.maxAuto = false;
+    editor.panel().chart.axes[2].scale.maximum = 50;
+    editor.panel().chart.axes[2].labelFormat = "#,##0";
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(!spec().axes[2].scale.maxAuto && spec().axes[2].scale.maximum == 50 && spec().axes[2].labelFormat == "#,##0");
+    CHECK(spec().data.seriesCount() == 2);  // the data is untouched
+
+    // Titles, Values and Tips.
+    CHECK(editor.openPanel(16001));
+    CHECK(editor.panel().axis == 0);
+    editor.panel().chart.axes[0].title = "Quarter";
+    editor.panel().chart.axes[0].titlePosition = 3;
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(spec().axes[0].title == "Quarter" && spec().axes[0].titlePosition == 3);
+    CHECK(editor.openPanel(4009));
+    editor.panel().chart.values.position = 1;
+    CHECK(editor.closePanel(true) == kOK && spec().values.position == 1);
+    CHECK(editor.openPanel(4017));
+    editor.panel().chart.tips.status = 1;
+    editor.panel().chart.tips.axis = 4;
+    CHECK(editor.closePanel(true) == kOK && spec().tips.status == 1 && spec().tips.axis == 4);
+
+    // View: 3D charts only, 0-90 degrees.
+    CHECK(!api::menuStatus(*area, 4012).available);
+    CHECK(api::doCommand(*area, 13001) == 0);  // 3D column
+    CHECK(api::menuStatus(*area, 4012).available && api::menuStatus(*area, 14003).available);
+    CHECK(api::menuStatus(*area, 14002).name == "Series axis");
+    CHECK(editor.openPanel(4012));
+    editor.panel().chart.rotation = 120;
+    CHECK(editor.closePanel(true) == kErrChartValue);
+    editor.panel().chart.rotation = 60;
+    editor.panel().chart.elevation = 45;
+    CHECK(editor.closePanel(true) == kOK && spec().rotation == 60 && spec().elevation == 45);
+
+    // Align Objects: two or more selected objects.
+    ObjectId rect = 0;
+    CHECK(api::drawRectangle(d, Rect{300, 300, 340, 330}, 0, rect) == 0);
+    api::select(d, -1, 1);
+    CHECK(editor.openPanel(24006));
+    editor.panel().alignH = 1;  // left edges
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(d.find(rect)->bounds.normalized().l == d.find(chart)->bounds.normalized().l);
+    api::Registry::shared().destroy(id);
+}
+
+TEST(every_panel_draws) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    ChartData data;
+    data.categories = {"A", "B"};
+    data.series = {"1", "2"};
+    data.values = {3, 5, 2, 4};
+    for (int32_t type : {kColumn, kPie, kXY, kPictureChart, k3DColumn, k3DTriangle}) {
+        area->doc = Document{};
+        ObjectId chart = 0, rect = 0;
+        CHECK(api::chartFromData(area->doc, type, 1, data, {}, chart) == 0);
+        CHECK(api::drawRectangle(area->doc, Rect{400, 300, 440, 340}, 0, rect) == 0);
+        ui::Editor editor(area);
+        editor.setViewport(700, 500, 2);
+        for (int32_t c : {2011, 4007, 4009, 4010, 4012, 4017, 14001, 14002, 14003, 16001, 16002, 16003, 24006}) {
+            api::select(area->doc, c == 24006 ? -1 : chart, 1);
+            if (c != 24006) api::select(area->doc, rect, 0);
+            if (!api::menuStatus(*area, c).available) continue;
+            CHECK(editor.openPanel(c));
+            std::vector<uint8_t> pixels(size_t(1400) * 1000 * 4);
+            for (int i = 0; i < 3; ++i) CHECK(editor.render(pixels.data(), 1400, 1000, 1400 * 4));
+            CHECK(editor.panelOpen());
+            editor.closePanel(false);
+        }
+    }
+    api::Registry::shared().destroy(id);
+}
+
+TEST(grid_lines_follow_the_chart_axes) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    ChartData data;
+    data.categories = {"A", "B"};
+    data.series = {"1"};
+    data.values = {3, 5};
+    ObjectId chart = 0;
+    CHECK(api::chartFromData(area->doc, kColumn, 1, data, {}, chart) == 0);
+    api::select(area->doc, chart, 1);
+    auto& axes = area->doc.find(chart)->chart->axes;
+    // 2D: 15002 is the values grid, and the menu shows the same axis checked.
+    CHECK(api::doCommand(*area, 15002) == 0);
+    CHECK(axes[2].majorGrid && !axes[1].majorGrid);
+    CHECK(api::menuStatus(*area, 15002).checked);
+    CHECK(api::doCommand(*area, 15003) == kErrItemDisabled);  // 3D only
+    api::Registry::shared().destroy(id);
+}
+
 TEST(registry_alias_shares_the_area) {
     int32_t id = api::Registry::shared().create(false);
     int32_t alias = api::Registry::shared().alias(id);

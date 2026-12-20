@@ -83,6 +83,20 @@ public:
     double panelNumber() const { return panel_.number; }
     void setPanelNumber(double value) { panel_.number = value; }
     int32_t closePanel(bool apply);
+    // What an open panel edits: a copy, applied by OK as one undo step (Cancel discards it).
+    struct PanelState {
+        int32_t command = 0;
+        double number = 0;         // Other Size, Other Width
+        bool shown = false;        // the ImGui popup was opened
+        int32_t error = 0;         // last apply error, shown in the panel
+        DocumentSettings settings; // Properties (2011)
+        ObjectId chartId = 0;      // the chart panels: the selected chart, and its copy
+        ChartSpec chart;
+        size_t axis = 0;           // Axis and Titles: the axis (0 category, 1 series, 2 values)
+        std::vector<int32_t> options;  // Options (4010): elements 1-40
+        int32_t alignH = 0, alignV = 0;  // Align Objects (24006), as CT ALIGN
+    };
+    PanelState& panel() { return panel_; }
     // Button mode: a small area on a form is drawn as a button with this title (empty: the
     // document and the editor, as usual). pressed draws it held down.
     void setButton(const std::string& title, bool pressed) { buttonTitle_ = title, buttonPressed_ = pressed; }
@@ -138,12 +152,8 @@ private:
     Point tipAt_;
     std::string marked_;
     int32_t markedCaret_ = 0;
-    struct Panel {
-        int32_t command = 0;
-        double number = 0;
-        bool shown = false;  // the ImGui popup was opened
-        int32_t error = 0;   // last apply error, shown in the panel
-    } panel_;
+    PanelState panel_;
+    void drawPanelBody();
 };
 
 }  // namespace ct::ui

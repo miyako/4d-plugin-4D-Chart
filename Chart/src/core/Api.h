@@ -174,6 +174,16 @@ void applyPageSetup(Document& doc, const PageSetup& page);
 // origin at the top-left margin, or the document itself when no page setup was made.
 Rect printPageRect(const Document& doc);
 
+// Axis 14001-14003, Grid Lines 15001-15003 and Titles 16001-16003: the axis an item acts on
+// (0 category, 1 series, 2 values). The second item is the values axis of a 2D chart and the
+// series axis of a 3D one; the third is the values axis of a 3D chart.
+size_t axisForCommand(int32_t command, int32_t chartType);
+// Commands whose dialog is an editor panel (Properties, chart dialogs, Align Objects).
+inline bool isPanelCommand(int32_t c) {
+    return c == 2011 || c == 4007 || c == 4009 || c == 4010 || c == 4012 || c == 4017 ||
+           (c >= 14001 && c <= 14003) || (c >= 16001 && c <= 16003) || c == 24006;
+}
+
 int32_t doCommand(Area& area, int32_t command);
 
 // Clipboard used by Cut/Copy/Paste inside the plugin (process-wide).

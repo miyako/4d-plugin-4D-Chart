@@ -844,6 +844,13 @@ Alert alertFor(Area& area, int32_t command) {
     return Alert::None;
 }
 
+size_t axisForCommand(int32_t command, int32_t chartType) {
+    int32_t item = (command % 1000) - 1;  // 0, 1, 2
+    if (item == 0) return 0;
+    if (item == 1) return is3D(chartType) ? 1 : 2;
+    return 2;
+}
+
 MenuItem menuStatus(Area& area, int32_t command) {
     Document& doc = area.doc;
     MenuItem m;
@@ -888,9 +895,22 @@ MenuItem menuStatus(Area& area, int32_t command) {
     } else if (chartTypeForCommand(command)) {
         m.available = chart != nullptr;
         m.checked = chart && chart->chart->type == chartTypeForCommand(command);
-    } else if (command >= 15001 && command <= 15003) {
-        m.available = chart != nullptr;
-        m.checked = chart && chart->chart->axes[size_t(command - 15001 == 2 ? 2 : command - 15001)].majorGrid;
+    } else if ((command >= 15001 && command <= 15003) || (command >= 14001 && command <= 14003) ||
+               (command >= 16001 && command <= 16003)) {
+        // The third item is for 3D charts only; the second names the series axis of a 3D chart.
+        bool third = command % 1000 == 3, three = chart && is3D(chart->chart->type);
+        m.available = chart != nullptr && (!third || three) && (command < 15000 ? !area.offscreen : true);
+        if (command % 1000 == 2 && three) m.name = i18n::tr("cmd." + std::to_string(command) + ".3d", lang);
+        if (command >= 15001 && command <= 15003)
+            m.checked = chart && chart->chart->axes[axisForCommand(command, chart->chart->type)].majorGrid;
+    } else if (command == 2011) {
+        m.available = !area.offscreen;
+    } else if (command == 4007 || command == 4009 || command == 4010 || command == 4017) {
+        m.available = chart != nullptr && !area.offscreen;
+    } else if (command == 4012) {
+        m.available = chart != nullptr && is3D(chart->chart->type) && !area.offscreen;
+    } else if (command == 24006) {
+        m.available = doc.selection().size() >= 2 && !area.offscreen;
     } else if (command >= 17001 && command <= 17005) {
         static const int items[] = {1, 3, 2, 6, 9};
         m.available = !area.offscreen;
@@ -1127,7 +1147,8 @@ int32_t doCommand(Area& area, int32_t command) {
     }
     if (command >= 15001 && command <= 15003) {
         doc.checkpoint();
-        auto& axis = selectedChart(doc)->chart->axes[size_t(command == 15001 ? 0 : 2)];
+        Object* chart = selectedChart(doc);
+        auto& axis = chart->chart->axes[axisForCommand(command, chart->chart->type)];
         axis.majorGrid = !axis.majorGrid;
         doc.touch();
         return kOK;
