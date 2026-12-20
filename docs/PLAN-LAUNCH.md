@@ -41,9 +41,18 @@ while the plugin's 115 commands stay the stable, documented base underneath.
 `Component/`, distributed as a compiled `.4DZ` beside the plugin in each release. Its tests run
 in tool4d in the same CI as the plugin.
 
-**Open questions:** the component's name and namespace (`cs.Chart` collides with nothing today,
-but a host class named `Chart` would be shadowed); whether to ship it compiled only or also as
-source; whether it belongs in the plugin release or has its own versioning.
+**Decided:** the namespace is `cs.Chart`; the component is `ChartKit`
+([Component/](../Component/README.md)); it ships compiled (a `.4DZ` built in CI and signed like
+the plugin) with its source in the repository; it has the plugin's version number.
+
+**Status:** the classes are written and tested: `Area` (offscreen or form areas; charts from
+collections or ORDA; shapes; open, save, export, print), `Chart` (type, named options including
+the extension block, legend, titles, values, scale, colours, fonts, 3D view), `Shape`, and the
+shared singletons `Type` and `Style`. `test_component` and the ORDA checks in `test_records` run
+them from source in tool4d; `test_component_compile` compiles them. Planned `Series`,
+`Category` and `Export` classes became collections in `Area.chart()` and `Area` functions.
+**Still to do:** the release packaging (compiled `.4DZ` per platform, signed, attached to the
+release beside the plugin), which extends the managed pipeline.
 
 ## 2. A sample tutorial project
 

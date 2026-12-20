@@ -81,5 +81,20 @@ If (Application info.headless)
 	ASSERT($categories[0]="North")
 	ASSERT($categories[2]="West")
 	CT DELETE OFFSCREEN AREA($area)
+	
+	// ChartKit from ORDA: one category per region, the amounts summed
+	var $kit : cs.Chart.Area
+	var $kitChart : cs.Chart.Chart
+	$kit:=cs.Chart.Area.new()
+	$kitChart:=$kit.chartFromEntities("column"; ds.Sales.all().orderBy("ID"); "region"; "amount")
+	ASSERT($kit.ok)
+	$kit.save(File($folder+"ct_kit.4dct"; fk platform path))
+	$doc:=JSON Parse(Document to text($folder+"ct_kit.4dct"; "UTF-8"))
+	ASSERT(JSON Stringify($doc.objects[0].chart.data.categories)="[\"North\",\"East\",\"West\"]")
+	ASSERT($doc.objects[0].chart.data.values[1]=200)
+	// With a series attribute: one series per region
+	$kitChart:=$kit.chartFromEntities("line"; ds.Sales.all().orderBy("ID"); "ID"; "amount"; "region")
+	ASSERT($kit.ok)
+	$kit.close()
 	LOG EVENT(Into system standard outputs; "PASS"+Char(Line feed); Information message)
 End if 

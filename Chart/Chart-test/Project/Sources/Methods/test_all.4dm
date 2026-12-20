@@ -8,6 +8,8 @@ If (Application info.headless)
 	test_errors
 	test_compiled
 	test_merge
+	test_component
+	test_component_compile
 	
 	LOG EVENT(Into system standard outputs; "PASS"+Char(Line feed); Information message)
 	
