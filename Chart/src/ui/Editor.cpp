@@ -136,7 +136,8 @@ void Editor::runCommand(int32_t command) {
     // dialogs or printing (Page Setup, Print) itself.
     if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint ||
         command == api::kCommandSaveTemplate || command == api::kCommandFullWindow ||
-        api::isFileCommand(command)) {
+        api::isFileCommand(command) || api::alertFor(*area_, command) != api::Alert::None) {
+        // Alerts (chart type change, unsaved changes) use 4D dialogs: the host asks first.
         menuQueue_.push_back(command);
         return;
     }

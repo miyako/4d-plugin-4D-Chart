@@ -150,6 +150,13 @@ inline bool isFileCommand(int32_t c) {
            c == kCommandExportSelection || c == kCommandExport;
 }
 constexpr int32_t kCommandPrint = 1009;
+constexpr int32_t kCommandNew = 1001;
+
+// Alerts shown before a command the user chooses in the area (menus, toolbar), as set by
+// CT SET PROPERTIES: changeAlert before a chart type change, saveAlert before New or Open
+// replaces a document with unsaved changes. Commands run by CT DO COMMAND show none.
+enum class Alert { None, ChangeType, Save };
+Alert alertFor(Area& area, int32_t command);
 
 // Text > Size > Other Size and Object > Line Width > Other Width: dialogs (editor panels) that
 // ask for a value and apply it to the selection. The current value is the first selected

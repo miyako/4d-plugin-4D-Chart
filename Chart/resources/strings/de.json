@@ -1,4 +1,9 @@
 {
+ "alert.cancel": "Abbrechen",
+ "alert.changeType": "Diagrammtyp in {type} ändern?",
+ "alert.continue": "Fortfahren",
+ "alert.dontSave": "Nicht sichern",
+ "alert.save": "Möchten Sie die Änderungen an „{name}“ sichern? Ihre Änderungen gehen verloren, wenn Sie sie nicht sichern.",
  "arrow.both": "Beide",
  "arrow.end": "Ende",
  "arrow.none": "Keine",

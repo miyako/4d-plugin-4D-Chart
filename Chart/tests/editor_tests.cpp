@@ -176,6 +176,52 @@ TEST(button_mode_draws_a_titled_button) {
     api::Registry::shared().destroy(id);
 }
 
+TEST(alerts_follow_the_area_properties) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    ChartData d;
+    d.categories = {"A", "B"};
+    d.series = {"1"};
+    d.values = {3, 5};
+    ObjectId chart = 0;
+    CHECK(api::chartFromData(area->doc, kColumn, 1, d, {}, chart) == 0);
+    CHECK(api::select(area->doc, chart, 1) == 0);
+    // Change alert: only for another type of the selected chart.
+    CHECK(api::alertFor(*area, 12003) == api::Alert::ChangeType);
+    CHECK(api::alertFor(*area, 12002) == api::Alert::None);
+    // Save alert: New and Open with unsaved changes.
+    CHECK(area->doc.dirty);
+    CHECK(api::alertFor(*area, api::kCommandNew) == api::Alert::Save);
+    CHECK(api::alertFor(*area, api::kCommandOpen) == api::Alert::Save);
+    CHECK(api::alertFor(*area, api::kCommandImport) == api::Alert::None);
+    area->doc.settings.changeAlert = 0;
+    area->doc.settings.saveAlert = 0;
+    CHECK(api::alertFor(*area, 12003) == api::Alert::None);
+    CHECK(api::alertFor(*area, api::kCommandNew) == api::Alert::None);
+    area->doc.settings.changeAlert = 1;
+    area->doc.settings.saveAlert = 1;
+    {
+        // The editor leaves an alerting command to the host (4D dialogs), and runs others.
+        ui::Editor editor(area);
+        editor.runCommand(12003);
+        editor.runCommand(15001);
+        auto queued = editor.takeMenuCommands();
+        CHECK(queued.size() == 1 && queued[0] == 12003);
+    }
+    // New leaves an empty document without unsaved changes or a file.
+    area->path = "/tmp/a.4dct";
+    CHECK(api::doCommand(*area, api::kCommandNew) == 0);
+    CHECK(!area->doc.dirty && area->path.empty() && area->doc.objects.empty());
+    CHECK(api::alertFor(*area, api::kCommandNew) == api::Alert::None);
+    // Offscreen areas have no user interface, so no alerts.
+    int32_t offscreen = api::Registry::shared().create(true);
+    auto other = api::Registry::shared().get(offscreen);
+    other->doc.touch();
+    CHECK(api::alertFor(*other, api::kCommandNew) == api::Alert::None);
+    api::Registry::shared().destroy(offscreen);
+    api::Registry::shared().destroy(id);
+}
+
 TEST(registry_alias_shares_the_area) {
     int32_t id = api::Registry::shared().create(false);
     int32_t alias = api::Registry::shared().alias(id);

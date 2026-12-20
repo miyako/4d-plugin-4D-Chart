@@ -1,4 +1,9 @@
 {
+ "alert.cancel": "Annuler",
+ "alert.changeType": "Changer le type de graphe en {type} ?",
+ "alert.continue": "Continuer",
+ "alert.dontSave": "Ne pas enregistrer",
+ "alert.save": "Voulez-vous enregistrer les modifications de « {name} » ? Vos modifications seront perdues si vous ne les enregistrez pas.",
  "arrow.both": "Les deux",
  "arrow.end": "Fin",
  "arrow.none": "Aucune",

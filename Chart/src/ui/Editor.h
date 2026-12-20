@@ -57,6 +57,8 @@ public:
 
     // Menu commands chosen in the chrome are queued for the host (CT ON MENU support).
     std::vector<int32_t> takeMenuCommands();
+    // A command chosen from the area's menus or toolbar (host self-tests also use it).
+    void runCommand(int32_t command);
 
     // Native text input (IME). While a text object is edited, the host routes key input through
     // the platform input method: composition text is shown inline (underlined) without entering the
@@ -97,7 +99,6 @@ private:
     void menuBar();
     void toolRow();
     void inspector();
-    void runCommand(int32_t command);
     void emit(int32_t event);
     Point toDocument(double x, double y) const;
     void mouseDown(const InputEvent& e);
