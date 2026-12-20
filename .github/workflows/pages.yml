@@ -1,0 +1,80 @@
+# Feature site: builds site/ (Astro + Starlight) and deploys it to GitHub Pages.
+#
+# Hand-owned consumer workflow (declared in .github/plugin-pipeline.json "consumer_workflows"):
+# the pipeline generator never writes it. It never builds, signs or publishes the plugin; it only
+# renders the gallery with the plugin's core libraries (site/gallery) and publishes the site.
+#
+# Manual only: run it from the Actions tab once the repository's Pages source is "GitHub Actions".
+name: Site
+
+on:
+  workflow_dispatch:
+    inputs:
+      render_gallery:
+        description: Render the gallery with the plugin's code (otherwise use the committed images)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Cache the pinned Skia archives
+        if: inputs.render_gallery
+        uses: actions/cache@v4
+        with:
+          path: site/gallery/build/_deps/skia-archives
+          key: skia-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Chart/cmake/Skia.cmake') }}
+
+      - name: Render the gallery with the plugin
+        if: inputs.render_gallery
+        run: bash site/scripts/render-gallery.sh
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Install
+        working-directory: site
+        run: npm ci
+
+      - name: Build (fails on a broken internal link or a missing image)
+        working-directory: site
+        env:
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

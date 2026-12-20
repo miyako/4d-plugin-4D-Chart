@@ -1,0 +1,71 @@
+---
+title: Chart types
+description: "Fourteen chart types in 2D and 3D, with modern options for palettes, gradients, donuts, smooth lines, trend lines and second axes."
+---
+
+import Gallery from '../../../components/Gallery.astro';
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/features.jpg';
+
+<div class="ct-split">
+<div>
+4D Chart draws the eight 2D types and six 3D types of the original plugin. Each is chosen with
+the same codes in `CT Chart arrays`, `CT Chart selection`, `CT Chart data` and
+`CT SET CHART TYPE`, or by name in ChartKit (`cs.Chart.Type`).
+
+| | Types (code) |
+|---|---|
+| 2D | area (1), column (2), picture (3), line (4), scatter (5), pie (6), polar (7), XY (8) |
+| 3D | column (100), line (101), area (102), surface (103), triangle (104), spike (105) |
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## 2D charts
+
+<Gallery groups={['2d']} />
+
+## 3D charts
+
+3D charts draw on a category by series grid with three walls. The rotation and elevation are set
+with the View panel, `CT SET 3D VIEW`, or `.view(rotation; elevation)` in ChartKit.
+
+<Gallery groups={['3d']} />
+
+## Modern options
+
+The original options keep their meaning. Elements 21 to 40 of `CT SET CHART OPTIONS` form an
+extension block with the same meaning for every chart type; a document that uses none of them
+behaves as before.
+
+| Option | What it adds |
+|---|---|
+| 21, 22 | Logarithmic values axis, and a logarithmic second axis |
+| 23 | Smooth (monotone) or step lines and area edges |
+| 24 | Point markers: none, circle, square, diamond, triangle |
+| 25, 26 | Trend line per series: linear regression or moving average |
+| 27 | Donut hole for pie charts |
+| 28 | Rounded column corners |
+| 29 | Leader lines to pie labels |
+| 30 | Series on a second values axis |
+| 31 | Series drawn as lines over columns (combination charts) |
+| 32 | Default palettes: classic Macintosh, colour-blind safe (Okabe and Ito), greys, pastel |
+
+Fill patterns 100 to 103 add vertical, horizontal and radial gradients.
+
+```4d
+ARRAY INTEGER($options; 0)
+CT GET CHART OPTIONS($area; $chart; $options)  // keep the type's own settings
+ARRAY INTEGER($options; 32)                    // grow to the extension block
+$options{28}:=6   // rounded columns
+$options{32}:=2   // colour-blind safe palette
+CT SET CHART OPTIONS($area; $chart; $options)
+```
+
+With ChartKit the same options have names:
+
+```4d
+$chart.options({cornerRadius: 6; palette: "colorblind"; trend: "linear"})
+```
+
+The [chart extensions reference](../../docs/reference/chart-extensions/) lists every value.
