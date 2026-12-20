@@ -62,7 +62,8 @@ The main ones (details in the [compatibility matrix](docs/compatibility.md)):
 
 - The color longint is `0x00RRGGBB`. Use `CT RGB to color` and `CT Index to color` as before.
 - Pictures are PNG with the chart document embedded, instead of PICT.
-- Documents use a versioned JSON format. Legacy 4D Chart binary documents cannot be opened.
+- Documents use a versioned JSON format. Legacy 4D Chart binary documents and templates cannot be
+  opened ([why, and how to move charts over](docs/legacy-formats.md)).
 - `CT PRINT` and `CT PRINT MERGE` print to 4D's current printer (`SET CURRENT PRINTER`), with
   the system print dialog when asked. With 4D's file destination
   (`SET PRINT OPTION(Destination option; 2; path)`) they write the output to that file without a

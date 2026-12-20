@@ -43,7 +43,7 @@ ADAPTED = {
     "CT PICTURE TO AREA": "Restores a document embedded by CT Area to picture; any other picture is placed as a picture object.",
     "CT Get chart picture": "Returns the chart rendered as PNG when no picture was assigned to the part.",
     "CT SAVE DOCUMENT": "Writes the versioned native format (JSON). Types: \"\" or \"4DCT\" native, \"PNG\", \"JPEG\", \"PDF\", \"SVG\" export.",
-    "CT OPEN DOCUMENT": "Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 18).",
+    "CT OPEN DOCUMENT": "Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 17, wrong file type; see docs/legacy-formats.md).",
     "CT AREA TO FIELD": "Stores PNG with the embedded document; saveOption 2 stores the native document only.",
     "CT FIELD TO AREA": "Reads documents stored by CT AREA TO FIELD or CT Area to picture.",
     "CT INSERT FIELD": "Inserts a live reference shown as «[Table]Field» or, in Show Values mode (6006), as its value. Values are refreshed when the mode is switched, when a form loads a record and per record in CT PRINT MERGE.",

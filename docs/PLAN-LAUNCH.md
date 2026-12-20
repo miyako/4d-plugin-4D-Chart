@@ -1,0 +1,148 @@
+# Launch plan: component, tutorial, documentation, site and brochure
+
+These start **when all features are ready**: the UI parity phases in
+[PLAN-UI-PARITY.md](PLAN-UI-PARITY.md) and the chart types in
+[PLAN-CHART-TYPES.md](PLAN-CHART-TYPES.md). Writing about a moving target means rewriting it,
+so each item below begins only once the commands, menus and panels it describes are frozen.
+Each item is its own PR.
+
+Publishing is separate from building: the site going live, the first public release and any
+announcement each need an explicit go-ahead, as the release does today.
+
+## 1. A class-based component layer
+
+**Goal:** new code works with objects, not with area numbers, object IDs and parallel arrays,
+while the plugin's 115 commands stay the stable, documented base underneath.
+
+**Shape (to confirm in review):**
+
+| Class | Wraps |
+|---|---|
+| `cs.Chart.Area` | an area reference (form or offscreen): documents, selection, export, print, properties, events |
+| `cs.Chart.Chart` | a chart object: type, options (including the extension block), axes, legend, titles |
+| `cs.Chart.Series` / `cs.Chart.Category` | names, values, styles; built from collections or ORDA entity selections |
+| `cs.Chart.Shape` / `cs.Chart.Text` / `cs.Chart.Picture` | drawn objects, with position and style |
+| `cs.Chart.Style` | fill, line and text attributes as plain objects |
+| `cs.Chart.Export` | PNG, JPEG, PDF and SVG to a `4D.File`, a blob or a picture |
+
+**Design rules:**
+- Fluent where it reads well (`$chart.type("column").series($sales).legend(True)`), plain properties
+  where a value is simply read and written.
+- Collections and ORDA in, not arrays: `cs.Chart.Chart.new($area; $entitySelection; "month"; "total")`.
+  The class converts to the arrays the commands take.
+- Errors as results: each call sets `.errors` (a collection) instead of leaving the caller to read
+  `CT Error`; an option throws instead.
+- Thread-safe classes for offscreen work (`shared` singletons only where needed), so preemptive
+  processes can render charts, as the commands already allow.
+- Named constants for chart types, parts and options (no magic numbers), including the extension
+  block from [chart-extensions.md](chart-extensions.md).
+
+**Delivery:** a separate component project (`4D Chart Kit` or similar) in this repository, under
+`Component/`, distributed as a compiled `.4DZ` beside the plugin in each release. Its tests run
+in tool4d in the same CI as the plugin.
+
+**Open questions:** the component's name and namespace (`cs.Chart` collides with nothing today,
+but a host class named `Chart` would be shadowed); whether to ship it compiled only or also as
+source; whether it belongs in the plugin release or has its own versioning.
+
+## 2. A sample tutorial project
+
+A 4D project, `Samples/ChartTutorial`, that a new user opens and learns from in about an hour:
+
+- **Lessons as forms**, each with a short explanation, a live chart and "show the code":
+  1. a column chart from a collection;
+  2. a chart from an ORDA query, refreshed when the data changes;
+  3. styling: palettes, gradients, fonts, labels;
+  4. combination charts and a second values axis;
+  5. the interactive area: toolbars, panels, undo, full window and button mode;
+  6. export to PNG, PDF and SVG, and printing a form with a chart;
+  7. dashboards: several offscreen charts rendered in a preemptive process;
+  8. templates and the extension options.
+- Each lesson shown twice: with the component classes, and with the plain commands.
+- A small bundled data set (sales by region and month) created by code at first launch, so the
+  project ships without a data file.
+- Tested in CI: every lesson's code runs in tool4d and its export is compared with a reference
+  image (with a tolerance).
+
+## 3. Migration guide for legacy 4D Chart users
+
+For people who have 4D Chart code from 4D 2004 to v18:
+
+- **What stays the same:** every command with its name and parameters; the compatibility matrix.
+- **What changed, and what to do:** each item from [compatibility.md](compatibility.md) marked
+  "adapted", with before and after.
+- **Legacy documents and templates:** from [legacy-formats.md](legacy-formats.md), with worked
+  examples.
+- **Behaviour differences people will notice:** rendering (anti-aliased, Unicode text, new
+  fonts), dialogs that are panels in the area, Windows printing (`Legacy printing layer`).
+- **New things worth adopting:** the extension options, export formats, preemptive rendering, the
+  component layer.
+- **A checklist** for a project upgrade, and a short FAQ.
+
+## 4. A comprehensive manual for new users
+
+Written for someone who has never used 4D Chart:
+
+- **Getting started:** install, first chart on a form, first offscreen chart.
+- **Concepts:** areas, documents, objects, charts, series and categories, parts, scope, units.
+- **The interactive area:** every menu, toolbar and panel, with screenshots in each interface
+  language.
+- **Charts:** each chart type with when to use it, its options (legacy and extension), and an
+  example image.
+- **Command reference:** all 115 commands, generated from `Chart/commands.json` like the
+  compatibility tables, so it cannot drift from the code; each with parameters, errors, an
+  example, thread safety and notes.
+- **Component reference:** generated from the class definitions.
+- **Recipes:** dashboards, printing, exporting for the web, client/server templates.
+- **Languages:** English first; Japanese next, as the README is already bilingual; other languages
+  as resources allow.
+
+Source in Markdown in `docs/manual/`, built into the site (below) and into a PDF.
+
+## 5. Feature site (GitHub Pages)
+
+- **Content:** a landing page (what it is, a gallery of charts, why move from the legacy plugin),
+  downloads (latest release, component, tutorial, brochure), the manual, the migration guide,
+  the command reference and release notes.
+- **Build:** a static site generator from the same Markdown (MkDocs Material or Astro Starlight,
+  to decide), built by a GitHub Actions workflow and deployed to GitHub Pages. The chart gallery
+  images are rendered by the plugin itself in CI, so they always match the current release.
+- **Design:** a clean product look with 4D's colours, dark mode, search, versioned docs (one
+  version per release), English and Japanese.
+- **Quality bar:** accessible (WCAG AA), fast (static, optimised images), checked links, and the
+  site build fails on a broken link or a missing image.
+- **Pipeline rule:** the site workflow is a declared consumer workflow (like
+  `canonical-checks.yml`); it never builds, signs or publishes the plugin.
+
+## 6. Product brochure (PDF)
+
+- **Two to four pages:** headline and value; chart gallery; key features (types, interactivity,
+  export, languages, cross-platform, signed and notarized); compatibility with legacy code;
+  requirements; where to download and learn.
+- **Made from source, not by hand:** HTML and CSS with print styles, rendered to PDF in CI (for
+  example with a headless browser), using the same gallery images as the site. A new release
+  regenerates it.
+- English first, Japanese second.
+
+## 7. Brochure download from the site
+
+The brochure PDF is built by the site workflow and published with the site, linked from the
+landing and download pages, and attached to each GitHub release.
+
+## Order
+
+| Step | Depends on | Size |
+|---|---|---|
+| Component layer | features frozen | L |
+| Manual (reference generated, guides written) | features frozen; component for its chapter | L |
+| Tutorial project | component | M |
+| Migration guide | manual structure | M |
+| Site | manual, migration guide | M |
+| Brochure and its download | site design, gallery | S |
+
+## Still to decide
+
+- Whether the component and tutorial carry their own version numbers or follow the plugin's.
+- The site generator, and whether the site lives on `gh-pages` or in a separate repository.
+- Who reviews the Japanese text (and any other language) before publication.
+- Licences for the tutorial's sample data and any fonts or images used on the site and brochure.
