@@ -27,3 +27,10 @@ __pycache__/
 
 # Legacy 4D manuals (copyrighted): local reference only, never committed
 /references/
+
+# ChartKit component: build products and the plugin copied in to compile it
+/Component/ChartKit/Plugins/
+/Component/ChartKit/Libraries/
+/Component/ChartKit/Project/DerivedData/
+/Component/ChartKit/userPreferences.*/
+/Component/ChartKit/Resources/en.lproj/syntaxEN.json
