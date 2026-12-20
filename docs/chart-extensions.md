@@ -37,7 +37,7 @@ type. Elements 9–20 are unused.
 | 25 | Trend line per series | 0 none, 1 linear regression (in the axis' space, so straight on a log axis), 2 moving average. Drawn as part 10. | area, column, line, scatter |
 | 26 | Moving average period | 0 the default (3), or 2–100 categories | with 25 = 2 |
 | 27 | Pie hole (donut) | 0–90, percent of the radius | pie |
-| 28 | Column corner radius | 0–20 points | column |
+| 28 | Column corner radius | 0–20 points | column, waterfall |
 | 29 | Pie label leader lines | 0 off, 1 on (for labels outside the pie). Drawn as part 13. | pie |
 | 30 | Series on the second values axis | Bit mask: bit *n* − 1 set puts series *n* (1–31) on axis 3, scaled on its own and drawn on the far side (right, or top for a horizontal chart). These series are never stacked. | area, column, line, scatter |
 | 31 | Series drawn as lines (combination chart) | Bit mask, as 30: those series of a column chart are drawn as lines over the bars (markers per 24; none when 24 = 1) and take no bar position. Never stacked. | column |
@@ -58,6 +58,55 @@ $options{1}:=0  // Column: vertical (legacy element 1)
 $options{32}:=2  // colour-blind safe palette
 CT SET CHART OPTIONS($area; $chart; $options)
 ```
+
+## Chart types (`CT Chart arrays/selection/data`, `CT SET CHART TYPE`, `CT Get chart type`)
+
+Codes 9 and up are 2D types that read the usual category × series × values table through a
+convention. Data that doesn't fit the convention is refused with error 29 (too few series) or 30
+(too many), by the chart creation commands, by `CT SET CHART TYPE` (the chart stays as it was) and
+by `CT UPDATE CHART`. Other codes are still error 31. Their type options (elements 1–8) are checked:
+a value out of range is error 52.
+
+| Code | Type | Data | Type options (defaults) | Colours |
+|---|---|---|---|---|
+| 9 | Bubble | XY: categories are the X values (numbers or dates; text categories are 1, 2, 3…). Series come in pairs: series 2*k* − 1 is Y, series 2*k* the bubble size. An odd number of series is error 29. | 1 largest bubble diameter, 1–100 % of the plot's smaller side (15); 2 negative sizes: 0 hidden, 1 hollow (0) | pair *k* takes series *k*'s style (`partSpecifics` *k* × 100) |
+| 10 | Waterfall | One series of changes, categories are the steps. More series: error 30. Missing values draw no bar. | 1 orientation: 0 vertical, 1 horizontal (0); 2 total bar at the end: 0/1 (1); 3 gap, 0–100 % of the bar width (30) | series 1 increases, 2 decreases, 3 the total; part 11 the connector lines |
+| 11 | Stock | By series count: 2 high, low; 3 high, low, close; 4 open, high, low, close. Fewer than 2: error 29; more than 4: error 30. | 1 style: 0 candlestick, 1 open-high-low-close bars, 2 high-low lines (0). A candlestick needs an open: with 2 or 3 series style 0 draws as 1. | series 1 up, 2 down: close ≥ open, or without an open close ≥ the previous close |
+
+- **Bubble sizes** are area-proportional: the diameter is the largest diameter × √(|size| ÷ the
+  largest |size|). A size of 0 draws nothing. Larger bubbles are drawn first, slightly
+  transparent. With automatic scales both axes leave room for the largest bubble. The legend
+  has one item per pair, named by its Y series.
+- **Waterfall** bars start where the previous one ended, from 0; the total bar goes from 0 to the
+  sum. Its category label, and the legend items (Increase, Decrease, Total), are in the
+  interface language. Option 28 rounds the corners.
+- **Stock** charts have no values axis zero: the axis covers the lows and highs. The legend items
+  are Up and Down.
+- The extension block applies as listed above; elements that a type can't use are kept and
+  ignored.
+
+Example: a waterfall with a different colour for decreases.
+
+```4d
+ARRAY TEXT($steps; 4)
+ARRAY TEXT($series; 1)
+ARRAY REAL($changes; 4)
+// ... $steps{1}:="Start", $changes{1}:=120, $changes{2}:=-30 ...
+$chart:=CT Chart arrays($area; 10; 1; $steps; $series; $changes)
+CT SET CHART FILL ATTRIBUTES($area; $chart; 8; 200; 2; CT Index to color(3))  // decreases
+CT SET CHART LINE ATTRIBUTES($area; $chart; 11; 0; 2; CT Index to color(16); 1)  // connectors
+```
+
+## Menu commands (`CT DO COMMAND`, `CT MENU STATUS`)
+
+| Command | Item |
+|---|---|
+| 12009 | Chart type: 2D Bubble |
+| 12010 | Chart type: 2D Waterfall |
+| 12011 | Chart type: 2D Stock |
+
+They work as 12001–12008: they change the selected chart's type, are checked for its current
+type, and are unavailable when the chart's data doesn't fit the type.
 
 ## 3D view (`CT SET 3D VIEW`)
 
@@ -90,6 +139,7 @@ axis is always scaled automatically. Axis numbers above 3 still give error 47.
 | Part | What | `partSpecifics` | Attributes |
 |---|---|---|---|
 | 10 | Trend line (option 25) | series × 100 | line (default: the series colour, dashed, 1.5 pt) |
+| 11 | Waterfall connector lines | 0 (one style per chart) | line (default: grey, 0.75 pt) |
 | 13 | Pie leader lines (option 29) | category × 100 for `CT GET CHART PART`; any value for the attribute commands (one style per chart) | line (default: grey, 0.75 pt) |
 
 ## Fill patterns (`pattern` of the fill attribute commands)

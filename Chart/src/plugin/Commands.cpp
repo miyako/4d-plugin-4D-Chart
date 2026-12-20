@@ -1314,11 +1314,10 @@ void CT_Get_legend_text(P p) {
     onChart(p, [&](Document&, Object& o) {
         int32_t item = argL(p, 3);
         const ChartSpec& c = *o.chart;
-        int32_t n = c.type == kPie ? c.data.categoryCount() : c.data.seriesCount();
-        if (item < 1 || item > n) return int32_t(kErrObjectIndex);
+        std::vector<std::string> items = legendDefaults(c);
+        if (item < 1 || item > int32_t(items.size())) return int32_t(kErrObjectIndex);
         auto it = c.legend.texts.find(item);
-        text = it != c.legend.texts.end() ? it->second
-                                          : (c.type == kPie ? c.data.categories[size_t(item - 1)] : c.data.series[size_t(item - 1)]);
+        text = it != c.legend.texts.end() ? it->second : items[size_t(item - 1)];
         return int32_t(kOK);
     });
     returnT(p, text);
@@ -1329,8 +1328,7 @@ void CT_SET_LEGEND_TEXT(P p) {
     onChart(p, [&](Document&, Object& o) {
         int32_t item = argL(p, 3);
         const ChartSpec& c = *o.chart;
-        int32_t n = c.type == kPie ? c.data.categoryCount() : c.data.seriesCount();
-        if (item < 1 || item > n) return int32_t(kErrObjectIndex);
+        if (item < 1 || item > int32_t(legendDefaults(c).size())) return int32_t(kErrObjectIndex);
         o.chart->legend.texts[item] = text;
         return int32_t(kOK);
     });
@@ -1516,6 +1514,7 @@ void CT_UPDATE_CHART(P p) {
         err = withDocument(argL(p, 1), [&](Document& d) {
             ChartSpec* c;
             if (int32_t e = chartOf(d, argL(p, 2), c)) return e;
+            if (int32_t e = checkChartData(c->type, data)) return e;  // e.g. an odd series count for bubbles
             c->data = std::move(data);
             if (c->data.present.empty()) c->data.present.assign(c->data.values.size(), 1);
             c->ensureSeriesStyles();
@@ -2065,7 +2064,7 @@ bool loadTemplate(int32_t areaRef, const std::string& areaName) {
         if (dataFromSelection(source, data)) continue;
         withDocument(areaRef, [&](Document& d) {
             ChartSpec* c;
-            if (chartOf(d, id, c)) return int32_t(kOK);
+            if (chartOf(d, id, c) || checkChartData(c->type, data)) return int32_t(kOK);
             c->data = std::move(data);
             if (c->data.present.empty()) c->data.present.assign(c->data.values.size(), 1);
             c->ensureSeriesStyles();

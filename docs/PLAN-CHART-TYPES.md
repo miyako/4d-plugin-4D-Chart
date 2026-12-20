@@ -17,15 +17,20 @@ Sources:
 - **Phase 1: in progress.**
   - Done: the extension block (kept, validated, returned by GET only when set, kept across type
     changes), the palette (element 32), and [chart-extensions.md](chart-extensions.md).
-  - Still to do: menu codes 12009+ and their strings, which come with the new types (phases 4–5)
-    so that no menu offers a type that doesn't exist yet. Validation of the new type codes, for
-    the same reason.
+  - Done with phase 4: menu codes 12009–12011 and their strings in all five languages, validation
+    of the new type codes (31 unknown, 52 type option out of range, 29/30 data that doesn't fit).
+  - Still to do: menu codes 12012+ with phase 5.
 
 - **Phase 2: done.** Options 21 and 23–29, parts 10 and 13, and gradient patterns 100–103.
   Leader lines (part 13) share one style per chart rather than one per category.
 
 - **Phase 3: done.** Option 22, axis code 3 across the axis, label, title and grid commands,
   options 30 (series on the second axis) and 31 (combination column and line charts).
+
+- **Phase 4: done.** Bubble (9), waterfall (10, connector part 11) and stock (11), menu codes
+  12009–12011. Too many series for a waterfall or stock chart is error 30 (too many series)
+  rather than 29. Stock style 0 with 2 or 3 series draws as bars (a candlestick needs an open).
+  `CT Get legend text` and `CT SET LEGEND TEXT` follow each type's legend items.
 
 - **3D enhancements: accepted** (see [below](#3d-enhancements-accepted)).
   - Phase A: done. Depth order by column, rotation 0–360 with walls and labels following it,

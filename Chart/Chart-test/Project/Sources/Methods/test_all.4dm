@@ -4,6 +4,7 @@ If (Application info.headless)
 	test_utilities
 	test_objects
 	test_chart
+	test_chart_types
 	test_area
 	test_errors
 	test_compiled

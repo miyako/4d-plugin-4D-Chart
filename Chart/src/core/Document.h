@@ -98,6 +98,10 @@ enum ChartType : int32_t {
     kPie = 6,
     kPolar = 7,
     kXY = 8,
+    // Extensions (docs/chart-extensions.md)
+    kBubble = 9,     // XY: series pairs of Y and bubble size
+    kWaterfall = 10, // one series of changes
+    kStock = 11,     // high-low, high-low-close or open-high-low-close series
     k3DColumn = 100,
     k3DLine = 101,
     k3DArea = 102,
@@ -107,6 +111,10 @@ enum ChartType : int32_t {
 };
 
 bool isValidChartType(int32_t type);
+struct ChartData;
+// Whether a chart's data fits its type's convention (docs/chart-extensions.md): kOK, or 29 (too few
+// series) or 30 (too many) for the extension types. Legacy types accept any data.
+int32_t checkChartData(int32_t type, const ChartData& data);
 inline bool is3D(int32_t type) { return type >= 100; }
 
 // Part types (Lang Ref "Part Type and Part Specifics Codes").
@@ -123,6 +131,7 @@ enum PartType : int32_t {
     kPartValueLabels = 9,
     // Extensions (docs/chart-extensions.md)
     kPartTrend = 10,   // trend lines, partSpecifics = series * 100
+    kPartConnector = 11,  // waterfall connector lines (one style per chart)
     kPartLeader = 13,  // pie label leader lines (one style per chart)
 };
 
@@ -233,6 +242,7 @@ struct ChartSpec {
     FillStyle plotFill{kPatternNone, kWhite};
     LineStyle plotLine{kPatternNone, kBlack, 1};
     LineStyle leaderLine{kPatternSolid, makeColor(0x80, 0x80, 0x80), 0.75};  // pie leader lines (option 29), part 13
+    LineStyle connectorLine{kPatternSolid, makeColor(0x80, 0x80, 0x80), 0.75};  // waterfall connectors, part 11
     std::array<FillStyle, 3> wallFills{FillStyle{kPatternSolid, makeColor(0xEE, 0xEE, 0xEE)},
                                        FillStyle{kPatternSolid, makeColor(0xDD, 0xDD, 0xDD)},
                                        FillStyle{kPatternSolid, makeColor(0xCC, 0xCC, 0xCC)}};

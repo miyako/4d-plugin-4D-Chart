@@ -1,6 +1,7 @@
 // Document and chart layout: converts the document model into a renderer-independent Scene.
 #include "Format.h"
 #include "Scene.h"
+#include "Strings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -182,13 +183,35 @@ const SeriesStyle& seriesStyle(const ChartSpec& c, int i) {
     return c.series[size_t(i) % c.series.size()];
 }
 
+// The legend's default text for item i (0-based), and the number of items. Pie slices are
+// categories; waterfall and stock items name the meaning of their colours (series styles 1-3,
+// 1-2); bubble items are the series pairs, named by their Y series.
+std::vector<std::string> defaultLegendItems(const ChartSpec& c) {
+    std::vector<std::string> out;
+    int32_t lang = i18n::language4D();
+    switch (c.type) {
+        case kPie:
+            for (int i = 0; i < c.data.categoryCount(); ++i) out.push_back(categoryName(c, i));
+            return out;
+        case kWaterfall:
+            out = {i18n::tr("chart.increase", lang), i18n::tr("chart.decrease", lang)};
+            if (c.option(2, 1) == 1) out.push_back(i18n::tr("chart.total", lang));
+            return out;
+        case kStock: return {i18n::tr("chart.up", lang), i18n::tr("chart.down", lang)};
+        case kBubble:
+            for (int k = 0; k < c.data.seriesCount() / 2; ++k) out.push_back(seriesName(c, 2 * k));
+            return out;
+        default:
+            for (int s = 0; s < c.data.seriesCount(); ++s) out.push_back(seriesName(c, s));
+            return out;
+    }
+}
+
 std::vector<std::string> legendItems(const ChartSpec& c) {
-    std::vector<std::string> items;
-    bool pie = c.type == kPie;
-    int n = pie ? c.data.categoryCount() : c.data.seriesCount();
-    for (int i = 0; i < n; ++i) {
-        auto it = c.legend.texts.find(i + 1);
-        items.push_back(it != c.legend.texts.end() ? it->second : (pie ? categoryName(c, i) : seriesName(c, i)));
+    std::vector<std::string> items = defaultLegendItems(c);
+    for (size_t i = 0; i < items.size(); ++i) {
+        auto it = c.legend.texts.find(int32_t(i) + 1);
+        if (it != c.legend.texts.end()) items[i] = it->second;
     }
     if (c.legend.reverseOrder) std::reverse(items.begin(), items.end());
     return items;
@@ -413,6 +436,22 @@ Axis logAxis(const ChartSpec& c, int stacked, int axisIndex, int axisSet = -1) {
     return a;
 }
 
+// A linear axis over [lo, hi], with the axis' scale settings (CT SET REAL SCALE) where not automatic.
+Axis scaledAxis(const AxisSpec& spec, double lo, double hi) {
+    Axis a;
+    double nmin, nmax, nmajor;
+    niceScale(lo, hi, 6, nmin, nmax, nmajor);
+    a.min = spec.scale.minAuto ? nmin : spec.scale.minimum;
+    a.max = spec.scale.maxAuto ? nmax : spec.scale.maximum;
+    if (a.max <= a.min) a.max = a.min + 1;
+    a.major = spec.scale.majorAuto ? nmajor : spec.scale.major;
+    if (!(a.major > 0) || (a.max - a.min) / a.major > 200) a.major = nmajor;
+    a.minor = spec.scale.minorAuto ? a.major / 5 : spec.scale.minor;
+    if (!(a.minor > 0) || (a.max - a.min) / a.minor > 1000) a.minor = 0;
+    a.reverse = spec.reverse != 0;
+    return a;
+}
+
 // axisIndex 2: the values axis, from the series not on the second axis; 3: the second values axis
 // (option 30), from its own series, never stacked, logarithmic with option 22.
 Axis valueAxis(const ChartSpec& c, int stacked, bool includeZero, int axisIndex = 2) {
@@ -428,16 +467,7 @@ Axis valueAxis(const ChartSpec& c, int stacked, bool includeZero, int axisIndex 
         lo = std::min(lo, 0.0);
         hi = std::max(hi, 0.0);
     }
-    double nmin, nmax, nmajor;
-    niceScale(lo, hi, 6, nmin, nmax, nmajor);
-    a.min = spec.scale.minAuto ? nmin : spec.scale.minimum;
-    a.max = spec.scale.maxAuto ? nmax : spec.scale.maximum;
-    if (a.max <= a.min) a.max = a.min + 1;
-    a.major = spec.scale.majorAuto ? nmajor : spec.scale.major;
-    if (!(a.major > 0) || (a.max - a.min) / a.major > 200) a.major = nmajor;
-    a.minor = spec.scale.minorAuto ? a.major / 5 : spec.scale.minor;
-    if (!(a.minor > 0) || (a.max - a.min) / a.minor > 1000) a.minor = 0;
-    a.reverse = spec.reverse != 0;
+    a = scaledAxis(spec, lo, hi);
     a.isDate = c.data.valuesAreDates;
     return a;
 }
@@ -1197,6 +1227,291 @@ void layoutXY(Ctx& x, Rect avail) {
             }
         }
     }
+}
+
+// --------------------------------------------------------------------------------------------
+// Extension types drawn over categories (waterfall, stock): one label per slot along one axis,
+// values across it. The frame draws the plot, both axes, grid lines and category labels.
+
+struct CategoryFrame {
+    Axis va;
+    bool horizontal = false, reverse = false;
+    int n = 1;
+    double slot = 0;
+    Rect plot;
+    double start(int i) const {
+        int k = reverse ? n - 1 - i : i;
+        return horizontal ? plot.b - slot * (k + 1) : plot.l + slot * k;
+    }
+    double mid(int i) const { return start(i) + slot / 2; }
+    double pos(double v) const { return horizontal ? va.map(v, plot.l, plot.r) : va.map(v, plot.b, plot.t); }
+    Point at(double along, double v) const { return horizontal ? Point{pos(v), along} : Point{along, pos(v)}; }
+    // The rectangle across [a0, a1] along the category axis, from value lo to hi.
+    Rect bar(double a0, double a1, double lo, double hi) const {
+        return horizontal ? Rect{pos(lo), a0, pos(hi), a1}.normalized() : Rect{a0, pos(hi), a1, pos(lo)}.normalized();
+    }
+};
+
+CategoryFrame categoryFrame(Ctx& x, Rect avail, const std::vector<std::string>& labels, const Axis& va, bool horizontal) {
+    const ChartSpec& c = x.c;
+    const auto& catSpec = c.axes[0];
+    const auto& valSpec = c.axes[2];
+    CategoryFrame f;
+    f.va = va;
+    f.horizontal = horizontal;
+    f.reverse = catSpec.reverse != 0;
+    f.n = std::max<int>(1, int(labels.size()));
+    auto valLabels = valueTickLabels(va, valSpec);
+    bool catAlongX = !horizontal, valAlongX = horizontal;
+    double catSlot = (catAlongX ? avail.width() : avail.height()) / f.n;
+    double valSlot = (valAlongX ? avail.width() : avail.height()) / std::max<size_t>(1, valLabels.size());
+    double catExtent = catSpec.labelPosition ? labelDepth(x, labels, catSpec, catAlongX, catSlot) + 6 : 0;
+    double valExtent = valSpec.labelPosition ? labelDepth(x, valLabels, valSpec, valAlongX, valSlot) + 8 : 0;
+    Rect plot = avail;
+    reserveLabels(plot, catSpec, catAlongX, catExtent);
+    reserveLabels(plot, valSpec, valAlongX, valExtent);
+    plot.r = std::max(plot.r, plot.l + 10);
+    plot.b = std::max(plot.b, plot.t + 10);
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = f.plot = plot;
+    f.slot = (horizontal ? plot.height() : plot.width()) / f.n;
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+    if (horizontal) drawValueAxis(x, va, false, 2, plot.b);
+    else drawValueAxis(x, va, true, 2, plot.l);
+    // The category axis crosses the values at 0 when 0 is on the scale, else along the plot edge.
+    double catLine = (va.min <= 0 && va.max >= 0) ? f.pos(0) : (horizontal ? plot.l : plot.b);
+    if (catSpec.majorGrid)
+        for (int i = 0; i <= f.n; ++i) {
+            double p = horizontal ? plot.b - f.slot * i : plot.l + f.slot * i;
+            if (horizontal) x.scene.add(lineOp({plot.l, p}, {plot.r, p}, catSpec.majorGridLine, x.id, kPartMajorGrid, 0));
+            else x.scene.add(lineOp({p, plot.t}, {p, plot.b}, catSpec.majorGridLine, x.id, kPartMajorGrid, 0));
+        }
+    if (horizontal) x.scene.add(lineOp({catLine, plot.t}, {catLine, plot.b}, catSpec.line, x.id, kPartAxis, 0));
+    else x.scene.add(lineOp({plot.l, catLine}, {plot.r, catLine}, catSpec.line, x.id, kPartAxis, 0));
+    int step = labelStep(x, labels, catSpec, catAlongX, f.slot);
+    double edge = labelEdge(plot, catSpec, catAlongX);
+    for (int i = 0; i < f.n; ++i) {
+        double s0 = f.start(i);
+        tickMark(x, horizontal ? Point{catLine, s0} : Point{s0, catLine}, !horizontal, catSpec.majorTick, 4, catSpec.line, 0);
+        if (catSpec.labelPosition && i < int(labels.size()) && showLabel(i, int(labels.size()), step))
+            axisLabel(x, labels[size_t(i)], catSpec, catAlongX, edge, f.mid(i), i / step, f.slot, 0);
+    }
+    return f;
+}
+
+// A bar, with option 28's rounded corners.
+void barOp(Ctx& x, const Rect& r, const SeriesStyle& st, int32_t spec) {
+    LineStyle border = st.line;
+    border.width = std::min(border.width, 1.0);
+    border.color = shade(st.fill.color, 0.7);
+    DrawOp op = rectOp(r, &st.fill, &border, x.id, kPartSeries, spec);
+    double radius = std::clamp(x.c.option(28, 0), 0, 20);
+    if (radius > 0) {
+        op.kind = DrawOp::Kind::RoundRect;
+        op.radius = std::min({radius, r.width() / 2, r.height() / 2});
+    }
+    x.scene.add(op);
+}
+
+// --------------------------------------------------------------------------------------------
+// Waterfall (type 10): one series of changes. Each bar starts where the previous one ended;
+// connector lines (part 11) join them. Series styles 1, 2 and 3 colour increases, decreases and
+// the total bar (option 2). Options: 1 orientation, 2 total bar, 3 gap (% of the bar width).
+
+void layoutWaterfall(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    bool horizontal = c.option(1, 0) == 1, total = c.option(2, 1) == 1;
+    double gap = std::clamp(c.option(3, 30), 0, 100) / 100.0;
+    std::vector<std::string> labels;
+    for (int i = 0; i < x.nc; ++i) labels.push_back(categoryName(c, i));
+    if (total) labels.push_back(i18n::tr("chart.total", i18n::language4D()));
+    std::vector<double> from(size_t(x.nc)), to(size_t(x.nc));
+    double level = 0, lo = 0, hi = 0;
+    for (int i = 0; i < x.nc; ++i) {
+        from[size_t(i)] = level;
+        if (x.ns > 0 && c.data.has(0, i)) level += c.data.value(0, i);
+        to[size_t(i)] = level;
+        lo = std::min(lo, level), hi = std::max(hi, level);
+    }
+    CategoryFrame f = categoryFrame(x, avail, labels, scaledAxis(c.axes[2], lo, hi), horizontal);
+    double width = f.slot / (1 + gap);
+    // Connectors from the previous bar's near edge to this bar's, at the level between them.
+    bool havePrev = false;
+    double prevMid = 0;
+    auto connect = [&](double mid, double at) {
+        if (havePrev) {
+            double dir = mid > prevMid ? 1 : -1;
+            x.scene.add(lineOp(f.at(prevMid + dir * width / 2, at), f.at(mid - dir * width / 2, at), c.connectorLine, x.id,
+                               kPartConnector, 0));
+        }
+        havePrev = true;
+        prevMid = mid;
+    };
+    for (int i = 0; i < x.nc; ++i) {
+        if (x.ns < 1 || !c.data.has(0, i)) continue;
+        int style = c.data.value(0, i) >= 0 ? 0 : 1;
+        double mid = f.mid(i);
+        connect(mid, from[size_t(i)]);
+        Rect r = f.bar(mid - width / 2, mid + width / 2, from[size_t(i)], to[size_t(i)]);
+        barOp(x, r, seriesStyle(c, style), (style + 1) * 100 + 1);
+        pointLabel(x, 0, i, r, !horizontal);
+    }
+    if (total) {
+        double mid = f.mid(x.nc);
+        connect(mid, level);
+        Rect r = f.bar(mid - width / 2, mid + width / 2, 0, level);
+        barOp(x, r, seriesStyle(c, 2), 301);
+        if (c.values.position > 0) {
+            const TextStyle& st = seriesStyle(c, 0).valueText;
+            Point at = horizontal ? Point{r.r + 2 + x.m.width(formatNumber(level, c.values.format), st) / 2, (r.t + r.b) / 2}
+                                  : Point{(r.l + r.r) / 2, r.t - 2};
+            x.scene.add(textOp(formatNumber(level, c.values.format), st, at, 1, horizontal ? 1 : 2, 0, x.id,
+                               kPartValueLabels, 300));
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Stock (type 11): series by count, 2 high and low, 3 high, low and close, 4 open, high, low and
+// close. Option 1: 0 candlestick (4 series; fewer draw as 1), 1 open-high-low-close bars, 2 high-low
+// lines. Series styles 1 and 2 colour up and down days: close above open, or above the previous
+// close without an open; with high and low only every day is up.
+
+void layoutStock(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    int ns = x.ns, style = std::clamp(c.option(1, 0), 0, 2);
+    if (style == 0 && ns < 4) style = 1;
+    int open = ns >= 4 ? 0 : -1, high = ns >= 4 ? 1 : 0, low = ns >= 4 ? 2 : 1, close = ns >= 4 ? 3 : ns == 3 ? 2 : -1;
+    std::vector<std::string> labels;
+    for (int i = 0; i < x.nc; ++i) labels.push_back(categoryName(c, i));
+    double lo = 0, hi = 0;
+    bool any = false;
+    for (int s = 0; s < std::min(ns, 4); ++s)
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(s, i)) {
+                double v = c.data.value(s, i);
+                lo = any ? std::min(lo, v) : v, hi = any ? std::max(hi, v) : v, any = true;
+            }
+    CategoryFrame f = categoryFrame(x, avail, labels, scaledAxis(c.axes[2], lo, hi), false);
+    double w = std::max(3.0, f.slot * 0.6);
+    bool havePrev = false;
+    double prevClose = 0;
+    for (int i = 0; i < x.nc; ++i) {
+        if (!c.data.has(high, i) || !c.data.has(low, i)) continue;
+        bool hasOpen = open >= 0 && c.data.has(open, i), hasClose = close >= 0 && c.data.has(close, i);
+        double o = hasOpen ? c.data.value(open, i) : 0, cl = hasClose ? c.data.value(close, i) : 0;
+        bool up = true;
+        if (hasOpen && hasClose) up = cl >= o;
+        else if (hasClose && havePrev) up = cl >= prevClose;
+        if (hasClose) havePrev = true, prevClose = cl;
+        const SeriesStyle& st = seriesStyle(c, up ? 0 : 1);
+        int32_t spec = (up ? 100 : 200) + 1;
+        double mid = f.mid(i);
+        LineStyle ls{kPatternSolid, st.fill.color, std::clamp(st.line.width, 1.0, 2.0)};
+        if (style == 0) ls.color = shade(st.fill.color, 0.7), ls.width = 1;
+        x.scene.add(lineOp(f.at(mid, c.data.value(high, i)), f.at(mid, c.data.value(low, i)), ls, x.id, kPartSeries, spec));
+        if (style == 0 && hasOpen && hasClose) {
+            Rect body = f.bar(mid - w / 2, mid + w / 2, o, cl);
+            if (body.height() < 1) body.t -= 0.5, body.b += 0.5;
+            LineStyle border{kPatternSolid, shade(st.fill.color, 0.7), 1};
+            x.scene.add(rectOp(body, &st.fill, &border, x.id, kPartSeries, spec));
+        } else if (style == 1) {
+            if (hasOpen) x.scene.add(lineOp(f.at(mid - w / 2, o), f.at(mid, o), ls, x.id, kPartSeries, spec));
+            if (hasClose) x.scene.add(lineOp(f.at(mid, cl), f.at(mid + w / 2, cl), ls, x.id, kPartSeries, spec));
+        }
+        int labelSeries = hasClose ? close : high;
+        Point top = f.at(mid, c.data.value(high, i));
+        if (c.values.position > 0) pointLabel(x, labelSeries, i, Rect{top.x, top.y, top.x, top.y}, true);
+    }
+}
+
+// --------------------------------------------------------------------------------------------
+// Bubble (type 9): an XY chart whose series come in pairs, Y then bubble size. Bubble areas are
+// proportional to |size|; the largest takes option 1 percent of the plot's smaller side. Option 2
+// shows negative sizes as hollow bubbles (0 hides them). Pair k takes series style k.
+
+void layoutBubble(Ctx& x, Rect avail) {
+    const ChartSpec& c = x.c;
+    int pairs = x.ns / 2;
+    // Automatic scales leave room for the largest bubble's radius (about option 1 / 2 of the range).
+    double grow = std::clamp(c.option(1, 15), 1, 100) / 100.0 * 0.6;
+    auto padded = [&](double& lo, double& hi) {
+        double pad = (hi > lo ? hi - lo : std::max(1.0, std::fabs(hi))) * grow;
+        lo -= pad, hi += pad;
+    };
+    Axis xa = xAxisNumeric(c);
+    if (!xa.isDate && c.axes[0].scale.minAuto && c.axes[0].scale.maxAuto) {
+        double xlo = categoryX(c, 0), xhi = xlo;
+        for (int i = 0; i < x.nc; ++i) xlo = std::min(xlo, categoryX(c, i)), xhi = std::max(xhi, categoryX(c, i));
+        padded(xlo, xhi);
+        xa = scaledAxis(c.axes[0], xlo, xhi);
+    }
+    double lo = 0, hi = 1;
+    bool any = false;
+    for (int k = 0; k < pairs; ++k)
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(2 * k, i)) {
+                double v = c.data.value(2 * k, i);
+                lo = any ? std::min(lo, v) : v, hi = any ? std::max(hi, v) : v, any = true;
+            }
+    if (c.axes[2].scale.minAuto && c.axes[2].scale.maxAuto) padded(lo, hi);
+    Axis ya = scaledAxis(c.axes[2], lo, hi);
+    const auto& xs = c.axes[0];
+    const auto& ys = c.axes[2];
+    auto yLabels = valueTickLabels(ya, ys), xLabels = valueTickLabels(xa, xs);
+    double valExtent = ys.labelPosition ? labelDepth(x, yLabels, ys, false, avail.height() / std::max<size_t>(1, yLabels.size())) + 8 : 0;
+    double catExtent = xs.labelPosition ? labelDepth(x, xLabels, xs, true, avail.width() / std::max<size_t>(1, xLabels.size())) + 8 : 0;
+    Rect plot = avail;
+    reserveLabels(plot, ys, false, valExtent);
+    reserveLabels(plot, xs, true, catExtent);
+    plot.r -= 8;
+    if (c.customPlot) plot = c.plotRect.offset(x.bounds.l, x.bounds.t);
+    x.plot = plot;
+    x.scene.add(rectOp(plot, &c.plotFill, &c.plotLine, x.id, kPartPlot, 0));
+    double xCross = (xa.isDate || xa.min > 0 || xa.max < 0) ? plot.l : xa.map(0, plot.l, plot.r);
+    double yCross = (ya.min > 0 || ya.max < 0) ? plot.b : ya.map(0, plot.b, plot.t);
+    drawValueAxis(x, ya, true, 2, xCross);
+    drawValueAxis(x, xa, false, 0, yCross);
+    bool showNegative = c.option(2, 0) == 1;
+    double maxD = std::clamp(c.option(1, 15), 1, 100) / 100.0 * std::min(plot.width(), plot.height());
+    double maxSize = 0;
+    for (int k = 0; k < pairs; ++k)
+        for (int i = 0; i < x.nc; ++i)
+            if (c.data.has(2 * k, i) && c.data.has(2 * k + 1, i)) {
+                double z = c.data.value(2 * k + 1, i);
+                if (z > 0 || (z < 0 && showNegative)) maxSize = std::max(maxSize, std::fabs(z));
+            }
+    struct Bubble {
+        double d;
+        Point p;
+        int k, i;
+        bool hollow;
+    };
+    std::vector<Bubble> bubbles;
+    for (int k = 0; k < pairs && maxSize > 0; ++k)
+        for (int i = 0; i < x.nc; ++i) {
+            if (!c.data.has(2 * k, i) || !c.data.has(2 * k + 1, i)) continue;
+            double z = c.data.value(2 * k + 1, i);
+            if (z == 0 || (z < 0 && !showNegative)) continue;
+            Point p{xa.map(categoryX(c, i), plot.l, plot.r), ya.map(c.data.value(2 * k, i), plot.b, plot.t)};
+            bubbles.push_back({maxD * std::sqrt(std::fabs(z) / maxSize), p, k, i, z < 0});
+        }
+    // Largest first, so that smaller bubbles stay visible on top.
+    std::stable_sort(bubbles.begin(), bubbles.end(), [](const Bubble& a, const Bubble& b) { return a.d > b.d; });
+    for (const auto& b : bubbles) {
+        const SeriesStyle& st = seriesStyle(c, b.k);
+        double r = b.d / 2;
+        LineStyle border{kPatternSolid, shade(st.fill.color, 0.7), b.hollow ? 1.5 : 0.75};
+        DrawOp o = rectOp({b.p.x - r, b.p.y - r, b.p.x + r, b.p.y + r}, b.hollow ? nullptr : &st.fill, &border, x.id,
+                          kPartSeries, (b.k + 1) * 100 + 1);
+        o.kind = DrawOp::Kind::Oval;
+        o.opacity = 0.85;
+        x.scene.add(o);
+    }
+    if (c.values.position > 0)
+        for (const auto& b : bubbles)
+            x.scene.add(textOp(formatNumber(c.data.value(2 * b.k + 1, b.i), c.values.format), seriesStyle(c, b.k).valueText,
+                               b.p, 1, 1, 0, x.id, kPartValueLabels, (b.k + 1) * 100));
 }
 
 // --------------------------------------------------------------------------------------------
@@ -2068,6 +2383,7 @@ void layout3D(Ctx& x, Rect avail) {
 }  // namespace
 
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY) { return shapedLine(pts, shape, alongY); }
+std::vector<std::string> legendDefaults(const ChartSpec& c) { return defaultLegendItems(c); }
 
 std::string chartTipText(const ChartSpec& c, int32_t s, int32_t i) {
     std::string text = seriesName(c, s);
@@ -2254,6 +2570,9 @@ static Rect chartLayoutInternal(const Object& o, Scene& scene, TextMeasurer& m) 
         case kPie: layoutPie(x, avail); break;
         case kPolar: layoutPolar(x, avail); break;
         case kXY: layoutXY(x, avail); break;
+        case kBubble: layoutBubble(x, avail); break;
+        case kWaterfall: layoutWaterfall(x, avail); break;
+        case kStock: layoutStock(x, avail); break;
         default:
             if (is3D(c.type)) layout3D(x, avail);
             else layoutCategoryChart(x, avail);

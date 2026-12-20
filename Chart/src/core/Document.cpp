@@ -7,7 +7,17 @@ namespace ct {
 
 using json::Value;
 
-bool isValidChartType(int32_t t) { return (t >= 1 && t <= 8) || (t >= 100 && t <= 105); }
+bool isValidChartType(int32_t t) { return (t >= 1 && t <= kStock) || (t >= 100 && t <= 105); }
+
+int32_t checkChartData(int32_t type, const ChartData& data) {
+    int32_t ns = data.seriesCount();
+    switch (type) {
+        case kBubble: return ns % 2 ? kErrFewSeries : kOK;  // pairs of Y and size
+        case kWaterfall: return ns > 1 ? kErrManySeries : kOK;
+        case kStock: return ns < 2 ? kErrFewSeries : ns > 4 ? kErrManySeries : kOK;
+        default: return kOK;
+    }
+}
 
 bool ChartData::has(int32_t s, int32_t c) const {
     size_t i = size_t(s) * categories.size() + size_t(c);
@@ -30,6 +40,9 @@ std::vector<int32_t> ChartSpec::defaultOptions(int32_t type) {
         case kPictureChart: return {0, 0, 0, 30, 1, 2, 1, 2};
         case kPolar: return {};
         case kXY: return {1, 1, 0};
+        case kBubble: return {15, 0};       // max diameter (% of the plot), negative sizes
+        case kWaterfall: return {0, 1, 30}; // orientation, total bar, gap
+        case kStock: return {0};            // style
         case k3DColumn: return {0, 0, 70, 70, 0};
         case k3DLine: return {0, 70};
         case k3DArea: return {0, 70};
@@ -73,6 +86,18 @@ bool validExtension(size_t element, int32_t value) {
     }
 }
 
+// Range check for the type options (elements 1-8) of the extension types; legacy types keep
+// whatever they are given, as before.
+bool validTypeOption(int32_t type, size_t element, int32_t value) {
+    auto in = [&](int32_t lo, int32_t hi) { return value >= lo && value <= hi; };
+    switch (type) {
+        case kBubble: return element == 1 ? in(1, 100) : in(0, 1);
+        case kWaterfall: return element == 3 ? in(0, 100) : in(0, 1);
+        case kStock: return in(0, 2);
+        default: return true;
+    }
+}
+
 }  // namespace
 
 Color ChartSpec::paletteColor(int32_t palette, size_t index) {
@@ -105,6 +130,9 @@ Color ChartSpec::paletteColor(int32_t palette, size_t index) {
 int32_t ChartSpec::setOptions(const std::vector<int32_t>& codes) {
     for (size_t e = kExtensionFirst; e <= kExtensionLast && e <= codes.size(); ++e)
         if (!validExtension(e, codes[e - 1])) return kErrNoAttribute;
+    size_t legacyCount = defaultOptions(type).size();
+    for (size_t e = 1; e <= legacyCount && e <= codes.size(); ++e)
+        if (!validTypeOption(type, e, codes[e - 1])) return kErrNoAttribute;
     int32_t oldPalette = option(kOptionPalette, 0);
     std::vector<int32_t> next = defaultOptions(type);
     for (size_t i = 0; i < next.size() && i < codes.size(); ++i) next[i] = codes[i];
@@ -152,6 +180,9 @@ void ChartSpec::resetOptions(int32_t newType) {
 void ChartSpec::ensureSeriesStyles() {
     // Pie slices are categories, other charts color by series.
     size_t needed = size_t(std::max(data.seriesCount(), type == kPie ? data.categoryCount() : 0));
+    // Waterfall bars take series styles 1-3 (increase, decrease, total), stock styles 1-2 (up, down).
+    if (type == kWaterfall) needed = std::max<size_t>(needed, 3);
+    if (type == kStock) needed = std::max<size_t>(needed, 2);
     int32_t palette = option(kOptionPalette, 0);
     while (series.size() < needed) {
         SeriesStyle s;
@@ -628,6 +659,7 @@ Value chartJ(const ChartSpec& c) {
     o.set("series", ss);
     o.set("plotFill", fillJ(c.plotFill)); o.set("plotLine", lineJ(c.plotLine));
     if (!(c.leaderLine == ChartSpec().leaderLine)) o.set("leaderLine", lineJ(c.leaderLine));
+    if (!(c.connectorLine == ChartSpec().connectorLine)) o.set("connectorLine", lineJ(c.connectorLine));
     Value walls = Value::array();
     for (const auto& w : c.wallFills) walls.push(fillJ(w));
     o.set("wallFills", walls);
@@ -688,6 +720,7 @@ void chartF(const Value& o, ChartSpec& c) {
     }
     c.plotFill = fillF(o["plotFill"], c.plotFill); c.plotLine = lineF(o["plotLine"], c.plotLine);
     c.leaderLine = lineF(o["leaderLine"], c.leaderLine);
+    c.connectorLine = lineF(o["connectorLine"], c.connectorLine);
     for (size_t i = 0; i < 3; ++i) c.wallFills[i] = fillF(o["wallFills"][i], c.wallFills[i]);
     c.depthH = o["depthH"].asInt(); c.depthV = o["depthV"].asInt();
     c.rotation = o["rotation"].asNumber(30); c.elevation = o["elevation"].asNumber(20);

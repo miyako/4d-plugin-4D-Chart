@@ -681,6 +681,7 @@ int32_t chartFromData(Document& doc, int32_t type, int32_t sizeMode, ChartData d
     if (data.seriesCount() < 1) return kErrFewSeries;
     if (data.seriesCount() > kMaxSeries) return kErrManySeries;
     if (data.values.size() != size_t(data.categoryCount()) * size_t(data.seriesCount())) return kErrArrayType;
+    if (int32_t err = checkChartData(type, data)) return err;
     if (data.present.empty()) data.present.assign(data.values.size(), 1);
     Object o;
     o.type = ObjectType::Chart;
@@ -722,6 +723,7 @@ int32_t changeChartType(Document& doc, ObjectId id, int32_t type) {
     Object* o;
     if (int32_t err = chartObject(doc, id, o)) return err;
     if (!isValidChartType(type)) return kErrChartType;
+    if (int32_t err = checkChartData(type, o->chart->data)) return err;
     o->chart->type = type;
     o->chart->resetOptions(type);
     o->chart->ensureSeriesStyles();
@@ -780,6 +782,9 @@ int32_t partStyles(ChartSpec& c, int32_t partType, int32_t partSpecifics, PartSt
         }
         case kPartLeader:
             out.line = &c.leaderLine;
+            return kOK;
+        case kPartConnector:
+            out.line = &c.connectorLine;
             return kOK;
         case kPartSeries:
         case kPartValueLabels: {
@@ -856,6 +861,9 @@ int32_t chartTypeForCommand(int32_t command) {
         case 12006: return kPictureChart;
         case 12007: return kPolar;
         case 12008: return kXY;
+        case 12009: return kBubble;
+        case 12010: return kWaterfall;
+        case 12011: return kStock;
         default: return (command >= 13001 && command <= 13006) ? 100 + (command - 13001) : 0;
     }
 }
@@ -1068,7 +1076,8 @@ MenuItem menuStatus(Area& area, int32_t command) {
         if (command >= 7001 && command <= 7999) m.name = FontTable::shared().name(command - 7000);
         if (command >= 8001 && command <= 8009) m.name = std::to_string(kSizes[command - 8001]);
     } else if (chartTypeForCommand(command)) {
-        m.available = chart != nullptr;
+        // A type whose data convention the chart's data doesn't fit is unavailable (bubble, stock...).
+        m.available = chart != nullptr && checkChartData(chartTypeForCommand(command), chart->chart->data) == kOK;
         m.checked = chart && chart->chart->type == chartTypeForCommand(command);
     } else if ((command >= 15001 && command <= 15003) || (command >= 14001 && command <= 14003) ||
                (command >= 16001 && command <= 16003)) {
