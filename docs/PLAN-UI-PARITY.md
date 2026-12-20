@@ -195,71 +195,18 @@ click). Tests: `full_window_test` and `button_mode_test` (real 4D, `CT_FULLWINDO
 native `button_mode_draws_a_titled_button` and `registry_alias_shares_the_area`. Not yet done: the
 save alert on closing (phase 4) and panels that don't fit opening in the full window.
 
-**Known issue: 4D writes into the component.** The first time 4D 21 opens `chart_window` it writes a
-`Project/DerivedData` cache (form timestamps) inside the plugin bundle. In a writable install this
-breaks the bundle's signature seal (`codesign --verify --strict` fails afterwards; loading still
-works, since the seal is checked when Gatekeeper first assesses the bundle). Where the folder is
-not writable (a read-only install, an app run translocated), 4D stops inside `PA_OpenDialog` and the
-window never appears. Shipping a prebuilt cache does not help: it records the form file's
-modification time. The release pipeline is unaffected (tool4d never opens the form, and staging
-leaves the cache out). To check with 4D: a supported way for a plugin's internal component to
-open read-only, or to keep its cache elsewhere.
+**The component ships as a `.4DZ`.** Given a bare project folder, 4D 21 writes a
+`Project/DerivedData` cache into it the first time it opens `chart_window`: that broke the
+bundle's signature seal, and in a read-only install 4D stopped inside `PA_OpenDialog`. 4D opens a
+`.4DZ` read-only, so the bundle now holds only
+`Resources/Internal Components/chart_dialogs.4dbase/Contents/chart_dialogs.4DZ`. The archive is
+interpreted (sources only): a compiled one also needs `Libraries/lib4d-<arch>` native code (4D
+refuses it on Apple Silicon without it), a second binary to sign. 4D treats a `.4DZ` as interpreted
+only if it has a `Project/Sources/Methods` folder, so the archive always carries one, empty here:
+the form's plugin area has no data source (a dynamic variable), so no declarations are needed,
+interpreted or compiled. Sources live in
+`Chart/dialogs/chart_dialogs.4dbase`; `tools/build_dialogs.py` packs them reproducibly and
+`--check` (Canonical checks) verifies the committed archive. Checked in real 4D 21.3: the full
+window and button mode tests pass with the bundle writable and read-only, nothing is written,
+and `codesign --verify --strict` still passes afterwards.
 
-The original plan:
-
-- **The native window host:**
-  - macOS: an `NSPanel` with a content view that renders through the existing `present` path and
-    feeds mouse, key and IME events to a second `ui::Editor` on the same `api::Area`.
-  - Windows: a popup `HWND` with the same pipeline, including IMM32 subclassing of that window.
-  - The window size is remembered per area.
-- **Go to Full Window / Return to Form (1012):** opens and closes the window. The form area
-  shows a placeholder while it's open.
-- **Button mode:** when the area is smaller than 300 × 150, the button mode is 0 and the area is
-  in User mode, draw a native-looking button titled with the area variable's name. Get the name
-  from `PA_GetAreaName`. A click opens the full window. With button mode 1, draw the content
-  normally. The form editor keeps the current sample drawing.
-- Panels that don't fit in the area open in the full window.
-- Tests: a real-4D form with a small area. Check the button drawing (screenshot), a posted click
-  opening the window, typing in the window, closing it with the save alert, and the document
-  updated in the form.
-
-### Phase 7: languages and review
-
-- Translations for ja, fr, de and es of every string. Use the legacy French, German, Spanish and
-  Japanese menu terms where known.
-- Review by native speakers before release. The PR lists the strings for review.
-- Real-4D screenshots of the menus and every panel in each language. Set the language through the
-  override property in the test.
-- `README.md` / `README.ja.md`: document the languages, the override property, and the dialog
-  deviation (non-blocking `CT DO COMMAND` for panels).
-
-## Order and size
-
-| Phase | Depends on | Relative size |
-|---|---|---|
-| 1 Foundations | — | M |
-| 2 File and simple commands | 1 | M |
-| 3 Chart and object panels | 1 | L |
-| 4 Alerts | 1, 2 (Save as) | S |
-| 5 Rulers and text styles | 1 (menus) | L (text styles), S (rulers) |
-| 6 Button mode and full window | 1, 4 | L |
-| 7 Translations and review | 1–6 | M |
-
-Phases 2, 3 and 5 can proceed in parallel after phase 1. Phase 6 carries the most platform risk
-(a native window inside 4D), so try a small spike, a window that only shows the rendered
-document, early in phase 2 to find problems sooner.
-
-## Risks
-
-- **A native window inside 4D:** focus, activation, modality with 4D's own windows and process
-  context. The spike in phase 2 decides between `NSPanel`/`HWND` and a fallback: resize the form
-  area to the window with `OBJECT SET COORDINATES` (1248) and restore it afterwards.
-- **Non-blocking dialogs:** code that calls `CT DO COMMAND(2011)` and expects the dialog to be
-  closed when the call returns will behave differently. This is documented; `CT ON EVENT` can
-  report the panel closing if needed (an extension event code).
-- **Dialog content without the User Reference:** panels follow the API attributes. If the
-  original dialogs had options the language can't set, they're missing until the reference is
-  found.
-- **Windows:** every phase adds Windows UI that can only be checked on Windows. Extend
-  `docs/WINDOWS-HANDOVER.md` per phase.
-- **Translations:** machine-assisted drafts need native review before a release.

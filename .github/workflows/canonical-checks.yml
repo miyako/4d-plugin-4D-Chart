@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           python3 scripts/generate_plugin_pipeline.py --config .github/plugin-pipeline.json --output . --check
           python3 scripts/check_pipeline.py
+          python3 tools/build_dialogs.py --check
           python3 tools/gen_plugin_tables.py --check
       - uses: actions/setup-go@v5
         with:
