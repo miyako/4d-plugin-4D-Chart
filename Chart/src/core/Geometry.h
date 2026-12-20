@@ -52,7 +52,13 @@ enum Pattern : int32_t {
     kPatternBackground = 2,
     kPatternSolid = 3,
     kPatternCount = 36,
+    // Extension (docs/chart-extensions.md): gradient fills from a lighter tint to the colour.
+    kPatternGradientVertical = 100,     // lighter at the top
+    kPatternGradientHorizontal = 101,   // lighter at the left
+    kPatternGradientRadial = 102,       // lighter at the centre
+    kPatternGradientVerticalDark = 103, // darker at the top
 };
+inline bool isGradientPattern(int32_t p) { return p >= kPatternGradientVertical && p <= kPatternGradientVerticalDark; }
 
 // Text style bits (CT SET TEXT ATTRIBUTES).
 enum TextStyleBits : int32_t {

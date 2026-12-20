@@ -534,7 +534,7 @@ int32_t getFill(Document& doc, int32_t scope, FillStyle& out) {
 }
 
 int32_t setFill(Document& doc, int32_t scope, const FillStyle& in) {
-    if (in.pattern != -1 && (in.pattern < 1 || in.pattern > kPatternCount)) return kErrScope;
+    if (in.pattern != -1 && (in.pattern < 1 || in.pattern > kPatternCount) && !isGradientPattern(in.pattern)) return kErrScope;
     if (scope == -2) {
         if (in.pattern != -1) doc.settings.defaultFill.pattern = in.pattern;
         if (in.color != -1) doc.settings.defaultFill.color = in.color;
@@ -714,6 +714,15 @@ int32_t partStyles(ChartSpec& c, int32_t partType, int32_t partSpecifics, PartSt
         case kPartMinorGrid:
             if (!axisIndex(a)) return kErrGrid;
             out.line = &c.axes[size_t(a)].minorGridLine;
+            return kOK;
+        case kPartTrend: {
+            int32_t s = partSpecifics / 100;
+            if (s < 1 || s > int32_t(c.series.size())) return kErrObjectIndex;
+            out.line = &c.series[size_t(s - 1)].trend;
+            return kOK;
+        }
+        case kPartLeader:
+            out.line = &c.leaderLine;
             return kOK;
         case kPartSeries:
         case kPartValueLabels: {

@@ -155,6 +155,34 @@ CT GET CHART OPTIONS($area; $chart; $check)
 ASSERT(Size of array($check)=4)
 CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $palette2Color)
 ASSERT($palette2Color=$seriesColor)
+// Phase 2 options: log scale, line shape, markers, trend lines and their part (10)
+ARRAY INTEGER($options; 0)
+ARRAY INTEGER($options; 32)
+$options{21}:=1
+$options{23}:=1
+$options{24}:=4
+$options{25}:=2
+$options{26}:=2
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=0)
+CT GET CHART OPTIONS($area; $chart; $check)
+ASSERT(Size of array($check)=40)
+ASSERT($check{21}=1)
+ASSERT($check{26}=2)
+var $trendPattern; $trendColor : Integer
+var $trendWidth : Real
+CT SET CHART LINE ATTRIBUTES($area; $chart; 10; 100; 3; CT Index to color(5); 2.5)
+ASSERT(CT Error=0)
+CT GET CHART LINE ATTRIBUTES($area; $chart; 10; 100; $trendPattern; $trendColor; $trendWidth)
+ASSERT($trendPattern=3)
+ASSERT($trendWidth=2.5)
+$options{24}:=6  // out of range
+CT SET CHART OPTIONS($area; $chart; $options)
+ASSERT(CT Error=52)
+// Gradient fills (pattern codes 100-103)
+CT SET CHART FILL ATTRIBUTES($area; $chart; 8; 100; 101; CT Index to color(5))
+CT GET CHART FILL ATTRIBUTES($area; $chart; 8; 100; $pattern; $color)
+ASSERT($pattern=101)
 
 // Pie explode, tips, coordinates, picture
 CT SET CHART TYPE($area; $chart; 6)

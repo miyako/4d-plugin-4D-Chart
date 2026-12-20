@@ -80,11 +80,11 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 61 | `CT Chart selection (area; type; size; groupCategory; table; categoryField; valuesFields) → Longint` | `CT Chart selection(&L;&L;&L;&L;&L;&L;&Y):L` | no | exact |  |
 | 62 | `CT Chart data (area; type; size; groupCategory; groupSeries; table; categoryField; seriesField; valuesField) → Longint` | `CT Chart data(&L;&L;&L;&L;&L;&L;&L;&L;&L):L` | no | exact |  |
 | 63 | `CT GET CHART FILL ATTRIBUTES (area; object; partType; partSpecifics; pattern; color)` | `CT GET CHART FILL ATTRIBUTES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
-| 64 | `CT SET CHART FILL ATTRIBUTES (area; object; partType; partSpecifics; pattern; color)` | `CT SET CHART FILL ATTRIBUTES(&L;&L;&L;&L;&L;&L)` | yes | exact |  |
+| 64 | `CT SET CHART FILL ATTRIBUTES (area; object; partType; partSpecifics; pattern; color)` | `CT SET CHART FILL ATTRIBUTES(&L;&L;&L;&L;&L;&L)` | yes | adapted | Extension: pattern codes 100-103 are gradient fills (docs/chart-extensions.md). |
 | 65 | `CT GET CHART TEXT ATTRIBUTES (area; object; partType; partSpecifics; fontID; fontSize; style; color)` | `CT GET CHART TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L)` | yes | exact |  |
 | 66 | `CT SET CHART TEXT ATTRIBUTES (area; object; partType; partSpecifics; fontID; fontSize; style; color)` | `CT SET CHART TEXT ATTRIBUTES(&L;&L;&L;&L;&L;&L;&L;&L)` | yes | exact |  |
 | 67 | `CT GET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | `CT GET CHART LINE ATTRIBUTES(&L;&L;&L;&L;&L;&L;&8)` | yes | exact |  |
-| 68 | `CT SET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | `CT SET CHART LINE ATTRIBUTES(&L;&L;&L;&L;&L;&L;&8)` | yes | exact |  |
+| 68 | `CT SET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | `CT SET CHART LINE ATTRIBUTES(&L;&L;&L;&L;&L;&L;&8)` | yes | adapted | Extension: part types 10 (trend lines) and 13 (pie leader lines) (docs/chart-extensions.md). |
 | 69 | `CT GET VALUE ATTRIBUTES (area; object; position; display; orientation; format)` | `CT GET VALUE ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | exact |  |
 | 70 | `CT SET VALUE ATTRIBUTES (area; object; position; display; orientation; format)` | `CT SET VALUE ATTRIBUTES(&L;&L;&L;&L;&L;&T)` | yes | exact |  |
 | 71 | `CT SHOW GRID LINES (area; object; axis; grid; visible)` | `CT SHOW GRID LINES(&L;&L;&L;&L;&L)` | yes | exact |  |

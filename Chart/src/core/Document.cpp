@@ -49,8 +49,19 @@ namespace {
 
 // Range check for the extension elements implemented so far; the others are stored as given.
 bool validExtension(size_t element, int32_t value) {
-    if (element == ChartSpec::kOptionPalette) return value >= 0 && value < ChartSpec::kPaletteCount;
-    return true;
+    auto in = [&](int32_t lo, int32_t hi) { return value >= lo && value <= hi; };
+    switch (element) {
+        case 21: return in(0, 1);                     // logarithmic values axis
+        case 23: return in(0, 2);                     // line shape
+        case 24: return in(0, 5);                     // point markers
+        case 25: return in(0, 2);                     // trend line
+        case 26: return value == 0 || in(2, 100);     // moving average period (0 = default 3)
+        case 27: return in(0, 90);                    // donut hole, percent of the radius
+        case 28: return in(0, 20);                    // column corner radius, points
+        case 29: return in(0, 1);                     // pie leader lines
+        case ChartSpec::kOptionPalette: return in(0, ChartSpec::kPaletteCount - 1);
+        default: return true;                         // not yet used: stored as given
+    }
 }
 
 }  // namespace
@@ -105,6 +116,7 @@ int32_t ChartSpec::setOptions(const std::vector<int32_t>& codes) {
             Color before = paletteColor(oldPalette, i), after = paletteColor(newPalette, i);
             if (series[i].fill.color == before) series[i].fill.color = after;
             if (series[i].line.color == before) series[i].line.color = after;
+            if (series[i].trend.color == before) series[i].trend.color = after;
         }
     }
     return kOK;
@@ -137,6 +149,7 @@ void ChartSpec::ensureSeriesStyles() {
         Color c = paletteColor(palette, series.size());
         s.fill = {kPatternSolid, c};
         s.line = {kPatternSolid, c, 2};
+        s.trend = SeriesStyle::defaultTrend(c);
         series.push_back(s);
     }
 }
@@ -598,10 +611,12 @@ Value chartJ(const ChartSpec& c) {
         Value x = Value::object();
         x.set("fill", fillJ(s.fill)); x.set("line", lineJ(s.line)); x.set("valueText", textJ(s.valueText));
         if (!s.picture.empty()) x.set("picture", bytesJ(s.picture));
+        if (!(s.trend == SeriesStyle::defaultTrend(s.line.color))) x.set("trend", lineJ(s.trend));
         ss.push(x);
     }
     o.set("series", ss);
     o.set("plotFill", fillJ(c.plotFill)); o.set("plotLine", lineJ(c.plotLine));
+    if (!(c.leaderLine == ChartSpec().leaderLine)) o.set("leaderLine", lineJ(c.leaderLine));
     Value walls = Value::array();
     for (const auto& w : c.wallFills) walls.push(fillJ(w));
     o.set("wallFills", walls);
@@ -656,9 +671,11 @@ void chartF(const Value& o, ChartSpec& c) {
         SeriesStyle s;
         s.fill = fillF(x["fill"], s.fill); s.line = lineF(x["line"], s.line);
         s.valueText = textF(x["valueText"], s.valueText); s.picture = bytesF(x["picture"]);
+        s.trend = lineF(x["trend"], SeriesStyle::defaultTrend(s.line.color));
         c.series.push_back(s);
     }
     c.plotFill = fillF(o["plotFill"], c.plotFill); c.plotLine = lineF(o["plotLine"], c.plotLine);
+    c.leaderLine = lineF(o["leaderLine"], c.leaderLine);
     for (size_t i = 0; i < 3; ++i) c.wallFills[i] = fillF(o["wallFills"][i], c.wallFills[i]);
     c.depthH = o["depthH"].asInt(); c.depthV = o["depthV"].asInt();
     c.rotation = o["rotation"].asNumber(30); c.elevation = o["elevation"].asNumber(20);

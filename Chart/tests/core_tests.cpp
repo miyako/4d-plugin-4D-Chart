@@ -525,3 +525,137 @@ TEST(chart_option_extension_block) {
     CHECK_EQ(o->chart->optionsForGet().size(), ChartSpec::defaultOptions(kLine).size());
     CHECK_EQ(o->chart->series[0].fill.color, ChartSpec::paletteColor(0, 0));
 }
+
+namespace {
+ObjectId optionChart(Document& d, int32_t type, std::vector<double> values, int series = 1) {
+    ChartData data;
+    for (size_t i = 0; i < values.size() / size_t(series); ++i) data.categories.push_back("C" + std::to_string(i + 1));
+    for (int s = 0; s < series; ++s) data.series.push_back("S" + std::to_string(s + 1));
+    data.values = std::move(values);
+    ObjectId id = 0;
+    api::chartFromData(d, type, 1, data, {}, id);
+    return id;
+}
+std::vector<int32_t> withOptions(std::initializer_list<std::pair<int, int32_t>> set) {
+    std::vector<int32_t> codes(32, 0);
+    for (auto [e, v] : set) codes[size_t(e - 1)] = v;
+    return codes;
+}
+std::vector<DrawOp> partOps(const Document& d, int32_t partType) {
+    EstimatingMeasurer m;
+    Scene s;
+    buildDocumentScene(d, s, m);
+    std::vector<DrawOp> out;
+    for (const auto& op : s.ops)
+        if (op.partType == partType) out.push_back(op);
+    return out;
+}
+}  // namespace
+
+TEST(chart_options_phase2) {
+    // 21: logarithmic axis, decades as labels, values <= 0 not drawn.
+    {
+        Document d;
+        ObjectId id = optionChart(d, kColumn, {3, 0, 40, 2200});
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{21, 1}})), kOK);
+        std::vector<std::string> labels;
+        for (const auto& op : partOps(d, kPartLabel))
+            if (op.partSpecifics == 2) labels.push_back(op.text);
+        CHECK(labels == (std::vector<std::string>{"1", "10", "100", "1000", "10000"}));
+        int bars = 0;
+        for (const auto& op : partOps(d, kPartSeries))
+            if (op.kind == DrawOp::Kind::Rect && op.partSpecifics % 100 == 1) ++bars;  // not the legend key
+        CHECK_EQ(bars, 3);  // the 0 is skipped
+        (void)id;
+    }
+    // 23: smooth passes through every point without overshoot; step changes halfway.
+    {
+        std::vector<Point> pts{{0, 10}, {10, 10}, {20, 50}, {30, 40}};
+        auto smooth = shapeLine(pts, 1, false);
+        CHECK(smooth.size() > pts.size());
+        for (const auto& p : smooth) {
+            if (p.x <= 10) CHECK(std::fabs(p.y - 10) < 1e-9);  // flat stays flat
+            CHECK(p.y >= 10 - 1e-9 && p.y <= 50 + 1e-9);        // never beyond the data
+        }
+        for (const auto& q : pts) {
+            bool hit = false;
+            for (const auto& p : smooth) hit = hit || (std::fabs(p.x - q.x) < 1e-9 && std::fabs(p.y - q.y) < 1e-9);
+            CHECK(hit);
+        }
+        auto step = shapeLine(pts, 2, false);
+        CHECK_EQ(step.size(), size_t(2 + 2 * 3));
+        CHECK_EQ(step[1].x, 5.0);
+        CHECK_EQ(step[1].y, 10.0);
+        CHECK(shapeLine({{0, 0}, {10, 5}, {5, 9}}, 1, false).size() == 3);  // not one-way: straight
+    }
+    // 24, 25, 26, 28: markers, trend lines (part 10), moving average from the period, round bars.
+    {
+        Document d;
+        optionChart(d, kLine, {5, 7, 6, 9, 11, 10});
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{24, 2}, {25, 1}})), kOK);
+        int circles = 0;
+        for (const auto& op : partOps(d, kPartSeries))
+            if (op.kind == DrawOp::Kind::Oval) ++circles;
+        CHECK_EQ(circles, 6);
+        CHECK_EQ(partOps(d, kPartTrend).size(), size_t(1));
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{25, 2}, {26, 4}})), kOK);
+        auto avg = partOps(d, kPartTrend);
+        CHECK_EQ(avg.size(), size_t(1));
+        CHECK_EQ(avg[0].path.size(), size_t(3));  // categories 4, 5 and 6
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{26, 1}})), int32_t(kErrNoAttribute));
+        Document c;
+        optionChart(c, kColumn, {5, 7});
+        CHECK_EQ(c.objects[0].chart->setOptions(withOptions({{28, 6}})), kOK);
+        int round = 0;
+        for (const auto& op : partOps(c, kPartSeries))
+            if (op.kind == DrawOp::Kind::RoundRect && op.radius == 6) ++round;
+        CHECK_EQ(round, 2);
+    }
+    // 27, 29: donut ring (no point near the centre) and leader lines (part 13).
+    {
+        Document d;
+        optionChart(d, kPie, {30, 20, 50});
+        d.objects[0].chart->values.position = 1;
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{27, 50}, {29, 1}})), kOK);
+        std::vector<DrawOp> wedges;
+        for (const auto& op : partOps(d, kPartSeries))
+            if (op.kind == DrawOp::Kind::Path) wedges.push_back(op);  // not the legend keys
+        CHECK_EQ(wedges.size(), size_t(3));
+        Rect b{1e9, 1e9, -1e9, -1e9};
+        for (const auto& w : wedges)
+            for (const auto& c : w.path)
+                if (c.verb != PathCommand::Close) b = {std::min(b.l, c.p.x), std::min(b.t, c.p.y), std::max(b.r, c.p.x), std::max(b.b, c.p.y)};
+        Point centre{(b.l + b.r) / 2, (b.t + b.b) / 2};
+        double radius = b.width() / 2;
+        for (const auto& w : wedges)
+            for (const auto& c : w.path)
+                if (c.verb != PathCommand::Close) CHECK(std::hypot(c.p.x - centre.x, c.p.y - centre.y) > radius * 0.45);
+        CHECK_EQ(partOps(d, kPartLeader).size(), size_t(3));
+        CHECK_EQ(d.objects[0].chart->setOptions(withOptions({{27, 95}})), int32_t(kErrNoAttribute));
+    }
+    // Parts 10 and 13 have line styles; the trend style is saved only when changed.
+    {
+        Document d;
+        optionChart(d, kLine, {1, 2});
+        ChartSpec& c = *d.objects[0].chart;
+        CHECK(d.serialize().find("\"trend\"") == std::string::npos);
+        api::PartStyles ps;
+        CHECK_EQ(api::partStyles(c, kPartTrend, 100, ps), kOK);
+        CHECK(ps.line != nullptr);
+        ps.line->width = 3;
+        CHECK_EQ(api::partStyles(c, kPartLeader, 0, ps), kOK);
+        CHECK(ps.line == &c.leaderLine);
+        Document back;
+        CHECK_EQ(back.deserialize(d.serialize()), kOK);
+        CHECK_EQ(back.objects[0].chart->series[0].trend.width, 3.0);
+        CHECK_EQ(api::partStyles(c, kPartTrend, 900, ps), int32_t(kErrObjectIndex));
+    }
+    // Gradient patterns are accepted for object fills.
+    {
+        Document d;
+        ObjectId r;
+        api::drawRectangle(d, {0, 0, 10, 10}, 0, r);
+        CHECK_EQ(api::setFill(d, r, FillStyle{kPatternGradientVertical, kBlack}), kOK);
+        CHECK_EQ(api::setFill(d, r, FillStyle{99, kBlack}), int32_t(kErrScope));
+    }
+}

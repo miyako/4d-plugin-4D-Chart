@@ -96,6 +96,8 @@ bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t&
 
 // Text helpers
 std::vector<std::string> wrapText(const std::string& utf8, double width, const TextStyle& style, TextMeasurer& m);
+// Chart option 23: 0 straight, 1 smooth (monotone cubic), 2 step (points along x, or y when alongY).
+std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY);
 size_t utf8Length(const std::string& s);
 std::string utf8Substr(const std::string& s, size_t start, size_t count);
 
