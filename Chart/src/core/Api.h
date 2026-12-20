@@ -180,9 +180,40 @@ Rect printPageRect(const Document& doc);
 size_t axisForCommand(int32_t command, int32_t chartType);
 // Commands whose dialog is an editor panel (Properties, chart dialogs, Align Objects).
 inline bool isPanelCommand(int32_t c) {
-    return c == 2011 || c == 4007 || c == 4009 || c == 4010 || c == 4012 || c == 4017 ||
+    return c == 2011 || c == 1010 || c == 4002 || c == 6001 || c == 6002 || c == 4007 || c == 4009 || c == 4010 || c == 4012 || c == 4017 ||
            (c >= 14001 && c <= 14003) || (c >= 16001 && c <= 16003) || c == 24006;
 }
+
+// The database's tables and fields, for Paste Field, New chart and Print Merge. The plugin layer
+// stores 4D's structure here (from the main thread); empty without a database. Field kinds are
+// 4D's: 0 alpha, 1 real, 2 text, 3 picture, 4 date, 6 boolean, 8 integer, 9 longint, 11 time,
+// 25 integer 64 bits, 35 float.
+struct FieldInfo {
+    int32_t number = 0;
+    std::string name;
+    int32_t kind = 0;
+};
+struct TableInfo {
+    int32_t number = 0;
+    std::string name;
+    std::vector<FieldInfo> fields;
+};
+void setStructure(std::vector<TableInfo> tables);
+std::vector<TableInfo> structure();
+inline bool isNumericField(int32_t kind) { return kind == 1 || kind == 8 || kind == 9 || kind == 25 || kind == 35; }
+
+// The Database menu, on the text being edited.
+// Paste Field (6001): a reference to the field at the caret, or in a new text object when no
+// text is edited. Its value is filled in by the plugin layer.
+int32_t pasteField(Document& doc, const TableInfo& table, const FieldInfo& field);
+// The one reference in the highlighted characters (Format 6002), or null.
+Reference* selectedReference(Document& doc);
+// Format (6002): the reference's display format; the label shows it after the reference.
+void setReferenceFormat(Reference& r, const std::string& format);
+// Reference (6003): the highlighted characters become an expression reference.
+// Unreference (6004): the highlighted references become their displayed text.
+int32_t referenceSelection(Document& doc);
+int32_t unreferenceSelection(Document& doc);
 
 int32_t doCommand(Area& area, int32_t command);
 

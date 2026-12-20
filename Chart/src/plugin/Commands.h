@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/Document.h"
+
 #include <cstdint>
 #include <string>
 
@@ -47,5 +49,12 @@ int32_t saveTemplate(int32_t areaRef, const std::string& areaName);
 
 // Re-evaluates the live text references of an area (4D process, main thread only).
 void refreshReferences(int32_t areaRef);
+
+// Stores 4D's tables and fields for the Paste Field, New chart and Print Merge panels.
+void loadStructure();
+// New chart (4002) from the panel: a chart of the table's current selection. Print Merge (1010)
+// from the panel: as CT PRINT MERGE with the printing dialog.
+int32_t newChartFromSelection(int32_t areaRef, int32_t chartType, const ct::ChartSource& source);
+int32_t printMergeTable(int32_t areaRef, int32_t table);
 
 }  // namespace ct::plugin

@@ -1,6 +1,7 @@
 #include "test.h"
 
 #include "core/Api.h"
+#include "core/Scene.h"
 #include "core/Strings.h"
 #include "render/SkiaRenderer.h"
 #include "ui/Editor.h"
@@ -476,6 +477,80 @@ TEST(styled_text_edits_in_the_area) {
         return rows;
     };
     CHECK(inkRows(styled) > inkRows(plain) + 10);
+    api::Registry::shared().destroy(id);
+}
+
+TEST(database_panels) {
+    api::setStructure({{1, "Sales", {{1, "Region", 0}, {2, "Amount", 1}, {3, "Units", 9}, {4, "Photo", 3}}},
+                       {2, "People", {{1, "Name", 0}}}});
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    Document& d = area->doc;
+    ui::Editor editor(area);
+    editor.setViewport(600, 400, 2);
+    std::vector<uint8_t> pixels(size_t(1200) * 800 * 4);
+    auto draw = [&] { for (int i = 0; i < 3; ++i) CHECK(editor.render(pixels.data(), 1200, 800, 1200 * 4)); };
+
+    // Paste Field without edited text: a new text object holding the reference.
+    CHECK(api::menuStatus(*area, 6001).available);
+    CHECK(editor.openPanel(6001));
+    draw();
+    editor.panel().field = 1;  // Amount
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(d.objects.size() == 1 && d.objects[0].references.size() == 1);
+    CHECK(d.objects[0].references[0].label == "«[Sales]Amount»" && d.objects[0].references[0].field == 2);
+    auto requests = editor.takeHostRequests();
+    CHECK(requests.size() == 1 && requests[0].command == 6001);  // the host fills in the value
+
+    // Format: the reference highlighted.
+    ObjectId text = d.objects[0].id;
+    CHECK(api::setHighlight(d, text, 0, 1) == 0);
+    CHECK(api::menuStatus(*area, 6002).available && api::menuStatus(*area, 6004).available);
+    CHECK(!api::menuStatus(*area, 6003).available);  // already a reference
+    CHECK(editor.openPanel(6002));
+    draw();
+    editor.panel().format = "$###,##0.00";
+    CHECK(editor.closePanel(true) == kOK);
+    CHECK(d.find(text)->references[0].format == "$###,##0.00");
+    CHECK(d.find(text)->references[0].label == "«[Sales]Amount; $###,##0.00»");
+    requests = editor.takeHostRequests();
+    CHECK(requests.size() == 1 && requests[0].command == 6002);
+    api::setReferenceFormat(d.find(text)->references[0], "");
+    CHECK(d.find(text)->references[0].label == "«[Sales]Amount»");
+
+    // Unreference (references shown): the label without « and » becomes text.
+    CHECK(api::doCommand(*area, 6004) == 0);
+    CHECK(d.find(text)->content == "[Sales]Amount" && d.highlightLast == 13);
+    // Reference: the selected text becomes an expression.
+    CHECK(api::setHighlight(d, text, 0, 13) == 0);
+    CHECK(api::doCommand(*area, 6003) == 0);
+    CHECK(d.find(text)->references.size() == 2 && d.find(text)->references[1].expression == "[Sales]Amount");
+    CHECK(utf8Length(d.find(text)->content) == 1);
+
+    // New chart: the request carries the type and fields; the host reads the records.
+    d.editing = 0;
+    CHECK(editor.openPanel(4002));
+    editor.panel().chartType = kLine;
+    editor.panel().categoryField = 1;
+    CHECK(editor.closePanel(true) == kErrField);  // no values field yet
+    editor.panel().valuesFields = {2, 3};
+    draw();
+    CHECK(editor.closePanel(true) == kOK);
+    requests = editor.takeHostRequests();
+    CHECK(requests.size() == 1 && requests[0].command == 4002 && requests[0].chartType == kLine);
+    CHECK(requests[0].source.kind == 1 && requests[0].source.table == 1 && requests[0].source.valuesFields.size() == 2);
+
+    // Print Merge: a table.
+    CHECK(editor.openPanel(1010));
+    editor.panel().table = 1;
+    draw();
+    CHECK(editor.closePanel(true) == kOK);
+    requests = editor.takeHostRequests();
+    CHECK(requests.size() == 1 && requests[0].command == 1010 && requests[0].table == 2);
+
+    // Without a database: unavailable.
+    api::setStructure({});
+    CHECK(!api::menuStatus(*area, 6001).available && !editor.openPanel(4002));
     api::Registry::shared().destroy(id);
 }
 

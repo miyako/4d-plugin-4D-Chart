@@ -841,6 +841,7 @@ void Editor::menuBar() {
         ImGui::Separator();
         item(dialog(api::kCommandPageSetup), api::kCommandPageSetup);
         item(dialog(api::kCommandPrint), api::kCommandPrint);
+        item(dialog(1010), 1010);
         ImGui::EndMenu();
     }
     if (menu("menu.edit")) {
@@ -862,6 +863,8 @@ void Editor::menuBar() {
         ImGui::EndMenu();
     }
     if (menu("menu.chart")) {
+        item(dialog(4002), 4002);
+        ImGui::Separator();
         if (menu("menu.2d")) {
             item(tr("type.area"), 12001); item(tr("type.column"), 12002); item(tr("type.line"), 12003);
             item(tr("type.scatter"), 12004); item(tr("type.pie"), 12005); item(tr("type.picture"), 12006);
@@ -961,6 +964,15 @@ void Editor::menuBar() {
             item(dialog(api::kCommandOtherSize), api::kCommandOtherSize);
             ImGui::EndMenu();
         }
+        ImGui::EndMenu();
+    }
+    if (menu("menu.database")) {
+        item(dialog(6001), 6001);
+        item(dialog(6002), 6002);
+        item(cmd(6003), 6003);
+        item(cmd(6004), 6004);
+        ImGui::Separator();
+        item(api::menuStatus(*area_, api::kCommandShowValues).name, api::kCommandShowValues);
         ImGui::EndMenu();
     }
     if (menu("menu.arrange")) {

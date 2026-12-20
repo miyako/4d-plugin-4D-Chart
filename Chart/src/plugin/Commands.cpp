@@ -317,7 +317,7 @@ void CT_DO_COMMAND(P p) {
         return reportError(printAreaImpl(argL(p, 1), true, true));
     }
     int32_t err = withArea(argL(p, 1), [&](api::Area& a) { return api::doCommand(a, command); });
-    if (!err && command == api::kCommandShowValues) refreshReferencesImpl(argL(p, 1));
+    if (!err && (command == api::kCommandShowValues || command == 6003)) refreshReferencesImpl(argL(p, 1));
     reportError(err);
 }
 
@@ -1860,7 +1860,14 @@ int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, b
     return host::print(job);
 }
 
-void CT_PRINT_MERGE(P p) { reportError(printMergeImpl(argL(p, 1), argL(p, 2), argL(p, 3) == 1, argL(p, 4) == 1)); }
+void CT_PRINT_MERGE(P p) {
+    // Table 0: the Create Merge Selection dialog, in an area shown on a form.
+    if (argL(p, 2) == 0) {
+        if (!onMainThread()) return reportError(kErrItemDisabled);
+        return reportError(openAreaPanel(argL(p, 1), 1010));
+    }
+    reportError(printMergeImpl(argL(p, 1), argL(p, 2), argL(p, 3) == 1, argL(p, 4) == 1));
+}
 
 // =============================================================================================
 // Utilities
@@ -2241,5 +2248,48 @@ int32_t printArea(int32_t areaRef, bool cancellable, bool dialog) {
 int32_t pageSetupArea(int32_t areaRef) { return pageSetupImpl(areaRef); }
 
 void refreshReferences(int32_t areaRef) { refreshReferencesImpl(areaRef); }
+
+void loadStructure() {
+    std::vector<api::TableInfo> tables;
+    short count = PA_CountTables();
+    for (short t = 1; t <= count; ++t) {
+        api::TableInfo table;
+        table.number = t;
+        table.name = tableName(t);
+        if (table.name.empty()) continue;  // deleted
+        short fields = PA_CountFields(t);
+        for (short f = 1; f <= fields; ++f) {
+            api::FieldInfo info;
+            info.number = f;
+            info.name = fieldName(t, f);
+            if (info.name.empty()) continue;
+            PA_FieldKind kind = eFK_InvalidFieldKind;
+            short length = 0;
+            char indexed = 0;
+            PA_long32 attributes = 0;
+            PA_GetFieldProperties(t, f, &kind, &length, &indexed, &attributes);
+            info.kind = int32_t(kind);
+            table.fields.push_back(std::move(info));
+        }
+        tables.push_back(std::move(table));
+    }
+    api::setStructure(std::move(tables));
+}
+
+int32_t newChartFromSelection(int32_t areaRef, int32_t chartType, const ChartSource& source) {
+    ChartData data;
+    if (int32_t err = dataFromSelection(source, data)) return err;
+    return withDocument(areaRef, [&](Document& d) {
+        d.checkpoint();
+        ObjectId id = 0;
+        if (int32_t e = api::chartFromData(d, chartType, 1, data, source, id)) return e;
+        d.deselectAll();
+        if (Object* o = d.find(id)) o->selected = true;
+        d.touch();
+        return int32_t(kOK);
+    });
+}
+
+int32_t printMergeTable(int32_t areaRef, int32_t table) { return printMergeImpl(areaRef, table, true, true); }
 
 }  // namespace ct::plugin

@@ -95,7 +95,25 @@ public:
         size_t axis = 0;           // Axis and Titles: the axis (0 category, 1 series, 2 values)
         std::vector<int32_t> options;  // Options (4010): elements 1-40
         int32_t alignH = 0, alignV = 0;  // Align Objects (24006), as CT ALIGN
+        // Paste Field, New chart and Print Merge: the database, a table and fields.
+        std::vector<api::TableInfo> tables;
+        size_t table = 0, field = 0;
+        std::string format;              // Format (6002)
+        int32_t chartType = kColumn;     // New chart (4002)
+        int32_t dataMode = 0;            // 0 one series per values field, 1 series from a field
+        int32_t categoryField = 0, seriesField = 0, valuesField = 0;
+        std::vector<int32_t> valuesFields;
+        bool group = true;
     };
+    // Work the plugin layer does for a panel after OK: reading records (New chart 4002),
+    // printing (Print Merge 1010), or evaluating references (Paste Field, Format).
+    struct HostRequest {
+        int32_t command = 0;
+        int32_t table = 0;
+        int32_t chartType = 0;
+        ChartSource source;
+    };
+    std::vector<HostRequest> takeHostRequests();
     PanelState& panel() { return panel_; }
     // Button mode: a small area on a form is drawn as a button with this title (empty: the
     // document and the editor, as usual). pressed draws it held down.
@@ -163,6 +181,7 @@ private:
     std::string marked_;
     int32_t markedCaret_ = 0;
     PanelState panel_;
+    std::vector<HostRequest> hostRequests_;
     void drawPanelBody();
 };
 

@@ -116,8 +116,17 @@ of each dialog is derived from the attributes the language can set, and those ch
   not involved: chart types still change from the Chart menu. Fixed on the way: Grid Lines 15002
   toggled the series axis of 2D charts in the menu but the values axis in `CT DO COMMAND`; both
   now use the values axis (series for 3D). Tooltips follow the tips status (on request: Ctrl or
-  Command held) instead of the contents code. Still to do: Paste Field 6001, Format 6002,
-  Reference 6003 / Unreference 6004, New chart 4002 and Create Merge Selection.
+  Command held) instead of the contents code.
+- **Phase 3, database dialogs: done.** Paste Field 6001 (table and field lists; at the caret, or
+  in a new text object), Format 6002 (presets or a format typed in; the label shows it, as
+  «[Sales]Amount; $###,##0.00»), Reference 6003 and Unreference 6004 (the value or the label
+  becomes text) in a Database menu; New chart 4002 (type, table, category field, and either one
+  series per values field or series from a field, as CT Chart selection / CT Chart data, from
+  the current selection); Create Merge Selection for Print Merge 1010 and `CT PRINT MERGE`
+  table 0. The plugin stores 4D's tables and fields when an area opens; panels that need
+  records, printing or reference values hand the work back to it after OK. Not provided: the
+  legacy wizard's chart style page (Options does it after creation) and the Query editor button
+  of Create Merge Selection.
 - **Text styles per character: done.** A text object keeps style runs (font, size, style, colour;
   justification stays the object's), saved in the native format and in undo snapshots. Text
   wraps across runs, each line as tall as its tallest style. In the area, double-click places
