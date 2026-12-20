@@ -786,6 +786,12 @@ int32_t partStyles(ChartSpec& c, int32_t partType, int32_t partSpecifics, PartSt
         case kPartConnector:
             out.line = &c.connectorLine;
             return kOK;
+        case kPartBox: {
+            int32_t s = partSpecifics / 100;
+            if (s < 1 || s > int32_t(c.series.size())) return kErrObjectIndex;
+            out.line = &c.series[size_t(s - 1)].box;
+            return kOK;
+        }
         case kPartSeries:
         case kPartValueLabels: {
             int32_t s = partSpecifics / 100;
@@ -864,6 +870,9 @@ int32_t chartTypeForCommand(int32_t command) {
         case 12009: return kBubble;
         case 12010: return kWaterfall;
         case 12011: return kStock;
+        case 12012: return kHistogram;
+        case 12013: return kBoxPlot;
+        case 12014: return kHeatMap;
         default: return (command >= 13001 && command <= 13006) ? 100 + (command - 13001) : 0;
     }
 }

@@ -7,7 +7,7 @@ namespace ct {
 
 using json::Value;
 
-bool isValidChartType(int32_t t) { return (t >= 1 && t <= kStock) || (t >= 100 && t <= 105); }
+bool isValidChartType(int32_t t) { return (t >= 1 && t <= kHeatMap) || (t >= 100 && t <= 105); }
 
 int32_t checkChartData(int32_t type, const ChartData& data) {
     int32_t ns = data.seriesCount();
@@ -43,6 +43,9 @@ std::vector<int32_t> ChartSpec::defaultOptions(int32_t type) {
         case kBubble: return {15, 0};       // max diameter (% of the plot), negative sizes
         case kWaterfall: return {0, 1, 30}; // orientation, total bar, gap
         case kStock: return {0};            // style
+        case kHistogram: return {0, 0, 0};  // bins (0: Sturges), cumulative, percent
+        case kBoxPlot: return {1, 1, 0};    // whiskers 1.5 x IQR, outliers, mean marker
+        case kHeatMap: return {0, 0};       // colour scale, values in cells
         case k3DColumn: return {0, 0, 70, 70, 0};
         case k3DLine: return {0, 70};
         case k3DArea: return {0, 70};
@@ -94,6 +97,8 @@ bool validTypeOption(int32_t type, size_t element, int32_t value) {
         case kBubble: return element == 1 ? in(1, 100) : in(0, 1);
         case kWaterfall: return element == 3 ? in(0, 100) : in(0, 1);
         case kStock: return in(0, 2);
+        case kHistogram: return element == 1 ? in(0, 200) : in(0, 1);
+        case kBoxPlot: case kHeatMap: return in(0, 1);
         default: return true;
     }
 }
@@ -182,7 +187,7 @@ void ChartSpec::ensureSeriesStyles() {
     size_t needed = size_t(std::max(data.seriesCount(), type == kPie ? data.categoryCount() : 0));
     // Waterfall bars take series styles 1-3 (increase, decrease, total), stock styles 1-2 (up, down).
     if (type == kWaterfall) needed = std::max<size_t>(needed, 3);
-    if (type == kStock) needed = std::max<size_t>(needed, 2);
+    if (type == kStock || type == kHeatMap) needed = std::max<size_t>(needed, 2);  // heat map: the scale's colours
     int32_t palette = option(kOptionPalette, 0);
     while (series.size() < needed) {
         SeriesStyle s;
@@ -654,6 +659,7 @@ Value chartJ(const ChartSpec& c) {
         x.set("fill", fillJ(s.fill)); x.set("line", lineJ(s.line)); x.set("valueText", textJ(s.valueText));
         if (!s.picture.empty()) x.set("picture", bytesJ(s.picture));
         if (!(s.trend == SeriesStyle::defaultTrend(s.line.color))) x.set("trend", lineJ(s.trend));
+        if (!(s.box == SeriesStyle().box)) x.set("box", lineJ(s.box));
         ss.push(x);
     }
     o.set("series", ss);
@@ -716,6 +722,7 @@ void chartF(const Value& o, ChartSpec& c) {
         s.fill = fillF(x["fill"], s.fill); s.line = lineF(x["line"], s.line);
         s.valueText = textF(x["valueText"], s.valueText); s.picture = bytesF(x["picture"]);
         s.trend = lineF(x["trend"], SeriesStyle::defaultTrend(s.line.color));
+        s.box = lineF(x["box"], s.box);
         c.series.push_back(s);
     }
     c.plotFill = fillF(o["plotFill"], c.plotFill); c.plotLine = lineF(o["plotLine"], c.plotLine);
