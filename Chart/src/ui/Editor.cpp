@@ -379,14 +379,25 @@ void Editor::mouseDown(const InputEvent& e) {
                 d.deselectAll();
                 o->selected = true;
                 d.editing = o->id;
-                int32_t n = int32_t(utf8Length(o->content));
-                d.highlightFirst = d.highlightLast = n;
+                d.highlightFirst = d.highlightLast = textAnchor_ = caretAt(*o, p);
+                drag_ = Drag::Text;
             } else if (o->type == ObjectType::Chart) {
                 int32_t pt = 0, ps = 0;
                 hitTestChart(*o, p, sharedMeasurer(), pt, ps);
                 o->chart->selectedPartType = pt;
                 o->chart->selectedPartSpecifics = ps;
             }
+            d.touch();
+            return;
+        }
+        if (d.editing && o && o->id == d.editing) {
+            // In the text being edited: place the caret (Shift extends the selection) and drag
+            // to select.
+            int32_t at = caretAt(*o, p);
+            if (!(e.modifiers & kShift) || d.highlightFirst < 0) textAnchor_ = at;
+            d.highlightFirst = std::min(textAnchor_, at);
+            d.highlightLast = std::max(textAnchor_, at);
+            drag_ = Drag::Text;
             d.touch();
             return;
         }
@@ -446,6 +457,15 @@ void Editor::mouseDown(const InputEvent& e) {
 void Editor::mouseDrag(const InputEvent& e) {
     Document& d = area_->doc;
     Point p = toDocument(e.x, e.y);
+    if (drag_ == Drag::Text) {
+        if (const Object* o = d.editing ? d.find(d.editing) : nullptr) {
+            int32_t at = caretAt(*o, p);
+            d.highlightFirst = std::min(textAnchor_, at);
+            d.highlightLast = std::max(textAnchor_, at);
+            d.touch();
+        }
+        return;
+    }
     if (drag_ == Drag::Move) {
         double dx = p.x - dragLast_.x, dy = p.y - dragLast_.y;
         if (dx != 0 || dy != 0) {
@@ -534,37 +554,109 @@ void Editor::insertText(const std::string& utf8) {
     int32_t first = std::clamp(d.highlightFirst, 0, n), last = std::clamp(d.highlightLast, first, n);
     size_t a = byteOffset(o->content, first), b = byteOffset(o->content, last);
     o->content = o->content.substr(0, a) + utf8 + o->content.substr(b);
+    editRuns(*o, first, last, int32_t(utf8Length(utf8)));
     int32_t caret = first + int32_t(utf8Length(utf8));
     d.highlightFirst = d.highlightLast = caret;
     d.touch();
 }
 
-bool Editor::caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const {
-    // References are measured as displayed: map the caret into the displayed text.
+std::vector<StyledLine> Editor::textLines(const Object& o) const {
     bool values = area_->doc.settings.showValues != 0;
-    if (!o.references.empty())
-        caret = int32_t(utf8Length(displayText(utf8Substr(o.content, 0, size_t(std::max(0, caret))), o, values)));
     Rect b = o.bounds.normalized();
-    auto lines = wrapText(displayText(o, values), std::max(1.0, b.width() - 4), o.text, sharedMeasurer());
-    double lh = sharedMeasurer().lineHeight(o.text);
-    int32_t seen = 0;
-    x = b.l + 2;
-    y = b.t + 2;
-    lineHeight = lh;
+    return layoutStyledText(displayText(o, values), displayRuns(o, values), o.text, std::max(1.0, b.width() - 4),
+                            sharedMeasurer());
+}
+
+int32_t Editor::toDisplay(const Object& o, int32_t contentIndex) const {
+    if (o.references.empty()) return contentIndex;
+    bool values = area_->doc.settings.showValues != 0;
+    return int32_t(utf8Length(displayText(utf8Substr(o.content, 0, size_t(std::max(0, contentIndex))), o, values)));
+}
+
+int32_t Editor::toContent(const Object& o, int32_t displayIndex) const {
+    if (o.references.empty()) return displayIndex;
+    int32_t n = int32_t(utf8Length(o.content));
+    for (int32_t i = 0; i <= n; ++i)
+        if (toDisplay(o, i) >= displayIndex) return i;
+    return n;
+}
+
+double Editor::xInLine(const Object& o, const StyledLine& line, int32_t index) const {
+    Rect b = o.bounds.normalized();
+    double x = o.text.justification == kJustCenter ? (b.l + b.r - line.width) / 2
+               : o.text.justification == kJustRight ? b.r - 2 - line.width : b.l + 2;
+    for (const auto& span : line.spans) {
+        if (index >= span.start + span.length) {
+            x += span.width;
+            continue;
+        }
+        if (index > span.start)
+            x += sharedMeasurer().width(utf8Substr(span.text, 0, size_t(index - span.start)), span.style);
+        break;
+    }
+    return x;
+}
+
+bool Editor::caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const {
+    int32_t at = toDisplay(o, caret);
+    auto lines = textLines(o);
+    Rect b = o.bounds.normalized();
+    double top = b.t + 2;
     for (size_t i = 0; i < lines.size(); ++i) {
-        int32_t len = int32_t(utf8Length(lines[i]));
-        if (caret <= seen + len || i + 1 == lines.size()) {
-            std::string before = utf8Substr(lines[i], 0, size_t(std::max(0, caret - seen)));
-            double lineW = sharedMeasurer().width(lines[i], o.text);
-            double x0 = o.text.justification == kJustCenter ? (b.l + b.r - lineW) / 2
-                        : o.text.justification == kJustRight ? b.r - 2 - lineW : b.l + 2;
-            x = x0 + sharedMeasurer().width(before, o.text);
-            y = b.t + 2 + lh * double(i);
+        const StyledLine& line = lines[i];
+        // The caret belongs to this line up to its end, unless the next line starts there.
+        bool last = i + 1 == lines.size();
+        if (at <= line.start + line.length && (last || at < line.next || line.next > line.start + line.length)) {
+            x = xInLine(o, line, std::max(at, line.start));
+            y = top;
+            lineHeight = line.height;
             return true;
         }
-        seen += len + 1;
+        top += line.height;
     }
+    x = b.l + 2;
+    y = b.t + 2;
+    lineHeight = sharedMeasurer().lineHeight(o.text);
     return true;
+}
+
+int32_t Editor::caretAt(const Object& o, Point p) const {
+    auto lines = textLines(o);
+    Rect b = o.bounds.normalized();
+    double top = b.t + 2;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const StyledLine& line = lines[i];
+        if (p.y < top + line.height || i + 1 == lines.size()) {
+            // The nearest boundary between characters.
+            int32_t best = line.start;
+            double bestDistance = 1e9;
+            for (int32_t k = line.start; k <= line.start + line.length; ++k) {
+                double d = std::fabs(xInLine(o, line, k) - p.x);
+                if (d < bestDistance) bestDistance = d, best = k;
+            }
+            return toContent(o, best);
+        }
+        top += line.height;
+    }
+    return 0;
+}
+
+std::vector<Rect> Editor::highlightRects(const Object& o, int32_t first, int32_t last) const {
+    std::vector<Rect> out;
+    int32_t a = toDisplay(o, first), z = toDisplay(o, last);
+    if (a >= z) return out;
+    Rect b = o.bounds.normalized();
+    double top = b.t + 2;
+    for (const auto& line : textLines(o)) {
+        int32_t s = std::max(a, line.start), e = std::min(z, line.start + line.length);
+        bool through = z > line.start + line.length && a <= line.start + line.length;  // the line break too
+        if (s < e || (through && s <= e)) {
+            double x1 = xInLine(o, line, s), x2 = xInLine(o, line, e) + (through ? 4 : 0);
+            out.push_back({x1, top, x2, top + line.height});
+        }
+        top += line.height;
+    }
+    return out;
 }
 
 bool Editor::isEditingText() const {
@@ -650,10 +742,28 @@ bool Editor::keyDown(const InputEvent& e) {
                 if (f == l && l < n) ++l;
                 insertText("");
                 return true;
-            case Key::Left: f = l = std::max(0, (f == l ? f - 1 : f)); d.touch(); return true;
-            case Key::Right: f = l = std::min(n, (f == l ? l + 1 : l)); d.touch(); return true;
-            case Key::Home: f = l = 0; d.touch(); return true;
-            case Key::End: f = l = n; d.touch(); return true;
+            case Key::Left:
+            case Key::Right:
+            case Key::Home:
+            case Key::End: {
+                if (e.modifiers & kShift) {
+                    // Extend the selection: its moving end goes, the anchor stays.
+                    if (f == l || (textAnchor_ != f && textAnchor_ != l)) textAnchor_ = f;
+                    int32_t moving = textAnchor_ == f ? l : f;
+                    moving = e.key == Key::Left ? moving - 1 : e.key == Key::Right ? moving + 1 : e.key == Key::Home ? 0 : n;
+                    moving = std::clamp(moving, 0, n);
+                    f = std::min(textAnchor_, moving);
+                    l = std::max(textAnchor_, moving);
+                } else if (e.key == Key::Left) {
+                    f = l = std::max(0, (f == l ? f - 1 : f));
+                } else if (e.key == Key::Right) {
+                    f = l = std::min(n, (f == l ? l + 1 : l));
+                } else {
+                    f = l = e.key == Key::Home ? 0 : n;
+                }
+                d.touch();
+                return true;
+            }
             case Key::Enter: insertText("\n"); return true;
             case Key::Escape:
                 d.editing = 0;
@@ -1011,19 +1121,23 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
         Object* object;
         std::string content;
         int32_t first, last;
+        std::vector<StyleRun> runs;
         ~Restore() {
             if (!object) return;
             object->content = content;
+            object->runs = runs;
             doc.highlightFirst = first;
             doc.highlightLast = last;
         }
-    } restore{d, markedObject, markedObject ? markedObject->content : std::string(), d.highlightFirst, d.highlightLast};
+    } restore{d, markedObject, markedObject ? markedObject->content : std::string(), d.highlightFirst, d.highlightLast,
+              markedObject ? markedObject->runs : std::vector<StyleRun>{}};
     if (markedObject) {
         const std::string& content = restore.content;
         int32_t n = int32_t(utf8Length(content));
         int32_t first = std::clamp(d.highlightFirst, 0, n), last = std::clamp(d.highlightLast, first, n);
         markedStart = first;
         markedObject->content = content.substr(0, byteOffset(content, first)) + marked_ + content.substr(byteOffset(content, last));
+        editRuns(*markedObject, first, last, int32_t(utf8Length(marked_)));
         d.highlightFirst = d.highlightLast = first + markedCaret_;
     }
     Scene scene;
@@ -1064,6 +1178,14 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
                 }
                 canvas->drawRect(SkRect::MakeLTRB(SkScalar(r.l - 1), SkScalar(r.t - 1), SkScalar(r.r + 1), SkScalar(r.b + 1)), partPaint);
             }
+        }
+    }
+    if (d.editing && !markedObject && d.highlightFirst < d.highlightLast) {
+        if (const Object* o = d.find(d.editing)) {
+            SkPaint band;
+            band.setColor(SkColorSetARGB(0x55, 0x33, 0x88, 0xFF));
+            for (const Rect& r : highlightRects(*o, d.highlightFirst, d.highlightLast))
+                canvas->drawRect(SkRect::MakeLTRB(SkScalar(r.l), SkScalar(r.t), SkScalar(r.r), SkScalar(r.b)), band);
         }
     }
     if (d.editing) {

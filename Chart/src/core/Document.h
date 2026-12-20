@@ -265,6 +265,15 @@ struct ChartSpec {
 // holds one private-use character, kReferenceBase + index, where the reference appears; it shows
 // its label in Show References mode and its last evaluated value in Show Values mode. Values are
 // refreshed by the plugin layer in a 4D process, never while rendering.
+// Characters of a text object with their own font, size, style and colour (per-character text
+// styles). start and length count characters (code points) of the content; the object's `text`
+// style applies where no run does, and its justification to the whole object.
+struct StyleRun {
+    int32_t start = 0, length = 0;
+    TextStyle style;
+    bool operator==(const StyleRun&) const = default;
+};
+
 struct Reference {
     enum class Kind { Field = 1, Expression = 2 };
     Kind kind = Kind::Field;
@@ -289,6 +298,7 @@ struct Object {
     int32_t arrow = 0;  // 0 none, 1 start, 2 end, 3 both
     std::string content;                 // text objects, UTF-8
     std::vector<Reference> references;   // live references in content (text objects)
+    std::vector<StyleRun> runs;          // styled characters of a text object (empty: all `text`)
     std::vector<Point> points;           // polygons and lines (absolute)
     std::vector<uint8_t> image;          // encoded picture bytes (PNG/JPEG/...)
     int32_t imageWidth = 0, imageHeight = 0;
@@ -309,6 +319,18 @@ struct Object {
 // The second form maps a slice of the object's content (for caret placement).
 std::string displayText(const Object& object, bool values);
 std::string displayText(const std::string& content, const Object& object, bool values);
+
+// Per-character text styles. The style of each character of the content (count characters):
+std::vector<TextStyle> characterStyles(const Object& object, size_t count);
+// Stores styles, one per character of the content, as runs (none when all are the object's).
+void setCharacterStyles(Object& object, const std::vector<TextStyle>& styles);
+// The style a character has, or that text typed at `index` takes (the character before it).
+TextStyle styleAt(const Object& object, int32_t index);
+// Characters [first, last) were replaced by `inserted` characters (already in the content):
+// the runs follow, and the new characters take the style at `first`.
+void editRuns(Object& object, int32_t first, int32_t last, int32_t inserted);
+// The runs of the displayed text (references expanded to their label or value).
+std::vector<StyleRun> displayRuns(const Object& object, bool values);
 
 // File > Page Setup: the paper the document prints on (points, as oriented) and its margins.
 // Unset (paper 0) means the page is the document itself.

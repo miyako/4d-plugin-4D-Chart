@@ -39,6 +39,7 @@ struct DrawOp {
     int32_t vAlign = 1;     // 0 top, 1 middle, 2 bottom, 3 baseline
     double rotation = 0;    // degrees, counter-clockwise
     bool boxed = false;     // wrap within rect (text objects)
+    std::vector<StyleRun> runs;  // boxed text: styled characters (empty: all textStyle)
 
     // Image (encoded bytes, shared)
     std::shared_ptr<const std::vector<uint8_t>> image;
@@ -96,6 +97,22 @@ bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t&
 
 // Text helpers
 std::vector<std::string> wrapText(const std::string& utf8, double width, const TextStyle& style, TextMeasurer& m);
+// Text in several styles, wrapped to `width` as wrapText does. Lines carry the characters they
+// show ([start, start + length) of the text; `next` starts the next line, past a dropped space
+// or line break), their spans of one style, width and height (the tallest style's line height).
+struct StyledSpan {
+    std::string text;
+    TextStyle style;
+    double width = 0;
+    int32_t start = 0, length = 0;
+};
+struct StyledLine {
+    std::vector<StyledSpan> spans;
+    double width = 0, height = 0;
+    int32_t start = 0, length = 0, next = 0;
+};
+std::vector<StyledLine> layoutStyledText(const std::string& text, const std::vector<StyleRun>& runs,
+                                         const TextStyle& base, double width, TextMeasurer& m);
 // Chart option 23: 0 straight, 1 smooth (monotone cubic), 2 step (points along x, or y when alongY).
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY);
 size_t utf8Length(const std::string& s);

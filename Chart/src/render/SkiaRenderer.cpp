@@ -333,6 +333,31 @@ void drawText(SkCanvas* c, const DrawOp& op) {
     fontMetrics(op.textStyle, ascent, descent, leading);
     double lh = ascent + descent + leading;
     SkiaMeasurer m;
+    if (op.boxed && !op.runs.empty()) {
+        // Per-character styles: each line on the baseline of its tallest span.
+        Rect r = op.rect.normalized();
+        c->save();
+        c->clipRect(skRect(r.inset(-1, -1)));
+        double top = r.t + 2;
+        for (const auto& line : layoutStyledText(op.text, op.runs, op.textStyle, std::max(1.0, r.width() - 4), m)) {
+            double lineAscent = 0;
+            for (const auto& span : line.spans) {
+                double a, d, l;
+                fontMetrics(span.style, a, d, l);
+                lineAscent = std::max(lineAscent, a);
+            }
+            if (line.spans.empty()) lineAscent = ascent;
+            double x = op.hAlign == kJustCenter ? (r.l + r.r - line.width) / 2 : op.hAlign == kJustRight ? r.r - 2 - line.width : r.l + 2;
+            for (const auto& span : line.spans) {
+                drawTextRuns(c, shapeRuns(span.text, span.style), span.style, x, top + lineAscent, op.opacity);
+                x += span.width;
+            }
+            top += line.height;
+            if (top > r.b + line.height) break;
+        }
+        c->restore();
+        return;
+    }
     if (op.boxed) {
         Rect r = op.rect.normalized();
         c->save();

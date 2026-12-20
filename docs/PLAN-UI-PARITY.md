@@ -118,6 +118,15 @@ of each dialog is derived from the attributes the language can set, and those ch
   now use the values axis (series for 3D). Tooltips follow the tips status (on request: Ctrl or
   Command held) instead of the contents code. Still to do: Paste Field 6001, Format 6002,
   Reference 6003 / Unreference 6004, New chart 4002 and Create Merge Selection.
+- **Text styles per character: done.** A text object keeps style runs (font, size, style, colour;
+  justification stays the object's), saved in the native format and in undo snapshots. Text
+  wraps across runs, each line as tall as its tallest style. In the area, double-click places
+  the caret where clicked, a click or drag inside the edited text selects, Shift with the arrow,
+  Home and End keys extends, Select All selects all its characters, and the selection is drawn.
+  Font, Size (Other Size too), Style and Color items act on the highlighted characters; with no
+  highlight, on the selected objects. Typed text takes the style before the caret.
+  `CT SET/GET TEXT ATTRIBUTES` scope -3 act on the highlighted characters. Not done: a typing
+  style set at an empty caret, copying part of a text with its styles, and Up/Down keys in text.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.

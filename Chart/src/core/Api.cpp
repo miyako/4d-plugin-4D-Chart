@@ -4,6 +4,7 @@
 #include "Color.h"
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 
 namespace ct::api {
@@ -413,10 +414,36 @@ static std::vector<Object*> attributeTargets(Document& doc, int32_t scope, int32
     return doc.resolve(scope, err);
 }
 
+// The text being edited and its highlighted characters [first, last).
+static Object* editedText(Document& doc, int32_t& first, int32_t& last) {
+    Object* o = doc.editing ? doc.find(doc.editing) : nullptr;
+    if (!o || o->type != ObjectType::Text) return nullptr;
+    int32_t n = int32_t(utf8Length(o->content));
+    first = std::clamp(doc.highlightFirst, 0, n);
+    last = std::clamp(doc.highlightLast, first, n);
+    return o;
+}
+
+// Restyles characters [first, last) of a text object (font, size, style, colour).
+static void styleRange(Object& o, int32_t first, int32_t last, const std::function<void(TextStyle&)>& fn) {
+    auto styles = characterStyles(o, utf8Length(o.content));
+    for (int32_t i = first; i < last && size_t(i) < styles.size(); ++i) fn(styles[size_t(i)]);
+    setCharacterStyles(o, styles);
+}
+
 int32_t getText(Document& doc, int32_t scope, TextStyle& out) {
     out = {kUndefined, kUndefined, kUndefined, kUndefined, kUndefined};
     if (scope == -2) {
         out = doc.settings.defaultText;
+        return kOK;
+    }
+    if (scope == -3) {
+        // The selected characters: the first one's style (at the caret: the style typed there).
+        int32_t a, b;
+        Object* o = editedText(doc, a, b);
+        if (!o) return kErrNotEditing;
+        out = a < b ? characterStyles(*o, utf8Length(o->content))[size_t(a)] : styleAt(*o, a);
+        out.justification = o->text.justification;
         return kOK;
     }
     int32_t err;
@@ -449,6 +476,13 @@ static void applyText(TextStyle& s, const TextStyle& in) {
 
 static void applyTextDeep(Object& o, const TextStyle& in) {
     applyText(o.text, in);
+    if (!o.runs.empty()) {
+        // The whole object: its styled characters change too, keeping what is not set.
+        TextStyle runIn = in;
+        runIn.justification = -1;
+        for (auto& r : o.runs) applyText(r.style, runIn);
+        setCharacterStyles(o, characterStyles(o, utf8Length(o.content)));
+    }
     if (o.chart) {
         for (auto& a : o.chart->axes) {
             applyText(a.labelText, in);
@@ -463,6 +497,18 @@ int32_t setText(Document& doc, int32_t scope, const TextStyle& in) {
     if (in.size != -1 && (in.size < 1 || in.size > 1000)) return kErrFont;
     if (scope == -2) {
         applyText(doc.settings.defaultText, in);
+        return kOK;
+    }
+    if (scope == -3) {
+        // The selected characters; justification applies to the whole object.
+        int32_t a, b;
+        Object* o = editedText(doc, a, b);
+        if (!o) return kErrNotEditing;
+        TextStyle chars = in;
+        chars.justification = -1;
+        styleRange(*o, a, b, [&](TextStyle& s) { applyText(s, chars); });
+        if (in.justification != -1) o->text.justification = in.justification;
+        doc.touch();
         return kOK;
     }
     int32_t err;
@@ -961,9 +1007,16 @@ double selectionLineWidth(const Document& doc) {
 
 int32_t setSelectionTextSize(Document& doc, double size) {
     if (!(size >= 1 && size <= 1000)) return kErrNoAttribute;
+    int32_t a, b;
+    if (Object* o = editedText(doc, a, b); o && a < b) {
+        doc.checkpoint();
+        styleRange(*o, a, b, [&](TextStyle& s) { s.size = int32_t(std::lround(size)); });
+        doc.touch();
+        return kOK;
+    }
     if (doc.selection().empty()) return kErrNoSelection;
     doc.checkpoint();
-    for (auto* o : doc.selection()) o->text.size = int32_t(std::lround(size));
+    for (auto* o : doc.selection()) applyTextDeep(*o, TextStyle{-1, int32_t(std::lround(size)), -1, -1, -1});
     doc.touch();
     return kOK;
 }
@@ -1007,6 +1060,48 @@ int32_t doCommand(Area& area, int32_t command) {
         for (auto* o : doc.selection()) fn(*o);
         doc.touch();
     };
+    // Font, size, style and colour items act on the highlighted characters of the text being
+    // edited, when there are any; otherwise on the selected objects (all their characters).
+    {
+        int32_t a, b;
+        Object* edited = editedText(doc, a, b);
+        bool range = edited && a < b;
+        bool textItem = (command >= 9001 && command <= 9006) || (command >= 10001 && command <= 10256) ||
+                        (command >= 7001 && command <= 7999) || (command >= 8001 && command <= 8009);
+        if (textItem) {
+            std::function<void(TextStyle&)> fn;
+            if (command >= 9001 && command <= 9006) {
+                static const int32_t bits[] = {0, kStyleBold, kStyleItalic, kStyleUnderline, kStyleOutline, kStyleShadow};
+                int32_t bit = bits[command - 9001];
+                // A style toggles from the first character: on for all, or off for all.
+                TextStyle at = range ? characterStyles(*edited, utf8Length(edited->content))[size_t(a)]
+                                     : (doc.selection().empty() ? TextStyle{} : doc.selection().front()->text);
+                bool on = bit != 0 && !(at.style & bit);
+                fn = [=](TextStyle& s) { s.style = bit == 0 ? 0 : on ? (s.style | bit) : (s.style & ~bit); };
+            } else if (command >= 10001) {
+                Color c = indexToColor(command - 10000);
+                fn = [=](TextStyle& s) { s.color = c; };
+            } else if (command >= 8001) {
+                int32_t size = kSizes[command - 8001];
+                fn = [=](TextStyle& s) { s.size = size; };
+            } else {
+                int32_t font = command - 7000;
+                fn = [=](TextStyle& s) { s.font = font; };
+            }
+            doc.checkpoint();
+            if (range) {
+                styleRange(*edited, a, b, fn);
+            } else {
+                for (auto* o : doc.selection()) {
+                    fn(o->text);
+                    for (auto& r : o->runs) fn(r.style);
+                    if (!o->runs.empty()) setCharacterStyles(*o, characterStyles(*o, utf8Length(o->content)));
+                }
+            }
+            doc.touch();
+            return kOK;
+        }
+    }
     if (command >= 1 && command <= 7) {
         area.tool = command;
         return kOK;
@@ -1068,7 +1163,18 @@ int32_t doCommand(Area& area, int32_t command) {
             }
             return kOK;
         }
-        case 2009: doc.select(-1, 1); return kOK;
+        case 2009: {
+            // While text is edited: all of its characters.
+            int32_t a, b;
+            if (Object* o = editedText(doc, a, b)) {
+                doc.highlightFirst = 0;
+                doc.highlightLast = int32_t(utf8Length(o->content));
+                doc.touch();
+                return kOK;
+            }
+            doc.select(-1, 1);
+            return kOK;
+        }
         case 4014: return kOK;
         case kCommandShowValues:
             doc.settings.showValues = doc.settings.showValues ? 0 : 1;
@@ -1090,27 +1196,8 @@ int32_t doCommand(Area& area, int32_t command) {
             return kOK;
         default: break;
     }
-    if (command >= 9001 && command <= 9006) {
-        static const int32_t bits[] = {0, kStyleBold, kStyleItalic, kStyleUnderline, kStyleOutline, kStyleShadow};
-        int32_t bit = bits[command - 9001];
-        styleSelection([&](Object& o) { o.text.style = bit == 0 ? 0 : (o.text.style ^ bit); });
-        return kOK;
-    }
     if (command >= 11001 && command <= 11003) {
         styleSelection([&](Object& o) { o.text.justification = command - 11001; });
-        return kOK;
-    }
-    if (command >= 10001 && command <= 10256) {
-        Color c = indexToColor(command - 10000);
-        styleSelection([&](Object& o) { o.text.color = c; });
-        return kOK;
-    }
-    if (command >= 7001 && command <= 7999) {
-        styleSelection([&](Object& o) { o.text.font = command - 7000; });
-        return kOK;
-    }
-    if (command >= 8001 && command <= 8009) {
-        styleSelection([&](Object& o) { o.text.size = kSizes[command - 8001]; });
         return kOK;
     }
     if (command >= 18001 && command <= 18036) {

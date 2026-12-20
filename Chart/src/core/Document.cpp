@@ -158,7 +158,7 @@ void ChartSpec::ensureSeriesStyles() {
 
 Object::Object(const Object& o)
     : id(o.id), type(o.type), bounds(o.bounds), refnum(o.refnum), selected(o.selected), text(o.text),
-      line(o.line), fill(o.fill), corner(o.corner), arrow(o.arrow), content(o.content), references(o.references), points(o.points),
+      line(o.line), fill(o.fill), corner(o.corner), arrow(o.arrow), content(o.content), references(o.references), runs(o.runs), points(o.points),
       image(o.image), imageWidth(o.imageWidth), imageHeight(o.imageHeight),
       chart(o.chart ? std::make_unique<ChartSpec>(*o.chart) : nullptr), children(o.children) {}
 
@@ -699,6 +699,16 @@ json::Value objectToJson(const Object& o) {
     v.set("text", textJ(o.text)); v.set("line", lineJ(o.line)); v.set("fill", fillJ(o.fill));
     v.set("corner", num(o.corner)); v.set("arrow", num(o.arrow));
     if (!o.content.empty()) v.set("content", Value(o.content));
+    if (!o.runs.empty()) {
+        Value runs = Value::array();
+        for (const auto& r : o.runs) {
+            Value rv = textJ(r.style);
+            rv.set("start", num(r.start));
+            rv.set("length", num(r.length));
+            runs.push(rv);
+        }
+        v.set("runs", runs);
+    }
     if (!o.references.empty()) {
         Value refs = Value::array();
         for (const auto& r : o.references) {
@@ -737,6 +747,13 @@ bool objectFromJson(const json::Value& v, Object& o) {
     o.text = textF(v["text"]); o.line = lineF(v["line"]); o.fill = fillF(v["fill"]);
     o.corner = v["corner"].asNumber(); o.arrow = v["arrow"].asInt();
     o.content = v["content"].asString();
+    for (const auto& rv : v["runs"].items()) {
+        StyleRun r;
+        r.start = rv["start"].asInt();
+        r.length = rv["length"].asInt();
+        r.style = textF(rv, o.text);
+        if (r.start >= 0 && r.length > 0) o.runs.push_back(r);
+    }
     for (const auto& rv : v["references"].items()) {
         Reference r;
         r.kind = rv["kind"].asInt(1) == 2 ? Reference::Kind::Expression : Reference::Kind::Field;
@@ -920,5 +937,93 @@ std::string displayText(const std::string& content, const Object& object, bool v
 }
 
 std::string displayText(const Object& object, bool values) { return displayText(object.content, object, values); }
+
+namespace {
+
+size_t codepointCount(const std::string& s) {
+    size_t n = 0;
+    for (unsigned char c : s)
+        if ((c & 0xC0) != 0x80) ++n;
+    return n;
+}
+
+// The object's style without justification, the part a run carries.
+TextStyle runStyle(const TextStyle& s, const TextStyle& object) {
+    TextStyle out = s;
+    out.justification = object.justification;
+    return out;
+}
+
+}  // namespace
+
+std::vector<TextStyle> characterStyles(const Object& object, size_t count) {
+    std::vector<TextStyle> out(count, runStyle(object.text, object.text));
+    for (const auto& r : object.runs)
+        for (int32_t i = std::max(0, r.start); i < r.start + r.length && size_t(i) < count; ++i)
+            out[size_t(i)] = runStyle(r.style, object.text);
+    return out;
+}
+
+void setCharacterStyles(Object& object, const std::vector<TextStyle>& styles) {
+    object.runs.clear();
+    TextStyle base = runStyle(object.text, object.text);
+    for (size_t i = 0; i < styles.size();) {
+        size_t j = i;
+        TextStyle s = runStyle(styles[i], object.text);
+        while (j < styles.size() && runStyle(styles[j], object.text) == s) ++j;
+        if (!(s == base)) object.runs.push_back({int32_t(i), int32_t(j - i), s});
+        i = j;
+    }
+}
+
+TextStyle styleAt(const Object& object, int32_t index) {
+    size_t count = codepointCount(object.content);
+    if (object.runs.empty() || count == 0) return object.text;
+    auto styles = characterStyles(object, count);
+    size_t at = index > 0 ? size_t(index - 1) : 0;
+    return styles[std::min(at, count - 1)];
+}
+
+void editRuns(Object& object, int32_t first, int32_t last, int32_t inserted) {
+    if (object.runs.empty()) return;
+    size_t now = codepointCount(object.content);
+    size_t before = now + size_t(std::max(0, last - first)) - size_t(std::max(0, inserted));
+    auto styles = characterStyles(object, before);
+    first = std::clamp(first, 0, int32_t(before));
+    last = std::clamp(last, first, int32_t(before));
+    TextStyle typed = first > 0 ? styles[size_t(first - 1)] : !styles.empty() ? styles[0] : object.text;
+    styles.erase(styles.begin() + first, styles.begin() + last);
+    styles.insert(styles.begin() + first, size_t(std::max(0, inserted)), typed);
+    styles.resize(now, runStyle(object.text, object.text));
+    setCharacterStyles(object, styles);
+}
+
+std::vector<StyleRun> displayRuns(const Object& object, bool values) {
+    if (object.runs.empty()) return {};
+    if (object.references.empty()) return object.runs;
+    // Expand each reference character to its displayed text, in that character's style.
+    auto styles = characterStyles(object, codepointCount(object.content));
+    std::vector<TextStyle> shown;
+    size_t index = 0;
+    for (size_t i = 0; i < object.content.size(); ++index) {
+        unsigned char c = static_cast<unsigned char>(object.content[i]);
+        size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+        size_t width = 1;
+        if (n == 3 && i + 2 < object.content.size()) {
+            uint32_t cp = (uint32_t(c & 0x0F) << 12) | (uint32_t(object.content[i + 1] & 0x3F) << 6) |
+                          uint32_t(object.content[i + 2] & 0x3F);
+            if (cp >= kReferenceBase && cp < kReferenceBase + object.references.size()) {
+                const Reference& r = object.references[cp - kReferenceBase];
+                width = codepointCount(values ? r.value : r.label);
+            }
+        }
+        for (size_t k = 0; k < width; ++k) shown.push_back(index < styles.size() ? styles[index] : object.text);
+        i += n;
+    }
+    Object expanded;
+    expanded.text = object.text;
+    setCharacterStyles(expanded, shown);
+    return expanded.runs;
+}
 
 }  // namespace ct
