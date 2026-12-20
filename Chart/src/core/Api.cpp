@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <mutex>
 #include <cmath>
 
 namespace ct::api {
@@ -653,6 +654,7 @@ int32_t insertReference(Document& doc, int32_t scope, int32_t first, int32_t las
     doc.checkpoint();
     o->references.push_back(std::move(reference));
     o->content = utf8Substr(o->content, 0, size_t(first)) + token + utf8Substr(o->content, size_t(last), size_t(n - last));
+    editRuns(*o, first, last, 1);
     doc.touch();
     return kOK;
 }
@@ -897,6 +899,133 @@ size_t axisForCommand(int32_t command, int32_t chartType) {
     return 2;
 }
 
+namespace {
+std::mutex gStructureMutex;
+std::vector<TableInfo> gStructure;
+
+// The reference characters in [first, last) of a text's content: their reference indices.
+std::vector<size_t> referencesIn(const Object& o, int32_t first, int32_t last) {
+    std::vector<size_t> out;
+    int32_t index = 0;
+    for (size_t i = 0; i < o.content.size(); ++index) {
+        unsigned char c = static_cast<unsigned char>(o.content[i]);
+        size_t n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+        if (index >= first && index < last && n == 3 && i + 2 < o.content.size()) {
+            uint32_t cp = (uint32_t(c & 0x0F) << 12) | (uint32_t(o.content[i + 1] & 0x3F) << 6) |
+                          uint32_t(o.content[i + 2] & 0x3F);
+            if (cp >= kReferenceBase && cp < kReferenceBase + o.references.size()) out.push_back(cp - kReferenceBase);
+        }
+        i += n;
+    }
+    return out;
+}
+}  // namespace
+
+void setStructure(std::vector<TableInfo> tables) {
+    std::lock_guard<std::mutex> lock(gStructureMutex);
+    gStructure = std::move(tables);
+}
+
+std::vector<TableInfo> structure() {
+    std::lock_guard<std::mutex> lock(gStructureMutex);
+    return gStructure;
+}
+
+int32_t pasteField(Document& doc, const TableInfo& table, const FieldInfo& field) {
+    Reference r;
+    r.kind = Reference::Kind::Field;
+    r.table = table.number;
+    r.field = field.number;
+    r.label = "«[" + table.name + "]" + field.name + "»";
+    int32_t first, last;
+    if (Object* o = editedText(doc, first, last)) {
+        int32_t err = insertReference(doc, o->id, first, last, r);
+        doc.highlightFirst = doc.highlightLast = first + 1;
+        return err;
+    }
+    // A new text object, near the top left of the document.
+    doc.checkpoint();
+    ObjectId id = 0;
+    if (int32_t err = drawText(doc, Rect{20, 20, 260, 44}, "", id)) return err;
+    Object* o = doc.find(id);
+    o->references.push_back(r);
+    uint32_t cp = kReferenceBase;
+    o->content = std::string{char(0xE0 | (cp >> 12)), char(0x80 | ((cp >> 6) & 0x3F)), char(0x80 | (cp & 0x3F))};
+    doc.deselectAll();
+    o->selected = true;
+    doc.touch();
+    return kOK;
+}
+
+Reference* selectedReference(Document& doc) {
+    int32_t first, last;
+    Object* o = editedText(doc, first, last);
+    if (!o) return nullptr;
+    auto refs = referencesIn(*o, first, std::max(last, first + 1));
+    return refs.size() == 1 ? &o->references[refs[0]] : nullptr;
+}
+
+void setReferenceFormat(Reference& r, const std::string& format) {
+    // The label without a previous format: «name» or «name; format».
+    std::string base = r.label;
+    if (base.size() >= 4 && base.compare(0, 2, "«") == 0) base = base.substr(2);
+    if (base.size() >= 2 && base.compare(base.size() - 2, 2, "»") == 0) base.resize(base.size() - 2);
+    if (!r.format.empty()) {
+        size_t at = base.rfind("; " + r.format);
+        if (at != std::string::npos && at + 2 + r.format.size() == base.size()) base.resize(at);
+    }
+    r.format = format;
+    r.label = "«" + base + (format.empty() ? std::string() : "; " + format) + "»";
+}
+
+int32_t referenceSelection(Document& doc) {
+    int32_t first, last;
+    Object* o = editedText(doc, first, last);
+    if (!o) return kErrNotEditing;
+    if (first >= last || !referencesIn(*o, first, last).empty()) return kErrItemDisabled;
+    Reference r;
+    r.kind = Reference::Kind::Expression;
+    r.expression = utf8Substr(o->content, size_t(first), size_t(last - first));
+    r.label = "«" + r.expression + "»";
+    int32_t err = insertReference(doc, o->id, first, last, r);
+    doc.highlightFirst = doc.highlightLast = first + 1;
+    return err;
+}
+
+int32_t unreferenceSelection(Document& doc) {
+    int32_t first, last;
+    Object* o = editedText(doc, first, last);
+    if (!o) return kErrNotEditing;
+    if (referencesIn(*o, first, last).empty()) return kErrItemDisabled;
+    doc.checkpoint();
+    // Each reference becomes what it shows: its value, or its label without « and ».
+    bool values = doc.settings.showValues != 0;
+    std::string before = utf8Substr(o->content, 0, size_t(first));
+    std::string middle = utf8Substr(o->content, size_t(first), size_t(last - first));
+    std::string after = utf8Substr(o->content, size_t(last), std::string::npos);
+    Object probe = *o;
+    probe.content = middle;
+    std::string shown;
+    if (values) {
+        shown = displayText(probe, true);
+    } else {
+        for (auto& r : probe.references) {
+            std::string label = r.label;
+            if (label.compare(0, 2, "«") == 0) label = label.substr(2);
+            if (label.size() >= 2 && label.compare(label.size() - 2, 2, "»") == 0) label.resize(label.size() - 2);
+            r.label = label;
+        }
+        shown = displayText(probe, false);
+    }
+    o->content = before + shown + after;
+    int32_t inserted = int32_t(utf8Length(shown));
+    editRuns(*o, first, last, inserted);
+    doc.highlightFirst = first;
+    doc.highlightLast = first + inserted;
+    doc.touch();
+    return kOK;
+}
+
 MenuItem menuStatus(Area& area, int32_t command) {
     Document& doc = area.doc;
     MenuItem m;
@@ -951,6 +1080,15 @@ MenuItem menuStatus(Area& area, int32_t command) {
             m.checked = chart && chart->chart->axes[axisForCommand(command, chart->chart->type)].majorGrid;
     } else if (command == 2011) {
         m.available = !area.offscreen;
+    } else if (command == 6001 || command == 4002 || command == 1010) {
+        m.available = !area.offscreen && !structure().empty();
+    } else if (command == 6002) {
+        m.available = !area.offscreen && selectedReference(doc) != nullptr;
+    } else if (command == 6003 || command == 6004) {
+        int32_t a, b;
+        Object* o = editedText(doc, a, b);
+        bool refs = o && !referencesIn(*o, a, b).empty();
+        m.available = o && a < b && (command == 6004 ? refs : !refs);
     } else if (command == 4007 || command == 4009 || command == 4010 || command == 4017) {
         m.available = chart != nullptr && !area.offscreen;
     } else if (command == 4012) {
@@ -1163,6 +1301,8 @@ int32_t doCommand(Area& area, int32_t command) {
             }
             return kOK;
         }
+        case 6003: return referenceSelection(doc);
+        case 6004: return unreferenceSelection(doc);
         case 2009: {
             // While text is edited: all of its characters.
             int32_t a, b;

@@ -104,6 +104,12 @@ std::vector<OptionSpec> extensionOptions(int32_t type, int32_t trend) {
 
 }  // namespace
 
+std::vector<Editor::HostRequest> Editor::takeHostRequests() {
+    std::vector<HostRequest> out;
+    out.swap(hostRequests_);
+    return out;
+}
+
 bool Editor::hasPanel(int32_t command) {
     return command == api::kCommandOtherSize || command == api::kCommandOtherWidth || api::isPanelCommand(command);
 }
@@ -117,7 +123,14 @@ bool Editor::openPanel(int32_t command) {
     if (command == api::kCommandOtherSize) panel_.number = api::selectionTextSize(d);
     else if (command == api::kCommandOtherWidth) panel_.number = api::selectionLineWidth(d);
     else if (command == 2011) panel_.settings = d.settings;
-    else if (command != 24006) {
+    else if (command == 6001 || command == 4002 || command == 1010) {
+        panel_.tables = api::structure();
+        if (panel_.tables.empty()) return panel_ = PanelState{}, false;
+    } else if (command == 6002) {
+        Reference* r = api::selectedReference(d);
+        if (!r) return panel_ = PanelState{}, false;
+        panel_.format = r->format;
+    } else if (command != 24006) {
         Object* chart = selectedChart(d);
         if (!chart) return panel_ = PanelState{}, false;
         panel_.chartId = chart->id;
@@ -160,6 +173,32 @@ int32_t Editor::closePanel(bool apply) {
                 d.settings.height = s.height;
                 d.touch();
             }
+        } else if (c == 6001) {
+            const api::TableInfo& t = panel_.tables[panel_.table];
+            if (panel_.field >= t.fields.size()) err = kErrField;
+            else if ((err = api::pasteField(d, t, t.fields[panel_.field])) == kOK) hostRequests_.push_back({c});
+        } else if (c == 6002) {
+            if (Reference* r = api::selectedReference(d)) {
+                d.checkpoint();
+                api::setReferenceFormat(*r, panel_.format);
+                d.touch();
+                hostRequests_.push_back({c});
+            }
+        } else if (c == 4002) {
+            const api::TableInfo& t = panel_.tables[panel_.table];
+            HostRequest request{c, t.number, panel_.chartType};
+            ChartSource& src = request.source;
+            src.kind = panel_.dataMode == 0 ? 1 : 2;
+            src.table = t.number;
+            src.categoryField = panel_.categoryField;
+            src.groupCategory = panel_.group ? 1 : 0;
+            if (panel_.dataMode == 0) src.valuesFields = panel_.valuesFields;
+            else src.seriesField = panel_.seriesField, src.valuesField = panel_.valuesField, src.groupSeries = 1;
+            if (!src.categoryField || (src.kind == 1 ? src.valuesFields.empty() : !src.seriesField || !src.valuesField))
+                err = kErrField;
+            else hostRequests_.push_back(request);
+        } else if (c == 1010) {
+            hostRequests_.push_back({c, panel_.tables[panel_.table].number});
         } else if (c == 24006) {
             d.checkpoint();
             err = api::align(d, 0, panel_.alignH, panel_.alignV);
@@ -285,6 +324,112 @@ void Editor::drawPanelBody() {
         ImGui::SeparatorText(tr("p.docSize").c_str());
         number("p.width", s.width, "%.0f");
         number("p.height", s.height, "%.0f");
+        return;
+    }
+    if (c == 6001 || c == 4002 || c == 1010) {
+        auto& tables = panel_.tables;
+        if (panel_.table >= tables.size()) panel_.table = 0;
+        ImGui::SetNextItemWidth(field * 1.6f);
+        if (ImGui::BeginCombo(label("db.table", "table").c_str(), tables[panel_.table].name.c_str())) {
+            for (size_t i = 0; i < tables.size(); ++i)
+                if (ImGui::Selectable((tables[i].name + "###t" + std::to_string(i)).c_str(), i == panel_.table)) {
+                    panel_.table = i;
+                    panel_.field = 0;
+                    panel_.categoryField = panel_.seriesField = panel_.valuesField = 0;
+                    panel_.valuesFields.clear();
+                }
+            ImGui::EndCombo();
+        }
+        const auto& fields = tables[panel_.table].fields;
+        if (c == 6001) {
+            // Fields, pictures excepted (a reference shows text).
+            if (ImGui::BeginListBox(label("db.field", "fields").c_str(), ImVec2(field * 1.6f, float(160 * scale_)))) {
+                for (size_t i = 0; i < fields.size(); ++i) {
+                    if (fields[i].kind == 3) continue;
+                    if (ImGui::Selectable((fields[i].name + "###f" + std::to_string(i)).c_str(), i == panel_.field))
+                        panel_.field = i;
+                }
+                ImGui::EndListBox();
+            }
+            if (panel_.field < fields.size() && fields[panel_.field].kind == 3) panel_.field = fields.size();
+        } else if (c == 1010) {
+            ImGui::TextWrapped("%s", tr("pm.note").c_str());
+        } else {
+            // New chart: type, then which fields give categories, series and values.
+            static const std::vector<int32_t> types{12001, 12002, 12003, 12004, 12005, 12007, 12008,
+                                                    13001, 13002, 13003, 13004, 13005, 13006};
+            auto typeName = [&](int32_t command) {
+                static const char* const keys2[] = {"type.area", "type.column", "type.line", "type.scatter", "type.pie",
+                                                    "type.picture", "type.polar", "type.xy"};
+                static const char* const keys3[] = {"type.column", "type.line", "type.area", "type.surface",
+                                                    "type.triangle", "type.spike"};
+                return command < 13000 ? tr(keys2[command - 12001]) : tr("type.3d") + " " + tr(keys3[command - 13001]);
+            };
+            auto typeOf = [](int32_t command) {
+                static const int32_t types2[] = {kArea, kColumn, kLine, kScatter, kPie, kPictureChart, kPolar, kXY};
+                return command < 13000 ? types2[command - 12001] : 100 + (command - 13001);
+            };
+            int32_t shown = types[0];
+            for (int32_t t : types)
+                if (typeOf(t) == panel_.chartType) shown = t;
+            ImGui::SetNextItemWidth(field * 1.6f);
+            if (ImGui::BeginCombo(label("nc.type", "type").c_str(), typeName(shown).c_str())) {
+                for (int32_t t : types)
+                    if (ImGui::Selectable((typeName(t) + "###c" + std::to_string(t)).c_str(), t == shown)) panel_.chartType = typeOf(t);
+                ImGui::EndCombo();
+            }
+            auto fieldCombo = [&](const char* key, int32_t& number, bool numeric) {
+                std::string name = "-";
+                for (const auto& f : fields)
+                    if (f.number == number) name = f.name;
+                ImGui::SetNextItemWidth(field * 1.6f);
+                if (ImGui::BeginCombo(label(key, key).c_str(), name.c_str())) {
+                    for (const auto& f : fields) {
+                        if (f.kind == 3 || (numeric && !api::isNumericField(f.kind))) continue;
+                        if (ImGui::Selectable((f.name + "###" + std::to_string(f.number)).c_str(), f.number == number))
+                            number = f.number;
+                    }
+                    ImGui::EndCombo();
+                }
+            };
+            fieldCombo("nc.category", panel_.categoryField, false);
+            checkBool("nc.group", panel_.group);
+            ImGui::SeparatorText(tr("nc.series").c_str());
+            ImGui::RadioButton(label("nc.fromFields", "fromFields").c_str(), &panel_.dataMode, 0);
+            ImGui::RadioButton(label("nc.fromField", "fromField").c_str(), &panel_.dataMode, 1);
+            if (panel_.dataMode == 0) {
+                ImGui::TextUnformatted(tr("nc.valuesFields").c_str());
+                for (const auto& f : fields) {
+                    if (!api::isNumericField(f.kind)) continue;
+                    auto at = std::find(panel_.valuesFields.begin(), panel_.valuesFields.end(), f.number);
+                    bool on = at != panel_.valuesFields.end();
+                    if (ImGui::Checkbox((f.name + "###v" + std::to_string(f.number)).c_str(), &on)) {
+                        if (on) panel_.valuesFields.push_back(f.number);
+                        else panel_.valuesFields.erase(at);
+                    }
+                }
+            } else {
+                fieldCombo("nc.seriesField", panel_.seriesField, false);
+                fieldCombo("nc.values", panel_.valuesField, true);
+            }
+            ImGui::TextDisabled("%s", tr("nc.selection").c_str());
+        }
+        return;
+    }
+    if (c == 6002) {
+        static const std::vector<std::string> presets{"", "###,##0", "###,##0.00", "$###,##0.00", "0%", "#.#",
+                                                      "##/##/##", "##/##/####", "ISO", "Month"};
+        bool known = std::find(presets.begin(), presets.end(), panel_.format) != presets.end();
+        ImGui::SetNextItemWidth(field * 1.6f);
+        if (ImGui::BeginCombo(label("db.preset", "preset").c_str(), known ? (panel_.format.empty() ? "-" : panel_.format.c_str())
+                                                                         : tr("db.custom").c_str())) {
+            for (size_t i = 0; i < presets.size(); ++i)
+                if (ImGui::Selectable(((presets[i].empty() ? std::string("-") : presets[i]) + "###p" + std::to_string(i)).c_str(),
+                                      presets[i] == panel_.format))
+                    panel_.format = presets[i];
+            ImGui::EndCombo();
+        }
+        text("cmd.6002", panel_.format);
         return;
     }
     if (c == 24006) {

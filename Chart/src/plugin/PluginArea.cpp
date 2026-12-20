@@ -241,17 +241,25 @@ bool confirmCommand(AreaView& v, int32_t command) {
 
 void deliverEvents(AreaView& v) {
     std::vector<int32_t> events, menus;
+    std::vector<ui::Editor::HostRequest> requests;
     std::string menuMethod;
     {
         std::lock_guard<std::mutex> lock(v.area->mutex);
         events.swap(v.area->pending);
         menus = v.editor->takeMenuCommands();
+        requests = v.editor->takeHostRequests();
         menuMethod = v.area->menuMethod;
     }
     std::string method = eventMethod();
     if (tracing() && !events.empty())
         std::fprintf(stderr, "CT deliver %zu events to '%s'\n", events.size(), method.c_str());
     for (int32_t e : events) callMethod(method, {v.area->id, e, -1, 0});
+    // Panels closed with OK that need 4D: records, printing, reference values.
+    for (const auto& r : requests) {
+        if (r.command == 4002) reportError(newChartFromSelection(v.key, r.chartType, r.source));
+        else if (r.command == 1010) reportError(printMergeTable(v.key, r.table));
+        else refreshReferences(v.key);
+    }
     if (v.openFullWindow) {
         v.openFullWindow = false;
         reportError(goToFullWindow(v.key));
@@ -290,7 +298,7 @@ void deliverEvents(AreaView& v) {
                 std::lock_guard<std::mutex> lock(v.area->mutex);
                 err = api::doCommand(*v.area, c);
             }
-            if (!err && c == api::kCommandShowValues) refreshReferences(v.area->id);
+            if (!err && (c == api::kCommandShowValues || c == 6003)) refreshReferences(v.area->id);
         }
     }
 }
@@ -436,6 +444,7 @@ void areaEvent(PA_PluginParameters params) {
             gFullWindowSource = 0;
             int32_t id = source ? api::Registry::shared().alias(source) : 0;
             if (!id) id = api::Registry::shared().create(false), source = 0;
+            loadStructure();  // for the Database menu, New chart and Print Merge
             auto view = std::make_unique<AreaView>();
             view->area = api::Registry::shared().get(id);
             view->key = id;
