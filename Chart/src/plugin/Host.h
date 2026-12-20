@@ -46,10 +46,10 @@ struct PrintJob {
     // oriented), printed at 100% from the sheet's corner. Otherwise pages are fitted.
     bool paper = false;
     int32_t orientation = 1;  // 1 portrait, 2 landscape
-    // 4D's print settings. Windows prints to this printer (the system default when empty) and,
-    // when outputPath is set (4D's "file" destination), writes the printer output to that file
-    // without a print dialog.
-    // macOS uses the system print system as before.
+    // 4D's print settings: the job goes to this printer (the system default when empty or
+    // unknown) and, when outputPath is set (4D's "file" destination), to that file without a
+    // print dialog: the printer output on Windows (a PDF with Microsoft Print to PDF), a PDF on
+    // macOS.
     std::string printer;
     std::string outputPath;  // native path, UTF-8
 };
