@@ -4,6 +4,9 @@
   "bundle_resources": [
     "Internal Components"
   ],
+  "components": [
+    "Component/ChartKit"
+  ],
   "consumer_workflows": [
     "canonical-checks.yml",
     "windows-signing-verifier.yml"

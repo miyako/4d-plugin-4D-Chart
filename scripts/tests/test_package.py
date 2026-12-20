@@ -239,6 +239,164 @@ class BundleResourceTests(BundleResourceFixture):
             self.assemble()
 
 
+COMPONENT = "Component/Kit"
+
+
+def make_component_archive(entries=None):
+    """A compiled Kit.4DZ: the project file and compiled code."""
+    import io
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        for name, data in (entries or {
+                "Project/Kit.4DProject": b'{"compatibilityVersion":2100}',
+                "Project/DerivedData/CompiledCode/MX64 1": b"code",
+                "Project/Sources/settings.4DSettings": b"<preferences/>"}).items():
+            archive.writestr(name, data)
+    return stream.getvalue()
+
+
+class ComponentFixture(Fixture):
+    """A plugin declaring a component, compiled into <build_dir>/components/Kit.4dbase."""
+
+    def setUp(self):
+        original = create_source
+
+        def with_component(root, settings=CONFIG):
+            plugins = original(root, {**settings, "components": [COMPONENT]})
+            source = root / COMPONENT
+            (source / "Project").mkdir(parents=True)
+            (source / "Project/Kit.4DProject").write_bytes(b'{"compatibilityVersion":2100}\n')
+            (source / "Documentation/Classes").mkdir(parents=True)
+            (source / "Documentation/Classes/Area.md").write_bytes(b"# Area\n")
+            built = root / settings["build_dir"] / "components/Kit.4dbase"
+            (built / "Libraries").mkdir(parents=True)
+            (built / "Kit.4DZ").write_bytes(make_component_archive())
+            (built / package.COMPONENT_LIBRARY).write_bytes(b"arm64 library")
+            (built / "Resources/en.lproj").mkdir(parents=True)
+            (built / package.COMPONENT_SYNTAX).write_bytes(b"{}")
+            (built / "Documentation/Classes").mkdir(parents=True)
+            (built / "Documentation/Classes/Area.md").write_bytes(b"# Area\n")
+            return plugins
+
+        self.library_check = patch.object(package, "validate_component_library").start()
+        self.addCleanup(patch.stopall)
+        with patch(f"{__name__}.create_source", with_component):
+            super().setUp()
+
+
+class ComponentTests(ComponentFixture):
+    KEYS = {"Kit.4dbase/Kit.4DZ", "Kit.4dbase/Libraries/lib4d-arm64.dylib",
+            "Kit.4dbase/Resources/en.lproj/syntaxEN.json", "Kit.4dbase/Documentation/Classes/Area.md"}
+
+    def test_component_staged_on_macos_and_shipped(self):
+        mac = package.read_json(self.inputs / "macos/manifest.json")["files"]
+        windows = package.read_json(self.inputs / "windows/manifest.json")["files"]
+        self.assertTrue(self.KEYS <= set(mac))
+        self.assertFalse([key for key in windows if key.startswith("Kit.4dbase/")])
+        payload = self.assemble()
+        package.inventory(payload, payload / "PROVENANCE.json")
+        package.verify(payload, payload / "PROVENANCE.json")
+        with patch("sys.stdout") as out:
+            package.component_libraries(payload)
+        self.assertEqual(out.write.call_args[0][0], str(payload / "Kit.4dbase/Libraries/lib4d-arm64.dylib") + "\0")
+
+    def test_signed_library_accepted_other_changes_rejected(self):
+        payload = self.assemble()
+        library = payload / "Kit.4dbase" / package.COMPONENT_LIBRARY
+        library.write_bytes(library.read_bytes() + b"signed")
+        package.inventory(payload, payload / "PROVENANCE.json")
+        (payload / "PROVENANCE.json").unlink()
+        documentation = payload / "Kit.4dbase/Documentation/Classes/Area.md"
+        documentation.write_bytes(b"edited")
+        with self.assertRaisesRegex(package.PackageError, "Pre-sign input differs"):
+            package.inventory(payload, payload / "PROVENANCE.json")
+
+    def restage(self):
+        shutil.rmtree(self.inputs / "macos")
+        package.stage("macos", self.inputs)
+
+    def test_archive_with_sources_or_without_code_rejected(self):
+        built = self.root / CONFIG["build_dir"] / "components/Kit.4dbase/Kit.4DZ"
+        for entries, message in (
+                ({"Project/Kit.4DProject": b"{}", "Project/DerivedData/CompiledCode/MX64 1": b"x",
+                  "Project/Sources/Classes/Area.4dm": b"source"}, "source code"),
+                ({"Project/Kit.4DProject": b"{}"}, "no compiled code"),
+                ({"Project/DerivedData/CompiledCode/MX64 1": b"x"}, "no Project/Kit.4DProject")):
+            with self.subTest(message=message):
+                built.write_bytes(make_component_archive(entries))
+                with self.assertRaisesRegex(package.PackageError, message):
+                    self.restage()
+
+    def test_changed_or_missing_component_files_rejected(self):
+        built = self.root / CONFIG["build_dir"] / "components/Kit.4dbase"
+        (built / "Documentation/Classes/Area.md").write_bytes(b"stale")
+        with self.assertRaisesRegex(package.PackageError, "differs from clean source"):
+            self.restage()
+        (built / package.COMPONENT_SYNTAX).unlink()
+        with self.assertRaisesRegex(package.PackageError, "layout mismatch"):
+            self.restage()
+        shutil.rmtree(built)
+        with self.assertRaisesRegex(package.PackageError, "compile-components"):
+            self.restage()
+
+    def test_committed_syntax_file_rejected(self):
+        syntax = self.root / COMPONENT / package.COMPONENT_SYNTAX
+        syntax.parent.mkdir(parents=True)
+        syntax.write_bytes(b"{}")
+        with self.assertRaisesRegex(package.PackageError, "generated syntax"):
+            package.layouts()
+
+    @unittest.skipUnless(sys.platform == "darwin", "compile-components runs on macOS")
+    def test_compile_components_packs_the_compiled_project(self):
+        # A stand-in tool4d: reads the request, writes compiled outputs and a success status.
+        tool = self.root / "tool4d"
+        tool.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys, pathlib\n"
+            "request = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--user-param='))\n"
+            "r = json.loads(pathlib.Path(request).read_text())\n"
+            "component = pathlib.Path(r['project']).parent.parent\n"
+            "assert (component / 'Plugins').is_dir()\n"
+            "code = component / 'Project/DerivedData/CompiledCode'\n"
+            "code.mkdir(parents=True)\n"
+            "(code / 'MX64 1').write_bytes(b'code')\n"
+            "(component / 'Libraries').mkdir()\n"
+            "(component / 'Libraries/lib4d-arm64.dylib').write_bytes(b'arm64')\n"
+            "(component / 'Resources/en.lproj').mkdir(parents=True, exist_ok=True)\n"
+            "(component / 'Resources/en.lproj/syntaxEN.json').write_bytes(b'{}')\n"
+            "pathlib.Path(r['status']).write_text(json.dumps({'success': True, 'errors': [], 'targets': r['targets']}))\n")
+        tool.chmod(0o755)
+        # git does not list the generated syntax file (ignored); the fixture lists files on disk.
+        def committed(args, cwd=None):
+            result = self.export(args, cwd)
+            if args[:2] == ["git", "ls-tree"]:
+                result = b"".join(entry + b"\0" for entry in result.split(b"\0")
+                                  if entry and not entry.endswith(b"syntaxEN.json"))
+            return result
+        self.runner.side_effect = committed
+        package.compile_components(tool)
+        built = self.root / CONFIG["build_dir"] / "components/Kit.4dbase"
+        with zipfile.ZipFile(built / "Kit.4DZ") as archive:
+            names = archive.namelist()
+        self.assertIn("Project/Kit.4DProject", names)
+        self.assertIn("Project/DerivedData/CompiledCode/MX64 1", names)
+        self.assertEqual((built / package.COMPONENT_LIBRARY).read_bytes(), b"arm64")
+        self.assertEqual((built / "Documentation/Classes/Area.md").read_bytes(), b"# Area\n")
+        self.assertFalse((self.root / COMPONENT / "Plugins").exists())  # the plugin copy is removed
+        # A failed compilation stops packaging.
+        tool.write_text(tool.read_text().replace("'success': True", "'success': False"))
+        with self.assertRaisesRegex(package.PackageError, "compilation failed"):
+            package.compile_components(tool)
+
+    def test_invalid_components_config_rejected(self):
+        settings = package.read_json(self.root / ".github/plugin-pipeline.json")
+        for value in ("Component/Kit", ["../Kit"], ["b/Kit", "a/Kit"], ["a/Kit", "b/kit"], [".hidden/Kit"], ["x/1Kit"]):
+            with self.subTest(value=value):
+                package.write_json(self.root / ".github/plugin-pipeline.json", {**settings, "components": value})
+                with self.assertRaisesRegex(package.PackageError, "components"):
+                    package.config()
+
+
 class PackageTests(Fixture):
     def central_fixture(self):
         source = self.inputs / "windows/payload" / package.layout()["win"]

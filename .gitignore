@@ -23,14 +23,13 @@ Chart/cmake-build*/
 /.draft-extracted/
 /.release-notes
 __pycache__/
+/Component/ChartKit/Plugins/
+/Component/ChartKit/Libraries/
+/Component/ChartKit/Project/DerivedData/
+/Component/ChartKit/Resources/en.lproj/syntaxEN.json
+/Component/ChartKit/userPreferences.*/
+/Component/ChartKit/Logs/
 # END 4D PLUGIN PIPELINE (managed)
 
 # Legacy 4D manuals (copyrighted): local reference only, never committed
 /references/
-
-# ChartKit component: build products and the plugin copied in to compile it
-/Component/ChartKit/Plugins/
-/Component/ChartKit/Libraries/
-/Component/ChartKit/Project/DerivedData/
-/Component/ChartKit/userPreferences.*/
-/Component/ChartKit/Resources/en.lproj/syntaxEN.json

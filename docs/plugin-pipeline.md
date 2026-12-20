@@ -100,6 +100,32 @@ project folder: 4D opens a `.4DZ` read-only, while it writes its DerivedData
 cache into a project folder, breaking the signature seal (and failing in a
 read-only install).
 
+An optional `components` field lists sorted, unique repository paths of 4D
+component projects, for example `["Component/ChartKit"]`: each holds
+`<path>/Project/<name>.4DProject`, and names are unique. Components ship
+compiled beside the plugin, at the payload root, as `<name>.4dbase`:
+`<name>.4DZ` (the project file, non-code sources, `DerivedData/CompiledCode` and
+the attribute files; no `.4dm`), `Libraries/lib4d-arm64.dylib`,
+`Resources/en.lproj/syntaxEN.json`, and the committed `Resources/` and
+`Documentation/` byte for byte against `HEAD`. In the macOS test job, after the
+4D integration test, `package.py compile-components` copies the built plugin
+into the component's `Plugins` folder (the compiler takes plugin commands from
+there), compiles it with that job's tool4d for `x86_64_generic` and
+`arm64_macOS_lib` through a temporary compiler project, requires success with
+no errors, removes the plugin copy, and packs `<build_dir>/components`. The
+Intel code runs on Intel Macs and on Windows, so one macOS build serves both;
+the Windows input carries no component. Staging checks the archive (project
+file present, compiled code present, no source code), the library (arm64), and
+the exact file set. `sign-package.sh` signs each library with Developer ID and
+the hardened runtime before the bundle, checks its signature like the bundle's,
+and the ZIP and DMG notarize it; the pre-sign comparison exempts the libraries
+as it does the plugin binary. Generation ignores what compiling writes into
+the component folder (`Plugins/`, `Libraries/`, `Project/DerivedData/`, the
+syntax file, `userPreferences.*/`, `Logs/`), so staging still sees a clean
+checkout. A compiled host loads only compiled components: this is the form to
+release, while a test project can load the source through `dependencies.json`
+and `environment4d.json` when opened interpreted.
+
 For an owned pipeline, `--update-managed` replaces only files whose current
 bytes still match `.github/plugin-pipeline-generated.json`; hand-edited or
 missing managed files fail instead of being overwritten. The separately

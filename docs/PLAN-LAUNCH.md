@@ -51,8 +51,12 @@ the extension block, legend, titles, values, scale, colours, fonts, 3D view), `S
 shared singletons `Type` and `Style`. `test_component` and the ORDA checks in `test_records` run
 them from source in tool4d; `test_component_compile` compiles them. Planned `Series`,
 `Category` and `Export` classes became collections in `Area.chart()` and `Area` functions.
-**Still to do:** the release packaging (compiled `.4DZ` per platform, signed, attached to the
-release beside the plugin), which extends the managed pipeline.
+**Packaging:** the pipeline's optional `components` field (see
+[plugin-pipeline.md](plugin-pipeline.md)) compiles `Component/ChartKit` in the macOS test job
+and ships `ChartKit.4dbase` beside `Chart.bundle` in the release ZIP and DMG, its Apple silicon
+library signed and notarized with the plugin. Checked locally: a compiled host loads the
+compiled component and the plugin in compiled mode. Not yet checked: the Intel code path
+(Intel Mac or Windows) and a real signed release.
 
 ## 2. A sample tutorial project
 
