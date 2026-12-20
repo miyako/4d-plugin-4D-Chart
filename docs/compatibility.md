@@ -71,7 +71,7 @@ Compatibility: **exact** (same semantics), **adapted** (works, with the document
 | 52 | `CT Area to picture (area; scope) → Picture` | `CT Area to picture(&L;&L):P` | yes | adapted | Returns PNG. The native document is embedded in a PNG text chunk so CT PICTURE TO AREA can restore it. |
 | 53 | `CT PICTURE TO AREA (area; picture)` | `CT PICTURE TO AREA(&L;&P)` | yes | adapted | Restores a document embedded by CT Area to picture; any other picture is placed as a picture object. |
 | 54 | `CT NEW DOCUMENT (area)` | `CT NEW DOCUMENT(&L)` | yes | exact | Reference page: [4D v11 documentation](https://4d.developpez.com/documentation/4DDocV11/CMU/CMU14503.HTM). |
-| 55 | `CT OPEN DOCUMENT (area; document; mode)` | `CT OPEN DOCUMENT(&L;&T;&L)` | no | adapted | Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 18). |
+| 55 | `CT OPEN DOCUMENT (area; document; mode)` | `CT OPEN DOCUMENT(&L;&T;&L)` | no | adapted | Reads the native format, or a PNG/SVG with an embedded document. Legacy binary documents are not supported (error 17, wrong file type; see docs/legacy-formats.md). |
 | 56 | `CT SAVE DOCUMENT (area; document; type; scope)` | `CT SAVE DOCUMENT(&L;&T;&T;&L)` | no | adapted | Writes the versioned native format (JSON). Types: "" or "4DCT" native, "PNG", "JPEG", "PDF", "SVG" export. |
 | 57 | `CT New offscreen area () → Longint` | `CT New offscreen area():L` | yes | exact |  |
 | 58 | `CT DELETE OFFSCREEN AREA (area)` | `CT DELETE OFFSCREEN AREA(&L)` | yes | exact |  |

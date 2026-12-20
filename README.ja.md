@@ -60,7 +60,8 @@ CT DELETE OFFSCREEN AREA($area)
 
 - カラー値（Longint）は `0x00RRGGBB` です。従来どおり `CT RGB to color` や `CT Index to color` を使えます。
 - ピクチャーは PICT ではなく PNG で、グラフのドキュメントを埋め込んでいます。
-- ドキュメントはバージョン付きの JSON 形式です。従来のバイナリ形式は開けません。
+- ドキュメントはバージョン付きの JSON 形式です。従来のバイナリ形式は開けません
+  （[理由と移行方法（英語）](docs/legacy-formats.md)）。
 - `CT PRINT` と `CT PRINT MERGE` は 4D のカレントプリンター（`SET CURRENT PRINTER`）で印刷し、
   指定があればシステムの印刷ダイアログを表示します。4D の印刷先がファイル
   （`SET PRINT OPTION(Destination option; 2; path)`）のときはダイアログなしでそのファイルに

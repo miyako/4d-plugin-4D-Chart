@@ -164,6 +164,31 @@ notes, and editor menu entries.
 Phases 2–5 each depend only on phase 1, and they touch mostly separate layout functions. Phase 6
 follows UI parity phase 3.
 
+### Proposed: 3D enhancements (not yet agreed)
+
+The 3D types (100–105) use an orthographic projection with rotation and elevation clamped to
+0–90°, fixed side and top shades, and one painter's sort of all faces by their average depth.
+
+1. **Correct depth order.** Sorting single faces by average depth draws some faces of neighbouring
+   columns in the wrong order at certain angles. Sort whole columns (back to front by series and
+   category, following the rotation), then each column's faces.
+2. **Full rotation.** Accept 0–360° (an extension of the legacy 0–90 range); place the walls on
+   the far sides and the axis labels on the near ones for the current angle.
+3. **Lighting.** Shade each face from its normal and a fixed light (Lambert), instead of fixed
+   factors, so sides darken and lighten as the chart turns. Keep the legacy look as the default.
+4. **Perspective.** An optional perspective projection with a mild field of view.
+5. **Surface charts.** Colour by value with the palette (32) or a colour scale, contour lines,
+   a floor projection, smoother surfaces by subdivision, and a colour-scale legend.
+6. **Column shapes.** Cylinder, cone and pyramid in addition to boxes.
+7. **Interactive rotation.** Drag (with a modifier) in the area to rotate and tilt, with a live
+   preview; the 3D View panel (UI parity phase 3) gets the same controls as numbers.
+8. **Details.** Value labels and tips on 3D columns; hairline seams between adjacent faces
+   removed; optional floor shadow and wall transparency.
+
+New settings would go in the extension block (elements 33 and up), like phases 2–3: none needs a
+new command. Suggested order: 1, 2 and 3 (correctness and the look most charts get), then 7, then
+5, then 4 and 6.
+
 ## Tests
 
 - **Layout:** for each option and type, geometry checks on the scene, as `axis_label_attributes`
