@@ -16,6 +16,19 @@ function walk(dir) {
   });
 }
 
+// Exact-case existence: macOS (and the macOS runner) ignore case, GitHub Pages does not.
+function existsExact(p) {
+  const rel = path.relative(dist, p);
+  if (rel.startsWith('..')) return fs.existsSync(p);
+  let dir = dist;
+  for (const part of rel.split(path.sep)) {
+    if (!part) continue;
+    if (!fs.existsSync(dir) || !fs.readdirSync(dir).includes(part)) return false;
+    dir = path.join(dir, part);
+  }
+  return true;
+}
+
 function target(fromFile, ref) {
   let u = ref.split('#')[0].split('?')[0];
   if (!u) return null;
@@ -28,8 +41,8 @@ function target(fromFile, ref) {
   } else {
     p = path.resolve(path.dirname(fromFile), u);
   }
-  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
-  return fs.existsSync(p) ? null : { missing: true, why: path.relative(dist, p) };
+  if (existsExact(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
+  return existsExact(p) ? null : { missing: true, why: path.relative(dist, p) };
 }
 
 const html = walk(dist).filter((f) => f.endsWith('.html'));

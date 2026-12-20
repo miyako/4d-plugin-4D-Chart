@@ -11,7 +11,7 @@ const shot = data.gallery.find((g) => g.name === 'editor-light');
   <Image src={heroArt} alt="" class="bg" widths={[960, 1600, 2400]} sizes="100vw" loading="eager" fetchpriority="high" />
   <div class="ct-inner grid">
     <div class="copy">
-      <span class="ct-eyebrow">4D Chart {data.version} · macOS and Windows</span>
+      <span class="ct-eyebrow">4D Chart{data.releaseVersion ? ` ${data.releaseVersion}` : ''} · macOS and Windows</span>
       <h1 id="hero-title">Charts for 4D,<br /> <span>rebuilt for today.</span></h1>
       <p class="sub">
         The classic 4D Chart command language, with all 115 <code>CT</code> commands, now drawn
@@ -19,7 +19,7 @@ const shot = data.gallery.find((g) => g.name === 'editor-light');
         ChartKit classes, and PNG, PDF and SVG export from preemptive processes.
       </p>
       <div class="ct-actions">
-        <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> Download v{data.version}</a>
+        <a class="ct-btn ct-btn-primary" href={data.release}><Icon name="download" /> {data.releaseVersion ? `Download v${data.releaseVersion}` : 'Download the latest release'}</a>
         <a class="ct-btn ct-btn-secondary on-dark" href={href('docs/')}><Icon name="book" /> Read the docs</a>
       </div>
       <ul class="badges" aria-label="Platforms">
