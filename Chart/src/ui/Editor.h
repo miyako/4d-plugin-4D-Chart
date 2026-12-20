@@ -3,6 +3,7 @@
 #pragma once
 
 #include "../core/Api.h"
+#include "../core/Scene.h"
 
 #include <cstdint>
 #include <memory>
@@ -91,6 +92,10 @@ public:
     int32_t language() const;
     // Height of the menu bar and tool rows above the document, points.
     double chromeHeight() const;
+    // Rulers (display item 9): a band along the top and left of the document, in points.
+    double rulerSize() const;
+    // The rulers, in view points: inches in English, centimetres in the other languages.
+    void buildRulers(Scene& scene) const;
 
 private:
     void drawChrome();
@@ -113,6 +118,7 @@ private:
     ImGuiContext* imgui_ = nullptr;
     double width_ = 100, height_ = 100, scale_ = 1;
     double scrollX_ = 0, scrollY_ = 0;
+    Point pointer_{-1, -1};  // the mouse in the view, for the rulers' marks
     bool dark_ = false, enterable_ = true, focused_ = false;
     int framesWanted_ = 2;
     int toolRows_ = 1;

@@ -41,7 +41,7 @@ of each dialog is derived from the attributes the language can set, and those ch
   and colour can differ within one text object; justification applies to the whole object.
   Today a text object has a single `TextStyle`. The renderer already splits text into font
   fallback runs (`drawTextRuns`, `wrapText`), which is the natural place for styled runs.
-- **Rulers.** Display item 9 / menu 17005. They're stored but never drawn.
+- **Rulers.** Display item 9 / menu 17005. Drawn since phase 5 (see Status).
 - **Native modal UI is risky inside 4D.** AppKit's page layout panel, run from a plugin command,
   threw and later crashed 4D. Use 4D's own dialogs (`Select document` 905, `ALERT` 41,
   `CONFIRM` 162, `PRINT SETTINGS`) through `PA_ExecuteCommandByID` wherever they fit.
@@ -101,6 +101,11 @@ of each dialog is derived from the attributes the language can set, and those ch
   alert and closes it with a given answer. `alert_click_test` (answers `click`) waits for a
   person instead: verified on macOS with real clicks. The clicked button is read from its
   variable (`chartAlertSave`, `chartAlertDontSave`); `PA_Dial4DGetLastObject` returns nothing here.
+- **Rulers: done.** A 16-point band along the top and left of the document when display item 9
+  is on, following the scroll, with the selection's extent shaded and the pointer marked. Units
+  are inches (eighths) in English and centimetres (halves) in the other languages, instead of
+  the points planned below: they read better and match the page setup. Not printed or exported.
+  Edit > Display (17001–17005) now toggles the display items from the area.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.
