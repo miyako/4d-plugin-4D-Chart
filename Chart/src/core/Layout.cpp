@@ -1654,6 +1654,81 @@ std::vector<std::string> wrapText(const std::string& utf8, double width, const T
     return lines;
 }
 
+std::vector<StyledLine> layoutStyledText(const std::string& text, const std::vector<StyleRun>& runs,
+                                         const TextStyle& base, double width, TextMeasurer& m) {
+    // The characters and the style of each.
+    std::vector<std::string> chars;
+    for (size_t i = 0; i < text.size();) {
+        size_t j = nextCodepoint(text, i);
+        chars.push_back(text.substr(i, j - i));
+        i = j;
+    }
+    std::vector<TextStyle> styles(chars.size(), base);
+    for (const auto& r : runs)
+        for (int32_t i = std::max(0, r.start); i < r.start + r.length && size_t(i) < chars.size(); ++i) styles[size_t(i)] = r.style;
+    // A line from characters [a, b): spans of one style each, their widths and the line height.
+    auto makeLine = [&](size_t a, size_t b, size_t next) {
+        StyledLine line;
+        line.start = int32_t(a);
+        line.length = int32_t(b - a);
+        line.next = int32_t(next);
+        for (size_t i = a; i < b;) {
+            size_t j = i;
+            StyledSpan span;
+            span.style = styles[i];
+            span.start = int32_t(i);
+            while (j < b && styles[j] == span.style) span.text += chars[j++];
+            span.length = int32_t(j - i);
+            span.width = m.width(span.text, span.style);
+            line.width += span.width;
+            line.height = std::max(line.height, m.lineHeight(span.style));
+            line.spans.push_back(std::move(span));
+            i = j;
+        }
+        if (line.spans.empty()) {
+            // An empty line is as tall as the text typed there would be.
+            const TextStyle& s = a > 0 && a - 1 < styles.size() ? styles[a - 1] : a < styles.size() ? styles[a] : base;
+            line.height = m.lineHeight(s);
+        }
+        return line;
+    };
+    auto measure = [&](size_t a, size_t b) {
+        double w = 0;
+        for (size_t i = a; i < b;) {
+            size_t j = i;
+            std::string piece;
+            while (j < b && styles[j] == styles[i]) piece += chars[j++];
+            w += m.width(piece, styles[i]);
+            i = j;
+        }
+        return w;
+    };
+    std::vector<StyledLine> lines;
+    size_t start = 0;
+    for (size_t i = 0; i <= chars.size(); ++i) {
+        bool end = i == chars.size();
+        if (!end && chars[i] != "\n" && chars[i] != "\r") continue;
+        // A paragraph [start, i), wrapped as wrapText does: at the last space, else anywhere.
+        size_t lineStart = start, lastBreak = SIZE_MAX;
+        for (size_t k = start; k < i; ++k) {
+            if (k > lineStart && measure(lineStart, k + 1) > width) {
+                if (lastBreak != SIZE_MAX && lastBreak > lineStart) {
+                    lines.push_back(makeLine(lineStart, lastBreak, lastBreak + 1));  // the space is dropped
+                    lineStart = lastBreak + 1;
+                } else {
+                    lines.push_back(makeLine(lineStart, k, k));
+                    lineStart = k;
+                }
+                lastBreak = SIZE_MAX;
+            }
+            if (chars[k] == " ") lastBreak = k;
+        }
+        lines.push_back(makeLine(lineStart, i, end ? i : i + 1));
+        start = i + 1;
+    }
+    return lines;
+}
+
 static Rect chartLayoutInternal(const Object& o, Scene& scene, TextMeasurer& m) {
     const ChartSpec& spec = *o.chart;
     ChartSpec c = spec;
@@ -1794,6 +1869,7 @@ void appendObject(const Object& o, Scene& scene, TextMeasurer& m, bool showValue
             t.rect = b;
             t.text = displayText(o, showValues);
             t.textStyle = o.text;
+            t.runs = displayRuns(o, showValues);
             t.hAlign = o.text.justification;
             t.object = o.id;
             scene.add(t);

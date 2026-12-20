@@ -126,6 +126,15 @@ private:
     bool keyDown(const InputEvent& e);
     void insertText(const std::string& utf8);
     bool caretInDocument(const Object& o, int32_t caret, double& x, double& y, double& lineHeight) const;
+    // The edited text laid out as drawn (display text, styled runs), and conversions between
+    // content and display indices (references show as their label or value).
+    std::vector<StyledLine> textLines(const Object& o) const;
+    int32_t toDisplay(const Object& o, int32_t contentIndex) const;
+    int32_t toContent(const Object& o, int32_t displayIndex) const;
+    double xInLine(const Object& o, const StyledLine& line, int32_t displayIndex) const;
+    int32_t caretAt(const Object& o, Point p) const;  // content index nearest to a document point
+    // Highlighted characters [first, last) of the edited text: one rectangle per line.
+    std::vector<Rect> highlightRects(const Object& o, int32_t first, int32_t last) const;
     int hitHandle(Point p) const;
 
     std::shared_ptr<api::Area> area_;
@@ -140,7 +149,8 @@ private:
     std::string buttonTitle_;
     bool buttonPressed_ = false;  // tool and chart buttons wrap onto this many rows
 
-    enum class Drag { None, Move, Resize, RubberBand, Create, Chrome } drag_ = Drag::None;
+    enum class Drag { None, Move, Resize, RubberBand, Create, Chrome, Text } drag_ = Drag::None;
+    int32_t textAnchor_ = 0;  // the fixed end of a selection in the edited text (content index)
     Point dragStart_, dragLast_;
     int handle_ = -1;
     Rect originalBounds_;

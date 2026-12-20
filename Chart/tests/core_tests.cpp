@@ -728,3 +728,106 @@ TEST(second_axis_and_combination) {
     CHECK(!mainLabels.empty());
     CHECK(std::stod(mainLabels.back()) < 100);  // the main axis covers 5+5 and 6+6 only
 }
+
+TEST(text_style_runs_follow_edits) {
+    Document d;
+    ObjectId id = 0;
+    CHECK(api::drawText(d, Rect{10, 10, 300, 100}, "Hello world", id) == 0);
+    Object& o = *d.find(id);
+    TextStyle bold = o.text;
+    bold.style = kStyleBold;
+    // Characters 6-10 ("world") bold: one run; plain characters need none.
+    auto styles = characterStyles(o, 11);
+    for (size_t i = 6; i < 11; ++i) styles[i] = bold;
+    setCharacterStyles(o, styles);
+    CHECK(o.runs.size() == 1 && o.runs[0].start == 6 && o.runs[0].length == 5);
+    // Typing inside the run extends it; typing before it shifts it.
+    o.content = "Hello woXrld";
+    editRuns(o, 8, 8, 1);
+    CHECK(o.runs.size() == 1 && o.runs[0].start == 6 && o.runs[0].length == 6);
+    o.content = "Hi, Hello woXrld";
+    editRuns(o, 0, 0, 4);
+    CHECK(o.runs[0].start == 10 && o.runs[0].length == 6);
+    // Text typed after a run takes its style; deleting across the boundary shortens it.
+    CHECK(styleAt(o, 16).style == kStyleBold && styleAt(o, 5).style == kStylePlain);
+    o.content = "Hi, Hello rld";  // "woX" deleted
+    editRuns(o, 10, 13, 0);
+    CHECK(o.runs[0].start == 10 && o.runs[0].length == 3);
+    // All characters back to the object's style: no runs.
+    setCharacterStyles(o, std::vector<TextStyle>(13, o.text));
+    CHECK(o.runs.empty());
+}
+
+TEST(text_style_runs_saved_and_undone) {
+    Document d;
+    ObjectId id = 0;
+    CHECK(api::drawText(d, Rect{10, 10, 300, 100}, "abcdef", id) == 0);
+    CHECK(api::setHighlight(d, id, 2, 4) == 0);
+    TextStyle red{-1, 24, kStyleItalic, makeColor(0xCC, 0, 0), -1};
+    d.checkpoint();
+    CHECK(api::setText(d, -3, red) == 0);  // scope -3: the highlighted characters
+    Object& o = *d.find(id);
+    CHECK(o.runs.size() == 1 && o.runs[0].start == 2 && o.runs[0].length == 2);
+    CHECK(o.runs[0].style.size == 24 && o.runs[0].style.style == kStyleItalic);
+    TextStyle got;
+    CHECK(api::getText(d, -3, got) == 0);
+    CHECK(got.size == 24 && got.color == makeColor(0xCC, 0, 0));
+    CHECK(api::getText(d, id, got) == 0 && got.size == o.text.size);  // the object's own style
+    // The native format keeps the runs.
+    Document copy;
+    CHECK(copy.deserialize(d.serialize()) == 0);
+    CHECK(copy.find(id)->runs == o.runs);
+    // Undo restores the plain text.
+    CHECK(d.undo());
+    CHECK(d.find(id)->runs.empty());
+    // Not editing: error 46.
+    d.editing = 0;
+    CHECK(api::setText(d, -3, red) == kErrNotEditing);
+}
+
+TEST(text_menus_style_the_highlighted_characters) {
+    api::Area area;
+    area.offscreen = false;
+    Document& d = area.doc;
+    ObjectId id = 0;
+    CHECK(api::drawText(d, Rect{10, 10, 300, 100}, "one two three", id) == 0);
+    CHECK(api::setHighlight(d, id, 4, 7) == 0);  // "two"
+    CHECK(api::doCommand(area, 9002) == 0);      // Bold
+    CHECK(api::doCommand(area, 8005) == 0);      // 18 points
+    Object& o = *d.find(id);
+    CHECK(o.runs.size() == 1 && o.runs[0].start == 4 && o.runs[0].length == 3);
+    CHECK(o.runs[0].style.style == kStyleBold && o.runs[0].style.size == 18);
+    CHECK(o.text.style == kStylePlain);
+    CHECK(api::doCommand(area, 9002) == 0);  // Bold again: off
+    CHECK(o.runs.size() == 1 && o.runs[0].style.style == kStylePlain);
+    // Select All while editing selects the characters; a size for the whole object reaches the runs.
+    CHECK(api::doCommand(area, 2009) == 0);
+    CHECK(d.highlightFirst == 0 && d.highlightLast == 13);
+    d.editing = 0;
+    d.select(id, 1);
+    CHECK(api::setText(d, 0, TextStyle{-1, 30, -1, -1, -1}) == 0);
+    CHECK(o.runs.empty() && o.text.size == 30);
+}
+
+TEST(styled_text_layout) {
+    EstimatingMeasurer m;
+    TextStyle base{0, 10, kStylePlain, kBlack, kJustLeft};
+    TextStyle big = base;
+    big.size = 30;
+    // One style: the same lines as wrapText.
+    std::string text = "alpha beta gamma delta epsilon";
+    auto plain = layoutStyledText(text, {}, base, 60, m);
+    auto wrapped = wrapText(text, 60, base, m);
+    CHECK(plain.size() == wrapped.size());
+    for (size_t i = 0; i < plain.size() && i < wrapped.size(); ++i) {
+        std::string joined;
+        for (const auto& span : plain[i].spans) joined += span.text;
+        CHECK(joined == wrapped[i]);
+    }
+    // A big run makes its line taller, and splits the line into spans.
+    auto lines = layoutStyledText("small BIG\nnext", {{6, 3, big}}, base, 500, m);
+    CHECK(lines.size() == 2);
+    CHECK(lines[0].spans.size() == 2 && lines[0].spans[1].text == "BIG");
+    CHECK(lines[0].height == m.lineHeight(big) && lines[1].height == m.lineHeight(base));
+    CHECK(lines[0].start == 0 && lines[0].length == 9 && lines[0].next == 10 && lines[1].start == 10);
+}

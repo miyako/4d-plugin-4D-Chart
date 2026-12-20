@@ -2,6 +2,7 @@
 
 #include "core/Api.h"
 #include "core/Strings.h"
+#include "render/SkiaRenderer.h"
 #include "ui/Editor.h"
 
 #include <algorithm>
@@ -415,6 +416,66 @@ TEST(grid_lines_follow_the_chart_axes) {
     CHECK(axes[2].majorGrid && !axes[1].majorGrid);
     CHECK(api::menuStatus(*area, 15002).checked);
     CHECK(api::doCommand(*area, 15003) == kErrItemDisabled);  // 3D only
+    api::Registry::shared().destroy(id);
+}
+
+TEST(styled_text_edits_in_the_area) {
+    int32_t id = api::Registry::shared().create(false);
+    auto area = api::Registry::shared().get(id);
+    Document& d = area->doc;
+    for (int item : {1, 2, 3}) d.settings.display[item] = 0;  // the document at the area's origin
+    ObjectId text = 0;
+    CHECK(api::drawText(d, Rect{20, 20, 380, 200}, "Hello world", text) == 0);
+    ui::Editor editor(area);
+    editor.setViewport(400, 300, 1);
+    auto plain = frame(editor);
+    // Double-click places the caret where clicked: before "world" (x ~ 20 + 2 + width("Hello ")).
+    double before = 22 + sharedMeasurer().width("Hello ", d.find(text)->text);
+    ui::InputEvent down{ui::InputEvent::Type::MouseDown};
+    down.x = before + 1;
+    down.y = 28;
+    down.clicks = 2;
+    editor.handle(down);
+    ui::InputEvent up{ui::InputEvent::Type::MouseUp};
+    up.x = down.x;
+    up.y = down.y;
+    editor.handle(up);
+    CHECK(d.editing == text && d.highlightFirst == 6 && d.highlightLast == 6);
+    // Shift+End selects "world"; the Text menu makes it 36-point bold.
+    ui::InputEvent end{ui::InputEvent::Type::Key};
+    end.key = ui::Key::End;
+    end.modifiers = ui::kShift;
+    editor.handle(end);
+    CHECK(d.highlightFirst == 6 && d.highlightLast == 11);
+    auto highlighted = frame(editor);
+    CHECK(highlighted != plain);  // the selection is drawn
+    CHECK(api::doCommand(*area, 9002) == 0 && api::doCommand(*area, 8007) == 0);
+    const Object& o = *d.find(text);
+    CHECK(o.runs.size() == 1 && o.runs[0].style.size == 36);
+    // The caret at the end stands on the tall line; typed text continues the run.
+    Rect caret;
+    CHECK(editor.caretRect(caret));
+    CHECK(caret.height() >= 36);
+    ui::InputEvent right{ui::InputEvent::Type::Key};
+    right.key = ui::Key::End;
+    editor.handle(right);
+    editor.commitText("!");
+    CHECK(d.find(text)->content == "Hello world!" && d.find(text)->runs[0].length == 6);
+    // Drawn: the big bold run makes the first line taller than in plain text.
+    d.editing = 0;
+    d.highlightFirst = d.highlightLast = kUndefined;
+    api::select(d, 0, 0);
+    auto styled = frame(editor);
+    auto inkRows = [&](const std::vector<uint8_t>& px) {
+        int rows = 0;
+        for (int y = 20; y < 120; ++y) {
+            bool ink = false;
+            for (int x = 22; x < 380 && !ink; ++x) ink = px[(size_t(y) * 400 + x) * 4] < 0x80;
+            rows += ink;
+        }
+        return rows;
+    };
+    CHECK(inkRows(styled) > inkRows(plain) + 10);
     api::Registry::shared().destroy(id);
 }
 

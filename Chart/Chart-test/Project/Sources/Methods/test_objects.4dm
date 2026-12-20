@@ -76,6 +76,21 @@ CT GET HIGHLIGHT($area; $first; $last)
 ASSERT($first=0)
 ASSERT($last=5)
 
+// Per-character styles: scope -3 is the highlighted characters
+CT SET HIGHLIGHT($area; $text; 1; 3)
+CT SET TEXT ATTRIBUTES($area; -3; -1; 30; 2; CT Index to color(9); -1)
+ASSERT(CT Error=0)
+CT GET TEXT ATTRIBUTES($area; -3; $fontID; $size; $style; $color; $just)
+ASSERT($size=30)
+ASSERT($style=2)
+ASSERT($color=CT Index to color(9))
+ASSERT($just=1)  // the object's justification
+CT GET TEXT ATTRIBUTES($area; $text; $fontID; $size; $style; $color; $just)
+ASSERT($size=18)  // the object's own style is unchanged
+CT SET HIGHLIGHT($area; $text; 0; 1)
+CT GET TEXT ATTRIBUTES($area; -3; $fontID; $size; $style; $color; $just)
+ASSERT($size=18)
+
 // Multiple objects
 ARRAY LONGINT($ids; 2)
 ARRAY INTEGER($patterns; 2)
