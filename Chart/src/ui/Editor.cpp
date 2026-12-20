@@ -291,11 +291,13 @@ bool Editor::handle(const InputEvent& e) {
                     if (!o.bounds.normalized().contains(p)) continue;
                     int32_t pt = 0, ps = 0, category = -1;
                     if (hitTestChart(o, p, sharedMeasurer(), pt, ps, &category) && pt == kPartSeries) {
-                        int32_t s = ps / 100 - 1;
+                        // Series parts are series x 100; a pie's slices are categories x 100.
+                        int32_t n = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
+                        const auto& names = o.chart->type == kPie ? data.categories : data.series;
                         // With the category (3D charts) the tip shows the value too.
-                        if (s >= 0 && s < data.seriesCount())
-                            tip_ = category >= 0 ? chartTipText(*o.chart, s, category) : data.series[size_t(s)];
+                        if (n >= 0 && n < int32_t(names.size()))
+                            tip_ = category >= 0 && o.chart->type != kPie ? chartTipText(*o.chart, n, category) : names[size_t(n)];
                         tipAt_ = {e.x, e.y};
                     }
                     break;

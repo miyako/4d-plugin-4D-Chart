@@ -139,7 +139,7 @@
  "l.reverseOrder": "Reverse order",
  "l.show": "Show the legend",
  "l.vertical": "Series in a column",
- "loc.0": "Offset from the plot",
+ "loc.0": "Offset from the chart's corner",
  "loc.1": "Top left",
  "loc.2": "Bottom left",
  "loc.3": "Top right",

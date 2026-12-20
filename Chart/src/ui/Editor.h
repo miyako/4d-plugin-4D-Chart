@@ -55,6 +55,8 @@ public:
     // True while the editor needs more frames (ImGui animations, pending input).
     bool wantsFrames() const;
     bool hasFocus() const { return focused_; }
+    // The hover tip shown over a chart (Tips panel), empty when none.
+    const std::string& tip() const { return tip_; }
 
     // Menu commands chosen in the chrome are queued for the host (CT ON MENU support).
     std::vector<int32_t> takeMenuCommands();
