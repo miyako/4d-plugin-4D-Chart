@@ -94,7 +94,11 @@ marks them `-text` so autocrlf checkouts never convert them. A 4D component
 opened by the integration test gets a `Project/DerivedData` cache written into
 the test bundle: staging leaves such caches out, and committing one fails. Use
 this for 4D forms a plugin opens with `PA_OpenDialog` (an internal component),
-never for code or libraries, which stay in the single binary.
+never for code or libraries, which stay in the single binary. Ship such a
+component as an interpreted `<name>.4dbase/Contents/<name>.4DZ`, not as a
+project folder: 4D opens a `.4DZ` read-only, while it writes its DerivedData
+cache into a project folder, breaking the signature seal (and failing in a
+read-only install).
 
 For an owned pipeline, `--update-managed` replaces only files whose current
 bytes still match `.github/plugin-pipeline-generated.json`; hand-edited or
