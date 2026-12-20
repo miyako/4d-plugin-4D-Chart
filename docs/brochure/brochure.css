@@ -138,7 +138,8 @@ figcaption { font-size: 7.4pt; color: var(--muted); margin-top: 1.2mm; line-heig
 
 /* Editor */
 .editor-main { display: grid; grid-template-columns: 1fr 62mm; gap: 6mm; margin-top: 5mm; }
-.editor-main ul.ticks li { margin-bottom: 1.1mm; font-size: 8.9pt; }
+.editor-main ul.ticks li { margin-bottom: 0.9mm; font-size: 8.5pt; line-height: 1.38; }
+.editor-main > div > p { font-size: 9pt; }
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 5mm; }
 .crop { position: relative; overflow: hidden; border-radius: 2mm; border: 0.3mm solid var(--line); background: #f3f3f3; }
 .crop img { position: absolute; display: block; }
@@ -181,3 +182,12 @@ table.classes td:first-child { width: 30mm; font-family: var(--mono); font-size:
   margin-top: 8mm; padding: 3mm 4mm; border-radius: 2.4mm; font-size: 7.4pt; color: #B5C1D6;
   background: rgba(20, 31, 56, 0.88);
 }
+
+/* Japanese edition: Japanese faces first, no letter-spacing on headings, a little more leading. */
+html:lang(ja) body { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans CJK JP", "Helvetica Neue", sans-serif; line-height: 1.6; }
+html:lang(ja) h1, html:lang(ja) h2, html:lang(ja) h3, html:lang(ja) h4 { letter-spacing: 0; }
+html:lang(ja) .eyebrow, html:lang(ja) .cover .kicker { letter-spacing: 0.08em; }
+
+/* Panel crops differ in size by language: fit them in a fixed band. */
+.panels .shot { height: 58mm; display: flex; align-items: flex-start; justify-content: center; background: #fff; }
+.panels .shot img { width: auto; max-width: 100%; max-height: 100%; }

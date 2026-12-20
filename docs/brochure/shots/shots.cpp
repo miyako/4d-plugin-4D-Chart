@@ -2,10 +2,12 @@
 // (the CT command semantics), the Skia renderer and exporter, and the Dear ImGui editor.
 // Nothing here is drawn by hand: each image is a chart document or an editor frame.
 //
-//   brochure_shots <output folder>
+//   brochure_shots <output folder> [en|ja|fr|de|es]
 //
-// Writes gallery-*.png (charts exported as the plugin exports them, at 3x), editor-*.png
-// (frames of the interactive area at 2x).
+// Writes, for one language (default en): gallery-*.png (charts exported as the plugin exports
+// them, at 3x, with titles and data labels in that language), editor-*.png (frames of the
+// interactive area at 2x, its interface in that language) and panel-*.png (an open panel,
+// cropped to the panel).
 #include "core/Api.h"
 #include "core/Color.h"
 #include "core/Scene.h"
@@ -13,7 +15,9 @@
 #include "render/SkiaRenderer.h"
 #include "ui/Editor.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -23,6 +27,108 @@ using namespace ct;
 namespace {
 
 std::string outDir;
+
+// ------------------------------------------------------------------------------------------
+// The sample data's words, per language. Numbers are the same in every edition.
+
+struct Words {
+    const char* code;
+    int32_t language;  // i18n code of the editor's interface
+    const char* comboTitle;
+    std::vector<std::string> months, comboSeries;
+    const char* lineTitle;
+    const char* week;  // prefix of W1, W2...
+    std::vector<std::string> lineSeries;
+    const char* donutTitle;
+    std::vector<std::string> regions4;
+    const char* areaTitle;
+    const char* quarter;
+    std::vector<std::string> areaSeries;
+    const char* scatterTitle;
+    std::vector<std::string> scatterSeries;
+    const char* polarTitle;
+    std::vector<std::string> polarCategories, polarSeries;
+    const char* column3D;
+    const char* surface3D;
+    const char* area3D;
+    const char* spike3D;
+    std::vector<std::string> regions5;
+    const char* editorTitle;
+    const char* note;
+    const char* noteFirst;   // highlighted parts of the note
+    const char* noteSecond;
+    std::vector<std::string> tables;  // Sales, Customers
+    std::vector<std::string> salesFields, customerFields;
+};
+
+const std::vector<Words> kWords = {
+    {"en", i18n::kEnglish, "Revenue by channel, with margin",
+     {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"},
+     {"Online", "Stores", "Margin %"},
+     "Weekly active users, with trend", "W", {"Desktop", "Mobile"},
+     "Revenue by region", {"Americas", "Europe", "Asia Pacific", "Other"},
+     "Storage used (TB)", "Q", {"Archive", "Live"},
+     "Response time by load", {"Server A", "Server B"},
+     "Product scores", {"Speed", "Quality", "Support", "Price", "Features", "Docs"}, {"Team A", "Team B"},
+     "3D column", "3D surface", "3D area", "3D spike",
+     {"North", "South", "East", "West", "Central"},
+     "Sales 2026", "Online sales grew 119% this year; stores 80%.", "119%", "80%",
+     {"Sales", "Customers"}, {"Region", "Month", "Amount", "Units"}, {"Name", "City"}},
+    {"ja", i18n::kJapanese, "チャネル別の売上と利益率",
+     {"1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"},
+     {"オンライン", "店舗", "利益率 %"},
+     "週間アクティブユーザーと傾向線", "W", {"デスクトップ", "モバイル"},
+     "地域別の売上", {"南北アメリカ", "ヨーロッパ", "アジア太平洋", "その他"},
+     "使用ストレージ (TB)", "Q", {"アーカイブ", "稼働中"},
+     "負荷と応答時間", {"サーバー A", "サーバー B"},
+     "製品の評価", {"速度", "品質", "サポート", "価格", "機能", "文書"}, {"チーム A", "チーム B"},
+     "3D 縦棒", "3D 曲面", "3D 面", "3D スパイク",
+     {"北部", "南部", "東部", "西部", "中部"},
+     "売上 2026", "今年のオンライン売上は 119% 増、店舗は 80% 増。", "119%", "80%",
+     {"売上", "顧客"}, {"地域", "月", "金額", "数量"}, {"氏名", "都市"}},
+    {"fr", i18n::kFrench, "Chiffre d'affaires par canal, avec marge",
+     {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."},
+     {"En ligne", "Magasins", "Marge %"},
+     "Utilisateurs actifs par semaine, avec tendance", "S", {"Ordinateur", "Mobile"},
+     "Chiffre d'affaires par région", {"Amériques", "Europe", "Asie-Pacifique", "Autres"},
+     "Stockage utilisé (To)", "T", {"Archives", "Actif"},
+     "Temps de réponse selon la charge", {"Serveur A", "Serveur B"},
+     "Notes des produits", {"Vitesse", "Qualité", "Support", "Prix", "Fonctions", "Docs"}, {"Équipe A", "Équipe B"},
+     "Barres 3D", "Surface 3D", "Aires 3D", "Pointes 3D",
+     {"Nord", "Sud", "Est", "Ouest", "Centre"},
+     "Ventes 2026", "Les ventes en ligne ont progressé de 119 % cette année, les magasins de 80 %.",
+     "119 %", "80 %",
+     {"Ventes", "Clients"}, {"Région", "Mois", "Montant", "Unités"}, {"Nom", "Ville"}},
+    {"de", i18n::kGerman, "Umsatz nach Kanal, mit Marge",
+     {"Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"},
+     {"Online", "Filialen", "Marge %"},
+     "Wöchentlich aktive Nutzer, mit Trend", "KW", {"Desktop", "Mobil"},
+     "Umsatz nach Region", {"Amerika", "Europa", "Asien-Pazifik", "Sonstige"},
+     "Belegter Speicher (TB)", "Q", {"Archiv", "Aktiv"},
+     "Antwortzeit nach Last", {"Server A", "Server B"},
+     "Produktbewertung", {"Tempo", "Qualität", "Support", "Preis", "Funktionen", "Doku"}, {"Team A", "Team B"},
+     "3D-Säulen", "3D-Oberfläche", "3D-Fläche", "3D-Spitzen",
+     {"Nord", "Süd", "Ost", "West", "Mitte"},
+     "Umsatz 2026", "Online-Umsatz in diesem Jahr +119 %, Filialen +80 %.", "+119 %", "+80 %",
+     {"Umsatz", "Kunden"}, {"Region", "Monat", "Betrag", "Stück"}, {"Name", "Ort"}},
+    {"es", i18n::kSpanish, "Ingresos por canal, con margen",
+     {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"},
+     {"En línea", "Tiendas", "Margen %"},
+     "Usuarios activos por semana, con tendencia", "S", {"Escritorio", "Móvil"},
+     "Ingresos por región", {"América", "Europa", "Asia-Pacífico", "Otros"},
+     "Almacenamiento usado (TB)", "T", {"Archivo", "Activo"},
+     "Tiempo de respuesta según la carga", {"Servidor A", "Servidor B"},
+     "Puntuaciones del producto", {"Velocidad", "Calidad", "Soporte", "Precio", "Funciones", "Docs"},
+     {"Equipo A", "Equipo B"},
+     "Columnas 3D", "Superficie 3D", "Áreas 3D", "Picos 3D",
+     {"Norte", "Sur", "Este", "Oeste", "Centro"},
+     "Ventas 2026", "Las ventas en línea crecieron un 119 % este año; las tiendas, un 80 %.", "119 %", "80 %",
+     {"Ventas", "Clientes"}, {"Región", "Mes", "Importe", "Unidades"}, {"Nombre", "Ciudad"}},
+};
+
+const Words* W = &kWords[0];
+
+// ------------------------------------------------------------------------------------------
 
 // The brochure palette, applied as CT SET CHART FILL ATTRIBUTES would.
 const Color kNavy = makeColor(0x1B, 0x2A, 0x4A);
@@ -42,6 +148,14 @@ void write(const std::string& name, const std::vector<uint8_t>& bytes) {
 }
 
 int32_t font(const char* name) { return FontTable::shared().number(name); }
+
+// Characters (code points) before a byte offset of UTF-8 text: style runs count characters.
+int32_t characters(const std::string& s, size_t bytes) {
+    int32_t n = 0;
+    for (size_t i = 0; i < bytes && i < s.size(); ++i)
+        if ((uint8_t(s[i]) & 0xC0) != 0x80) ++n;
+    return n;
+}
 
 ChartSpec& makeChart(Document& doc, int32_t type, const ChartData& data, Rect bounds, ObjectId* id = nullptr) {
     ObjectId chart = 0;
@@ -95,8 +209,8 @@ void exportPNG(const Document& doc, const std::string& name, double scale = 3.0)
 
 ChartData salesData() {
     ChartData d;
-    d.categories = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    d.series = {"Online", "Stores", "Margin %"};
+    d.categories = W->months;
+    d.series = W->comboSeries;
     d.values = {42, 48, 51, 55, 61, 58, 66, 70, 68, 74, 81, 92,
                 35, 33, 38, 40, 39, 44, 46, 43, 47, 50, 55, 63,
                 18, 19, 21, 22, 24, 23, 25, 27, 26, 28, 30, 31};
@@ -109,10 +223,10 @@ ChartData salesData() {
 void galleryCombo() {
     Document doc;
     doc.settings.width = 640, doc.settings.height = 380;
-    title(doc, {24, 14, 600, 40}, "Revenue by channel, with margin");
+    title(doc, {24, 14, 600, 40}, W->comboTitle);
     ChartSpec& c = makeChart(doc, kColumn, salesData(), {16, 44, 624, 368});
     setOption(c, 28, 4);           // rounded columns
-    setOption(c, 30, 0b100);       // Margin % on the second values axis
+    setOption(c, 30, 0b100);       // the third series on the second values axis
     setOption(c, 31, 0b100);       // ... drawn as a line over the bars
     setOption(c, 23, 1);           // smooth line
     setOption(c, 24, 2);           // circle markers
@@ -129,10 +243,10 @@ void galleryCombo() {
 void galleryLine() {
     Document doc;
     doc.settings.width = 480, doc.settings.height = 340;
-    title(doc, {20, 12, 460, 36}, "Weekly active users, with trend");
+    title(doc, {20, 12, 460, 36}, W->lineTitle);
     ChartData d;
-    for (int i = 1; i <= 16; ++i) d.categories.push_back("W" + std::to_string(i));
-    d.series = {"Desktop", "Mobile"};
+    for (int i = 1; i <= 16; ++i) d.categories.push_back(W->week + std::to_string(i));
+    d.series = W->lineSeries;
     d.values = {12, 14, 13, 17, 16, 19, 18, 22, 21, 24, 23, 27, 26, 28, 31, 30,
                 6, 7, 9, 8, 11, 12, 14, 13, 16, 18, 17, 20, 22, 21, 24, 27};
     ChartSpec& c = makeChart(doc, kLine, d, {12, 40, 468, 330});
@@ -149,9 +263,9 @@ void galleryLine() {
 void galleryDonut() {
     Document doc;
     doc.settings.width = 480, doc.settings.height = 340;
-    title(doc, {20, 12, 460, 36}, "Revenue by region");
+    title(doc, {20, 12, 460, 36}, W->donutTitle);
     ChartData d;
-    d.categories = {"Americas", "Europe", "Asia Pacific", "Other"};
+    d.categories = W->regions4;
     d.series = {"2026"};
     d.values = {46, 14, 31, 9};
     ChartSpec& c = makeChart(doc, kPie, d, {12, 40, 468, 330});
@@ -166,7 +280,7 @@ void gallery3D(int32_t type, const std::string& name, const std::string& heading
     doc.settings.width = 480, doc.settings.height = 340;
     title(doc, {20, 12, 460, 36}, heading);
     ChartData d;
-    d.categories = {"North", "South", "East", "West", "Central"};
+    d.categories = W->regions5;
     d.series = {"2024", "2025", "2026"};
     d.values = {12, 20, 15, 26, 18, 16, 24, 19, 30, 22, 21, 29, 24, 35, 27};
     ChartSpec& c = makeChart(doc, type, d, {8, 40, 472, 336});
@@ -180,22 +294,22 @@ void gallery3D(int32_t type, const std::string& name, const std::string& heading
 void galleryPolar() {
     Document doc;
     doc.settings.width = 480, doc.settings.height = 340;
-    title(doc, {20, 12, 460, 36}, "Product scores");
+    title(doc, {20, 12, 460, 36}, W->polarTitle);
     ChartData d;
-    d.categories = {"Speed", "Quality", "Support", "Price", "Features", "Docs"};
-    d.series = {"Team A", "Team B"};
+    d.categories = W->polarCategories;
+    d.series = W->polarSeries;
     d.values = {8, 7, 9, 6, 8, 7, 6, 9, 7, 8, 6, 9};
-    ChartSpec& c = makeChart(doc, kPolar, d, {12, 40, 468, 330});
+    makeChart(doc, kPolar, d, {12, 40, 468, 330});
     exportPNG(doc, "gallery-polar.png");
 }
 
 void galleryArea() {
     Document doc;
     doc.settings.width = 480, doc.settings.height = 340;
-    title(doc, {20, 12, 460, 36}, "Storage used (TB)");
+    title(doc, {20, 12, 460, 36}, W->areaTitle);
     ChartData d;
-    d.categories = {"Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8"};
-    d.series = {"Archive", "Live"};
+    for (int i = 1; i <= 8; ++i) d.categories.push_back(W->quarter + std::to_string(i));
+    d.series = W->areaSeries;
     d.values = {8, 10, 13, 15, 19, 22, 27, 31, 4, 5, 7, 6, 9, 11, 10, 13};
     ChartSpec& c = makeChart(doc, kArea, d, {12, 40, 468, 330});
     setOption(c, 23, 1);
@@ -208,10 +322,10 @@ void galleryArea() {
 void galleryScatter() {
     Document doc;
     doc.settings.width = 480, doc.settings.height = 340;
-    title(doc, {20, 12, 460, 36}, "Response time by load");
+    title(doc, {20, 12, 460, 36}, W->scatterTitle);
     ChartData d;
     d.categories = {"10", "20", "30", "40", "50", "60", "70", "80", "90", "100"};
-    d.series = {"Server A", "Server B"};
+    d.series = W->scatterSeries;
     d.values = {12, 14, 15, 19, 22, 27, 31, 38, 45, 55, 10, 11, 13, 14, 16, 18, 21, 23, 27, 30};
     ChartSpec& c = makeChart(doc, kScatter, d, {12, 40, 468, 330});
     setOption(c, 24, 2);
@@ -228,132 +342,163 @@ struct Frame {
     std::shared_ptr<api::Area> area;
 };
 
-Frame newArea() {
+Frame newArea(int32_t language) {
     int32_t id = api::Registry::shared().create(false);
-    return {id, api::Registry::shared().get(id)};
+    auto area = api::Registry::shared().get(id);
+    area->doc.settings.areaProperties[i18n::kLanguageProperty] = language;
+    return {id, area};
 }
 
-void shoot(ui::Editor& editor, double w, double h, const std::string& name, bool dark = false) {
-    const double scale = 2;
-    editor.setViewport(w, h, scale);
+constexpr double kViewW = 720, kViewH = 560, kScale = 2;
+constexpr int kPixW = int(kViewW * kScale), kPixH = int(kViewH * kScale);
+
+std::vector<uint8_t> frame(ui::Editor& editor, bool dark = false) {
+    editor.setViewport(kViewW, kViewH, kScale);
     editor.setDarkMode(dark);
-    int pw = int(w * scale), ph = int(h * scale);
-    std::vector<uint8_t> pixels(size_t(pw) * ph * 4);
-    for (int i = 0; i < 4; ++i) editor.render(pixels.data(), pw, ph, size_t(pw) * 4);
+    std::vector<uint8_t> pixels(size_t(kPixW) * kPixH * 4);
+    for (int i = 0; i < 4; ++i) editor.render(pixels.data(), kPixW, kPixH, size_t(kPixW) * 4);
+    return pixels;
+}
+
+void savePixels(const std::vector<uint8_t>& pixels, int x, int y, int w, int h, const std::string& name) {
     std::vector<uint8_t> png;
-    encodePNG(pixels.data(), pw, ph, size_t(pw) * 4, png);
+    encodePNG(pixels.data() + (size_t(y) * kPixW + x) * 4, w, h, size_t(kPixW) * 4, png);
     write(name, png);
 }
 
-// A document like the ones a user builds in the area: a chart, a title and a note.
-ObjectId editorDocument(Document& d, int32_t type = kColumn) {
+// An open panel dims the rest of the area: the panel is where the frame is not the dimmed
+// frame without it. Saves the panel with a margin.
+void savePanel(const std::vector<uint8_t>& base, const std::vector<uint8_t>& open, const std::string& name) {
+    int l = kPixW, t = kPixH, r = -1, b = -1;
+    for (int y = 0; y < kPixH; ++y)
+        for (int x = 0; x < kPixW; ++x) {
+            const uint8_t* p = &base[(size_t(y) * kPixW + x) * 4];
+            const uint8_t* q = &open[(size_t(y) * kPixW + x) * 4];
+            int diff = 0;
+            for (int c = 0; c < 3; ++c) diff = std::max(diff, std::abs(int(p[c]) * 244 / 255 - int(q[c])));
+            if (diff > 6) l = std::min(l, x), t = std::min(t, y), r = std::max(r, x), b = std::max(b, y);
+        }
+    if (r < 0) {
+        std::fprintf(stderr, "%s: no panel found\n", name.c_str());
+        return;
+    }
+    const int m = 2;
+    l = std::max(0, l - m), t = std::max(0, t - m), r = std::min(kPixW - 1, r + m), b = std::min(kPixH - 1, b + m);
+    savePixels(open, l, t, r - l + 1, b - t + 1, name);
+}
+
+// A document like the ones a user builds in the area: a chart and a title.
+ObjectId editorDocument(Document& d) {
     d.settings.width = 900, d.settings.height = 700;
     ChartData data = salesData();
     data.series.resize(2);
     data.values.resize(24);
     ObjectId chart = 0;
-    ChartSpec& c = makeChart(d, type, data, {40, 70, 600, 420}, &chart);
+    ChartSpec& c = makeChart(d, kColumn, data, {40, 70, 600, 420}, &chart);
     setOption(c, 28, 3);
     c.series[0].fill.pattern = kPatternGradientVertical;
     c.series[1].fill.pattern = kPatternGradientVertical;
     c.axes[2].majorGrid = true;
-    title(d, {40, 24, 600, 56}, "Sales 2026", 20);
+    title(d, {40, 24, 600, 56}, W->editorTitle, 20);
     return chart;
 }
 
-void editorMain(bool dark) {
-    Frame f = newArea();
+void editorMain() {
+    Frame f = newArea(W->language);
     Document& d = f.area->doc;
     ObjectId chart = editorDocument(d);
     d.settings.display[9] = 1;  // rulers
     // A note with per-character styles.
     ObjectId note = 0;
-    api::drawText(d, {40, 440, 600, 500}, "Online sales grew 119% this year; stores 80%.", note);
+    std::string text = W->note;
+    api::drawText(d, {40, 440, 600, 500}, text, note);
     Object* n = d.find(note);
-    n->text = {font("Helvetica"), 13, kStylePlain, kInk, kJustLeft};
-    StyleRun a{18, 4, {font("Helvetica"), 13, kStyleBold, kBlue, kJustLeft}};
-    StyleRun b{41, 3, {font("Helvetica"), 13, kStyleBold, kTeal, kJustLeft}};
-    n->runs = {a, b};
+    TextStyle plain{font("Helvetica"), 13, kStylePlain, kInk, kJustLeft};
+    n->text = plain;
+    auto run = [&](const char* part, Color color) {
+        size_t at = text.find(part);
+        StyleRun s;
+        s.start = characters(text, at);
+        s.length = characters(part, std::string(part).size());
+        s.style = {font("Helvetica"), 13, kStyleBold, color, kJustLeft};
+        return s;
+    };
+    n->runs = {run(W->noteFirst, kBlue), run(W->noteSecond, kTeal)};
     api::select(d, chart, 1);
     ui::Editor editor(f.area);
-    shoot(editor, 720, 560, dark ? "editor-dark.png" : "editor-main.png", dark);
+    std::vector<uint8_t> light = frame(editor);
+    savePixels(light, 0, 0, kPixW, kPixH, "editor-main.png");
+    std::vector<uint8_t> dark = frame(editor, true);
+    savePixels(dark, 0, 0, kPixW, 250, "editor-dark.png");  // the menu bar, tools and rulers
     api::Registry::shared().destroy(f.id);
 }
 
-void editorPanel(int32_t command, const std::string& name, int32_t type = kColumn, int32_t language = 0) {
-    Frame f = newArea();
+void editorPanel(int32_t command, const std::string& name, int32_t language) {
+    Frame f = newArea(language);
     Document& d = f.area->doc;
-    if (language) d.settings.areaProperties[i18n::kLanguageProperty] = language;
-    ObjectId chart = editorDocument(d, type);
+    ObjectId chart = editorDocument(d);
     api::select(d, chart, 1);
     ui::Editor editor(f.area);
-    editor.setViewport(720, 560, 2);
-    if (command && !editor.openPanel(command)) std::fprintf(stderr, "panel %d unavailable\n", command);
-    shoot(editor, 720, 560, name);
-    if (command) editor.closePanel(false);
+    std::vector<uint8_t> base = frame(editor);
+    if (!editor.openPanel(command)) std::fprintf(stderr, "panel %d unavailable\n", command);
+    savePanel(base, frame(editor), name);
+    editor.closePanel(false);
     api::Registry::shared().destroy(f.id);
 }
 
 void editorDatabase(int32_t command, const std::string& name) {
-    api::setStructure({{1, "Sales", {{1, "Region", 0}, {2, "Month", 0}, {3, "Amount", 1}, {4, "Units", 9}}},
-                       {2, "Customers", {{1, "Name", 0}, {2, "City", 0}}}});
-    Frame f = newArea();
+    api::setStructure({{1, W->tables[0], {{1, W->salesFields[0], 0}, {2, W->salesFields[1], 0},
+                                          {3, W->salesFields[2], 1}, {4, W->salesFields[3], 9}}},
+                       {2, W->tables[1], {{1, W->customerFields[0], 0}, {2, W->customerFields[1], 0}}}});
+    Frame f = newArea(W->language);
     Document& d = f.area->doc;
     editorDocument(d);
     ui::Editor editor(f.area);
-    editor.setViewport(720, 560, 2);
+    std::vector<uint8_t> base = frame(editor);
     if (!editor.openPanel(command)) std::fprintf(stderr, "panel %d unavailable\n", command);
     if (command == 4002) {
         editor.panel().chartType = kColumn;
         editor.panel().categoryField = 2;
         editor.panel().valuesFields = {3};
     }
-    shoot(editor, 720, 560, name);
+    savePanel(base, frame(editor), name);
     editor.closePanel(false);
     api::Registry::shared().destroy(f.id);
     api::setStructure({});
-}
-
-void listPanels() {
-    Frame f = newArea();
-    ObjectId chart = editorDocument(f.area->doc);
-    api::select(f.area->doc, chart, 1);
-    for (int32_t c : {2011, 4007, 4009, 4010, 4012, 4017, 14001, 14002, 14003, 16001, 16002, 16003, 24006, 1010, 4002, 6001}) {
-        auto m = api::menuStatus(*f.area, c);
-        std::printf("%d %s %s\n", c, m.available ? "on " : "off", m.name.c_str());
-    }
-    api::Registry::shared().destroy(f.id);
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: brochure_shots <output folder> | --list\n");
+        std::fprintf(stderr, "usage: brochure_shots <output folder> [en|ja|fr|de|es]\n");
         return 2;
     }
-    if (std::string(argv[1]) == "--list") {
-        listPanels();
-        return 0;
-    }
     outDir = argv[1];
+    if (argc > 2) {
+        auto it = std::find_if(kWords.begin(), kWords.end(), [&](const Words& w) { return argv[2] == std::string(w.code); });
+        if (it == kWords.end()) {
+            std::fprintf(stderr, "unknown language %s\n", argv[2]);
+            return 2;
+        }
+        W = &*it;
+    }
     galleryCombo();
     galleryLine();
     galleryDonut();
     galleryArea();
     galleryScatter();
     galleryPolar();
-    gallery3D(k3DColumn, "gallery-3d-column.png", "3D column");
-    gallery3D(k3DSurface, "gallery-3d-surface.png", "3D surface");
-    gallery3D(k3DArea, "gallery-3d-area.png", "3D area");
-    gallery3D(k3DSpike, "gallery-3d-spike.png", "3D spike");
-    editorMain(false);
-    editorMain(true);
-    editorPanel(0, "editor-base.png");
-    editorPanel(4010, "editor-options.png");
-    editorPanel(4007, "editor-legends.png");
-    editorPanel(4010, "editor-options-ja.png", kColumn, i18n::kJapanese);
-    editorDatabase(4002, "editor-newchart.png");
-    editorDatabase(1010, "editor-printmerge.png");
+    gallery3D(k3DColumn, "gallery-3d-column.png", W->column3D);
+    gallery3D(k3DSurface, "gallery-3d-surface.png", W->surface3D);
+    gallery3D(k3DArea, "gallery-3d-area.png", W->area3D);
+    gallery3D(k3DSpike, "gallery-3d-spike.png", W->spike3D);
+    editorMain();
+    // The Options panel in this edition's language, and in a second one: Japanese in the
+    // English edition, English in the others.
+    editorPanel(4010, "panel-options.png", W->language);
+    editorPanel(4010, "panel-options-alt.png", W->language == i18n::kEnglish ? i18n::kJapanese : i18n::kEnglish);
+    editorDatabase(4002, "panel-newchart.png");
+    editorDatabase(1010, "panel-printmerge.png");
     return 0;
 }

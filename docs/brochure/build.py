@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Builds the 4D Chart brochure: docs/brochure/4D-Chart-brochure.pdf (A4).
+"""Builds the 4D Chart brochure, A4, in five editions: docs/brochure/4D-Chart-brochure.pdf
+(English) and 4D-Chart-brochure.<ja|fr|de|es>.pdf.
 
-  python3 docs/brochure/build.py                 # the PDF, from the committed images
+  python3 docs/brochure/build.py                 # the PDFs, from the committed images
+  python3 docs/brochure/build.py --lang ja       # one edition
   python3 docs/brochure/build.py --shots         # first re-render the product images
-  python3 docs/brochure/build.py --preview       # also write page PNGs to .build/preview
+  python3 docs/brochure/build.py --preview       # also write page PNGs to .build/preview/<lang>
+
+Each edition is template.html with its {{key}} placeholders filled from strings/<lang>.json.
 
 --shots configures and builds shots/ (a small program linked against the plugin's chart core,
-Skia renderer and Dear ImGui editor) in .build/shots, and runs it to write images/product.
+Skia renderer and Dear ImGui editor) in .build/shots, and runs it to write
+images/product/<lang> for each edition.
 It needs the repository's submodules and CMake; --skia-archives reuses already downloaded
 skia-pack archives (for example Chart/build/_deps/skia-archives).
 
@@ -14,6 +19,8 @@ The PDF is printed by headless Chrome or Chromium (--chrome, or $CHROME, or the 
 install locations). --preview needs pdftoppm (Poppler).
 """
 import argparse
+import html
+import json
 import os
 import platform
 import re
@@ -25,7 +32,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / ".build"
 PRODUCT = HERE / "images" / "product"
-PDF = HERE / "4D-Chart-brochure.pdf"
+LANGS = ["en", "ja", "fr", "de", "es"]
+
+
+def pdf_path(lang):
+    return HERE / ("4D-Chart-brochure.pdf" if lang == "en" else f"4D-Chart-brochure.{lang}.pdf")
 
 CHROME_CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -49,7 +60,7 @@ def find_chrome(explicit):
     sys.exit("Chrome or Chromium not found: pass --chrome or set CHROME")
 
 
-def shots(skia_archives):
+def shots(skia_archives, langs):
     out = BUILD / "shots"
     configure = ["cmake", "-S", str(HERE / "shots"), "-B", str(out), "-DCMAKE_BUILD_TYPE=Release"]
     if platform.system() == "Darwin":
@@ -61,37 +72,56 @@ def shots(skia_archives):
                     "--parallel"], check=True)
     exe = next(p for p in [out / "brochure_shots", out / "Release" / "brochure_shots.exe",
                            out / "brochure_shots.exe"] if p.exists())
-    if PRODUCT.exists():
-        shutil.rmtree(PRODUCT)
-    PRODUCT.mkdir(parents=True)
-    subprocess.run([str(exe), str(PRODUCT)], check=True)
+    for lang in langs:
+        folder = PRODUCT / lang
+        if folder.exists():
+            shutil.rmtree(folder)
+        folder.mkdir(parents=True)
+        subprocess.run([str(exe), str(folder), lang], check=True, stdout=subprocess.DEVNULL)
 
 
-def pdf(chrome):
+def render(lang):
+    """template.html with the edition's strings, as a page in .build that loads from this folder."""
+    strings = json.loads((HERE / "strings" / f"{lang}.json").read_text(encoding="utf-8"))
+    strings["lang"] = lang
+    template = (HERE / "template.html").read_text(encoding="utf-8")
+    missing = sorted(set(re.findall(r"{{(\w+)}}", template)) - set(strings))
+    if missing:
+        sys.exit(f"strings/{lang}.json lacks {', '.join(missing)}")
+    page = re.sub(r"{{(\w+)}}", lambda m: strings[m.group(1)], template)
+    page = page.replace("<head>", f'<head>\n<base href="{html.escape(HERE.as_uri())}/">', 1)
+    out = BUILD / f"brochure.{lang}.html"
+    out.write_text(page, encoding="utf-8")
+    return out
+
+
+def pdf(chrome, lang):
     BUILD.mkdir(exist_ok=True)
-    tmp = BUILD / "brochure.pdf"
+    page = render(lang)
+    tmp = BUILD / f"brochure.{lang}.pdf"
     tmp.unlink(missing_ok=True)
     subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                     f"--user-data-dir={BUILD / 'chrome-profile'}", "--allow-file-access-from-files",
                     "--no-pdf-header-footer", "--virtual-time-budget=10000", "--run-all-compositor-stages-before-draw",
-                    f"--print-to-pdf={tmp}", (HERE / "index.html").as_uri()],
+                    f"--print-to-pdf={tmp}", page.as_uri()],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not tmp.exists() or tmp.stat().st_size < 10000:
-        sys.exit("Chrome wrote no PDF")
-    shutil.move(str(tmp), PDF)
-    print(f"{PDF.relative_to(HERE.parent.parent)}: {pages(PDF)} pages, {PDF.stat().st_size // 1024} KB")
+        sys.exit(f"Chrome wrote no PDF for {lang}")
+    target = pdf_path(lang)
+    shutil.move(str(tmp), target)
+    print(f"{target.relative_to(HERE.parent.parent)}: {pages(target)} pages, {target.stat().st_size // 1024} KB")
 
 
 def pages(path):
     return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", path.read_bytes()))
 
 
-def preview():
-    folder = BUILD / "preview"
+def preview(lang):
+    folder = BUILD / "preview" / lang
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
-    subprocess.run(["pdftoppm", "-r", "110", "-png", str(PDF), str(folder / "page")], check=True)
+    subprocess.run(["pdftoppm", "-r", "110", "-png", str(pdf_path(lang)), str(folder / "page")], check=True)
     print(f"previews in {folder}")
 
 
@@ -100,13 +130,17 @@ def main():
     parser.add_argument("--shots", action="store_true", help="re-render the product images first")
     parser.add_argument("--skia-archives", help="folder of pre-downloaded skia-pack archives")
     parser.add_argument("--chrome", help="Chrome or Chromium executable")
-    parser.add_argument("--preview", action="store_true", help="write page PNGs to .build/preview")
+    parser.add_argument("--preview", action="store_true", help="write page PNGs to .build/preview/<lang>")
+    parser.add_argument("--lang", choices=LANGS, action="append", help="an edition (default: all)")
     args = parser.parse_args()
-    if args.shots or not PRODUCT.exists():
-        shots(args.skia_archives)
-    pdf(find_chrome(args.chrome))
-    if args.preview:
-        preview()
+    langs = args.lang or LANGS
+    if args.shots or any(not (PRODUCT / lang).exists() for lang in langs):
+        shots(args.skia_archives, langs)
+    chrome = find_chrome(args.chrome)
+    for lang in langs:
+        pdf(chrome, lang)
+        if args.preview:
+            preview(lang)
 
 
 if __name__ == "__main__":

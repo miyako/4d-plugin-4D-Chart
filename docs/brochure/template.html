@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{doc_title}}</title>
+<link rel="stylesheet" href="brochure.css">
+</head>
+<body>
+<!-- The brochure's pages. build.py fills each placeholder from strings/<lang>.json ("lang" is the
+     edition's code) and prints each edition to a PDF. -->
+
+<!-- 1. Cover ------------------------------------------------------------------------------ -->
+<section class="page cover">
+  <img src="images/art/cover.jpg" alt="">
+  <div class="top">
+    <div class="kicker">{{cover_kicker}}</div>
+    <h1>4D Chart<span>.</span></h1>
+    <div class="tag">{{cover_tag}}</div>
+  </div>
+  <div class="bottom">
+    <div class="pills">
+      <span class="pill">{{pill_mac}}</span>
+      <span class="pill">Windows x64</span>
+      <span class="pill">{{pill_signed}}</span>
+      <span class="pill">{{pill_mit}}</span>
+    </div>
+    <div class="version"><b>v0.1.0</b>{{cover_release}}</div>
+  </div>
+</section>
+
+<!-- 2. Overview --------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner" style="height: 74mm">
+      <img src="images/art/developer.jpg" alt="" style="object-position: 50% 40%">
+      <div class="over">
+        <div class="eyebrow">{{ov_eyebrow}}</div>
+        <h2>{{ov_title}}</h2>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-top: 6mm">{{ov_lead}}</p>
+
+    <div class="stats">
+      <div class="stat"><b>115</b><span>{{stat_commands}}</span></div>
+      <div class="stat"><b>14</b><span>{{stat_types}}</span></div>
+      <div class="stat"><b>4</b><span>{{stat_formats}}</span></div>
+      <div class="stat"><b>2</b><span>{{stat_platforms}}</span></div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><h4><i></i>{{card_types_h}}</h4><p>{{card_types}}</p></div>
+      <div class="card"><h4><i style="background: var(--teal)"></i>{{card_editor_h}}</h4><p>{{card_editor}}</p></div>
+      <div class="card"><h4><i style="background: var(--amber)"></i>{{card_db_h}}</h4><p>{{card_db}}</p></div>
+      <div class="card"><h4><i style="background: var(--coral)"></i>{{card_export_h}}</h4><p>{{card_export}}</p></div>
+      <div class="card"><h4><i style="background: var(--navy)"></i>{{card_compat_h}}</h4><p>{{card_compat}}</p></div>
+      <div class="card"><h4><i style="background: var(--blue)"></i>{{card_kit_h}}</h4><p>{{card_kit}}</p></div>
+      <div class="card"><h4><i style="background: var(--teal)"></i>{{card_signed_h}}</h4><p>{{card_signed}}</p></div>
+      <div class="card"><h4><i style="background: var(--amber)"></i>{{card_lang_h}}</h4><p>{{card_lang}}</p></div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>2</span></div>
+</section>
+
+<!-- 3. Gallery ---------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="eyebrow">{{gal_eyebrow}}</div>
+    <h2>{{gal_title}}</h2>
+
+    <div class="gallery-top">
+      <figure>
+        <div class="shot shadow" style="padding: 1.5mm"><img src="images/product/{{lang}}/gallery-combo.png" alt=""></div>
+        <figcaption>{{gal_combo}}</figcaption>
+      </figure>
+      <div class="types">
+        <h4>2D</h4>
+        <p>{{gal_2d}}</p>
+        <h4>3D</h4>
+        <p>{{gal_3d}}</p>
+        <h4>{{gal_style_h}}</h4>
+        <p>{{gal_style}}</p>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-line.png" alt=""></div><figcaption>{{cap_line}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-donut.png" alt=""></div><figcaption>{{cap_donut}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-area.png" alt=""></div><figcaption>{{cap_area}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-scatter.png" alt=""></div><figcaption>{{cap_scatter}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-polar.png" alt=""></div><figcaption>{{cap_polar}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-3d-column.png" alt=""></div><figcaption>{{cap_3dcolumn}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-3d-area.png" alt=""></div><figcaption>{{cap_3darea}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-3d-surface.png" alt=""></div><figcaption>{{cap_3dsurface}}</figcaption></figure>
+      <figure><div class="shot"><img src="images/product/{{lang}}/gallery-3d-spike.png" alt=""></div><figcaption>{{cap_3dspike}}</figcaption></figure>
+    </div>
+
+    <div class="extensions">
+      <h4>{{ext_h}}</h4>
+      <div>{{ext}}</div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · {{folio_gallery}}</span><span>3</span></div>
+</section>
+
+<!-- 4. Editor ----------------------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="eyebrow">{{ed_eyebrow}}</div>
+    <h2>{{ed_title}}</h2>
+
+    <div class="editor-main">
+      <figure>
+        <div class="shot shadow"><img src="images/product/{{lang}}/editor-main.png" alt=""></div>
+        <figcaption>{{ed_main_cap}}</figcaption>
+      </figure>
+      <div>
+        <p>{{ed_intro}}</p>
+        <ul class="ticks">{{ed_list}}</ul>
+      </div>
+    </div>
+
+    <div class="panels">
+      <figure>
+        <div class="shot shadow"><img src="images/product/{{lang}}/panel-options.png" alt=""></div>
+        <figcaption>{{ed_options_cap}}</figcaption>
+      </figure>
+      <figure>
+        <div class="shot shadow"><img src="images/product/{{lang}}/panel-options-alt.png" alt=""></div>
+        <figcaption>{{ed_alt_cap}}</figcaption>
+      </figure>
+    </div>
+    <figure style="margin-top: 4.5mm">
+      <div class="shot shadow"><img src="images/product/{{lang}}/editor-dark.png" alt=""></div>
+      <figcaption>{{ed_dark_cap}}</figcaption>
+    </figure>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · {{folio_editor}}</span><span>4</span></div>
+</section>
+
+<!-- 5. Data, print and export ------------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner strong" style="height: 52mm">
+      <img src="images/art/export.jpg" alt="" style="object-position: 50% 50%">
+      <div class="over">
+        <div class="eyebrow">{{data_eyebrow}}</div>
+        <h2>{{data_title}}</h2>
+      </div>
+    </div>
+
+    <div class="two" style="margin-top: 6mm">
+      <div>
+        <h3>{{db_h}}</h3>
+        <p>{{db}}</p>
+        <figure>
+          <div class="shot shadow"><img src="images/product/{{lang}}/panel-newchart.png" alt=""></div>
+          <figcaption>{{db_cap}}</figcaption>
+        </figure>
+        <h3 style="margin-top: 5mm">{{pm_h}}</h3>
+        <p>{{pm}}</p>
+        <figure>
+          <div class="shot shadow"><img src="images/product/{{lang}}/panel-printmerge.png" alt=""></div>
+          <figcaption>{{pm_cap}}</figcaption>
+        </figure>
+      </div>
+      <div>
+        <h3>{{exp_h}}</h3>
+        <div class="formats">
+          <div class="format"><b>PNG</b><span>{{fmt_png}}</span></div>
+          <div class="format"><b>JPEG</b><span>{{fmt_jpeg}}</span></div>
+          <div class="format"><b>PDF</b><span>{{fmt_pdf}}</span></div>
+          <div class="format"><b>SVG</b><span>{{fmt_svg}}</span></div>
+        </div>
+        <p>{{exp}}</p>
+        <h3 style="margin-top: 4mm">{{off_h}}</h3>
+        <p>{{off}}</p>
+<pre class="code"><span class="k">var</span> $area; $chart : <span class="k">Integer</span>
+<span class="k">ARRAY TEXT</span>($categories; 2)
+<span class="k">ARRAY TEXT</span>($series; 3)
+<span class="k">ARRAY REAL</span>($values; 6)  <span class="c">// {{code_seriesmajor}}</span>
+<span class="c">// {{code_fill}}</span>
+
+$area:=<span class="k">CT New offscreen area</span>
+$chart:=<span class="k">CT Chart arrays</span>($area; 2; 1; \
+  $categories; $series; $values)
+<span class="k">CT SET TITLE ATTRIBUTES</span>($area; $chart; \
+  2; 2; 3; <span class="s">"{{code_title}}"</span>)
+<span class="k">CT SAVE DOCUMENT</span>($area; \
+  <span class="k">System folder</span>(Desktop)+<span class="s">"students.pdf"</span>; \
+  <span class="s">"PDF"</span>; -1)
+<span class="k">CT DELETE OFFSCREEN AREA</span>($area)</pre>
+        <p class="muted" style="margin-top: 2mm; font-size: 7.6pt">{{code_readme}}</p>
+        <h3 style="margin-top: 3mm">{{tpl_h}}</h3>
+        <p>{{tpl}}</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>5</span></div>
+</section>
+
+<!-- 6. Compatibility and ChartKit --------------------------------------------------------- -->
+<section class="page">
+  <div class="inner">
+    <div class="banner" style="height: 42mm">
+      <img src="images/art/continuity.jpg" alt="" style="object-position: 50% 55%">
+      <div class="over">
+        <div class="eyebrow">{{compat_eyebrow}}</div>
+        <h2>{{compat_title}}</h2>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <h3>{{same_h}}</h3>
+        <ul class="ticks">{{same_list}}</ul>
+      </div>
+      <div class="box">
+        <h4>{{changed_h}}</h4>
+        <p>{{changed}}</p>
+      </div>
+    </div>
+
+    <div class="banner" style="height: 42mm; margin-top: 7mm">
+      <img src="images/art/modules.jpg" alt="" style="object-position: 50% 50%">
+      <div class="over">
+        <div class="eyebrow">{{kit_eyebrow}}</div>
+        <h2>{{kit_title}}</h2>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <p>{{kit}}</p>
+<pre class="code"><span class="k">var</span> $area : <span class="k">cs.Chart.Area</span>
+$area:=<span class="k">cs.Chart.Area.new</span>()
+$area.chartFromEntities(<span class="s">"column"</span>; \
+  <span class="k">ds</span>.Sales.all(); <span class="s">"region"</span>; <span class="s">"amount"</span>) \
+  .options({palette: <span class="s">"colorblind"</span>; \
+    cornerRadius: 6}) \
+  .legend(<span class="k">True</span>; <span class="s">"bottom"</span>) \
+  .title(<span class="s">"values"</span>; <span class="s">"Sales"</span>)
+$area.save(<span class="k">File</span>(<span class="s">"/RESOURCES/sales.png"</span>))
+<span class="k">If</span> (<span class="k">Not</span>($area.ok))
+  <span class="c">// $area.errors: [{code; message; command}]</span>
+<span class="k">End if</span>
+$area.close()</pre>
+        <p class="muted" style="margin-top: 2mm; font-size: 7.6pt">{{kit_readme}}</p>
+      </div>
+      <div>
+        <table class="classes">
+          <tr><td>cs.Chart.Area</td><td>{{cls_area}}</td></tr>
+          <tr><td>cs.Chart.Chart</td><td>{{cls_chart}}</td></tr>
+          <tr><td>cs.Chart.Shape</td><td>{{cls_shape}}</td></tr>
+          <tr><td>cs.Chart.Type</td><td>{{cls_type}}</td></tr>
+          <tr><td>cs.Chart.Style</td><td>{{cls_style}}</td></tr>
+        </table>
+        <p style="margin-top: 3mm">{{kit_ship}}</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0</span><span>6</span></div>
+</section>
+
+<!-- 7. Platforms, requirements and download ------------------------------------------------ -->
+<section class="page back">
+  <img class="bg" src="images/art/back.jpg" alt="">
+  <div class="inner">
+    <div class="banner" style="height: 60mm">
+      <img src="images/art/cross-platform.jpg" alt="" style="object-position: 50% 45%">
+    </div>
+
+    <div class="eyebrow" style="margin-top: 7mm">{{plat_eyebrow}}</div>
+    <h2>{{plat_title}}</h2>
+
+    <div class="split" style="margin-top: 5mm">
+      <div>
+        <ul class="ticks">{{plat_list}}</ul>
+      </div>
+      <div class="box">
+        <h4>{{req_h}}</h4>
+        <p>{{req}}</p>
+        <p style="margin: 0">{{req_win}}</p>
+      </div>
+    </div>
+
+    <div class="split" style="margin-top: 7mm">
+      <div>
+        <h3>{{dl_h}}</h3>
+        <p>{{dl}}</p>
+        <p class="url"><a href="https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0">github.com/miyako/4d-plugin-4D-Chart<br>/releases/tag/v0.1.0</a></p>
+      </div>
+      <div>
+        <h3>{{src_h}}</h3>
+        <p>{{src}}</p>
+        <p class="url"><a href="https://github.com/miyako/4d-plugin-4D-Chart">github.com/miyako/4d-plugin-4D-Chart</a></p>
+      </div>
+    </div>
+
+    <p class="fine">{{fine}}</p>
+  </div>
+  <div class="folio"><span><b>4D Chart</b> · v0.1.0 · {{folio_date}}</span><span>7</span></div>
+</section>
+
+</body>
+</html>
