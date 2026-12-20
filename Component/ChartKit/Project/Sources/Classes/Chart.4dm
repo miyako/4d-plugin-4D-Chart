@@ -29,7 +29,8 @@ Function type($type : Variant) : cs.Chart
 //   ("straight", "smooth", "step"), markers ("default", "none", "circle", "square", "diamond",
 //   "triangle"), trend ("none", "linear", "average"), averagePeriod (2-100), donutHole (0-90),
 //   cornerRadius (0-20), leaderLines (Boolean), secondAxis and asLines (collections of series
-//   numbers, from 1). Any element by number: {element21: 1}.
+//   numbers, from 1), lighting (Boolean; 3D faces shaded by their angle to a light). Any element
+//   by number: {element21: 1}.
 Function options($options : Object) : cs.Chart
 	var $name : Text
 	var $element; $type; $i; $mask : Integer
@@ -89,6 +90,9 @@ Function options($options : Object) : cs.Chart
 					End for each
 					$value:=$mask
 				End if
+			: ($name="lighting")
+				$element:=33
+				$value:=Bool($value) ? 1 : 0
 			: ($name="palette")
 				$element:=32
 				$value:=(Value type($value)=Is text) ? (["default"; "classic"; "colorblind"; "greys"; "pastel"].indexOf($value)) : $value
@@ -162,8 +166,13 @@ Function font($part : Text; $font : Text; $size : Integer; $style : Variant; $co
 	End for
 	return This
 
-// The view of a 3D chart, in degrees (0-90).
+// The view of a 3D chart, in degrees: any rotation (taken modulo 360, so -30 is 330) and an
+// elevation of 0-90.
 Function view($rotation : Real; $elevation : Real) : cs.Chart
+	$rotation:=$rotation-(360*Int($rotation/360))
+	If ($rotation<0)
+		$rotation:=$rotation+360
+	End if
 	CT SET 3D VIEW(This.area.ref; This.id; $rotation; $elevation)
 	This.area._check("CT SET 3D VIEW")
 	return This
