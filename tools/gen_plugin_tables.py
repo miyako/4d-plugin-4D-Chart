@@ -55,6 +55,8 @@ ADAPTED = {
     "CT SET ENTERABLE": "Areas are never shown as a button.",
     "CT SET REFNUM": "An object ID that does not exist reports error 12 (invalid object ID); the reference says the command then does nothing.",
     "CT SET LABEL ATTRIBUTES": "Staggered (4) and Wrap around (5) apply to labels along a horizontal axis; elsewhere they draw as Normal. 3D charts use the frequency but always place labels on their default side.",
+    "CT SET CHART OPTIONS": "Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette. Out-of-range extension values set error 52.",
+    "CT GET CHART OPTIONS": "Returns the legacy length, or 40 elements when the extension block (21-40, docs/chart-extensions.md) is set.",
     "CT GET PROPERTIES": "Values are stored and returned; alerts are not shown.",
     "CT SET PROPERTIES": "Values are stored; alerts are not shown.",
     "CT GET AREA PROPERTY": "Client/server template properties are stored only. Extension: property 100 is the interface language (0 follows 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish).",

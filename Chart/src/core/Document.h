@@ -232,8 +232,19 @@ struct ChartSpec {
     std::map<int64_t, std::vector<uint8_t>> partPictures;  // (partType << 32 | specifics) -> image
 
     int32_t option(size_t element, int32_t fallback) const;
-    void setOptions(const std::vector<int32_t>& codes);
+    // CT SET CHART OPTIONS: elements 1 to the type's legacy count, then the extension block
+    // (elements 21-40, the same meaning for every type; docs/chart-extensions.md). Returns 52
+    // (nothing changed) when an extension value is out of range.
+    int32_t setOptions(const std::vector<int32_t>& codes);
+    // CT GET CHART OPTIONS: the legacy elements, plus the extension block when any of it is set.
+    std::vector<int32_t> optionsForGet() const;
+    // CT SET CHART TYPE: the new type's legacy defaults; the extension block is kept.
+    void resetOptions(int32_t newType);
     static std::vector<int32_t> defaultOptions(int32_t type);
+    static constexpr size_t kExtensionFirst = 21, kExtensionLast = 40;
+    static constexpr size_t kOptionPalette = 32;  // default series colours (0-4)
+    static constexpr int32_t kPaletteCount = 5;
+    static Color paletteColor(int32_t palette, size_t index);
     void ensureSeriesStyles();
 };
 

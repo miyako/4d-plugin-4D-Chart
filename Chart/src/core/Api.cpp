@@ -666,7 +666,7 @@ int32_t changeChartType(Document& doc, ObjectId id, int32_t type) {
     if (int32_t err = chartObject(doc, id, o)) return err;
     if (!isValidChartType(type)) return kErrChartType;
     o->chart->type = type;
-    o->chart->options = ChartSpec::defaultOptions(type);
+    o->chart->resetOptions(type);
     o->chart->ensureSeriesStyles();
     doc.touch();
     return kOK;
