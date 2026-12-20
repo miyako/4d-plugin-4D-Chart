@@ -52,6 +52,7 @@ bool validExtension(size_t element, int32_t value) {
     auto in = [&](int32_t lo, int32_t hi) { return value >= lo && value <= hi; };
     switch (element) {
         case 21: return in(0, 1);                     // logarithmic values axis
+        case 22: return in(0, 1);                     // logarithmic second values axis
         case 23: return in(0, 2);                     // line shape
         case 24: return in(0, 5);                     // point markers
         case 25: return in(0, 2);                     // trend line
@@ -59,6 +60,7 @@ bool validExtension(size_t element, int32_t value) {
         case 27: return in(0, 90);                    // donut hole, percent of the radius
         case 28: return in(0, 20);                    // column corner radius, points
         case 29: return in(0, 1);                     // pie leader lines
+        case 30: case 31: return value >= 0;          // series bit masks (series 1-31)
         case ChartSpec::kOptionPalette: return in(0, ChartSpec::kPaletteCount - 1);
         default: return true;                         // not yet used: stored as given
     }
@@ -585,7 +587,9 @@ Value chartJ(const ChartSpec& c) {
     src.set("groupCategory", num(c.source.groupCategory)); src.set("groupSeries", num(c.source.groupSeries));
     o.set("source", src);
     Value axes = Value::array();
-    for (const auto& a : c.axes) axes.push(axisJ(a));
+    for (size_t i = 0; i < 3; ++i) axes.push(axisJ(c.axes[i]));
+    // The second values axis is saved only once changed, so other charts save as before.
+    if (axisJ(c.axes[3]).dump() != axisJ(ChartSpec::secondAxisDefaults()).dump()) axes.push(axisJ(c.axes[3]));
     o.set("axes", axes);
     Value l = Value::object();
     l.set("display", num(c.legend.display)); l.set("orientation", num(c.legend.orientation));
@@ -652,6 +656,7 @@ void chartF(const Value& o, ChartSpec& c) {
     c.source.valuesField = src["valuesField"].asInt(); c.source.valuesFields = intsF(src["valuesFields"]);
     c.source.groupCategory = src["groupCategory"].asInt(); c.source.groupSeries = src["groupSeries"].asInt();
     for (size_t i = 0; i < 3; ++i) c.axes[i] = axisF(o["axes"][i]);
+    c.axes[3] = o["axes"].size() > 3 ? axisF(o["axes"][3]) : ChartSpec::secondAxisDefaults();
     const Value& l = o["legend"];
     if (l.isObject()) {
         c.legend.display = l["display"].asInt(1); c.legend.orientation = l["orientation"].asInt(1);

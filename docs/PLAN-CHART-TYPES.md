@@ -24,6 +24,9 @@ Sources:
 - **Phase 2: done.** Options 21 and 23–29, parts 10 and 13, and gradient patterns 100–103.
   Leader lines (part 13) share one style per chart rather than one per category.
 
+- **Phase 3: done.** Option 22, axis code 3 across the axis, label, title and grid commands,
+  options 30 (series on the second axis) and 31 (combination column and line charts).
+
 ## What the legacy API already has
 
 Not new, and must keep working:

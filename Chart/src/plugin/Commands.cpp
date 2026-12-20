@@ -1171,7 +1171,7 @@ void CT_SET_VALUE_ATTRIBUTES(P p) {
 void CT_SHOW_GRID_LINES(P p) {
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3), grid = argL(p, 4);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         if (grid < 0 || grid > 1) return int32_t(kErrGrid);
         (grid ? o.chart->axes[size_t(axis)].majorGrid : o.chart->axes[size_t(axis)].minorGrid) = argL(p, 5) != 0;
         return int32_t(kOK);
@@ -1184,7 +1184,7 @@ void CT_GET_AXIS_ATTRIBUTES(P p) {
     double location = U;
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         a = o.chart->axes[size_t(axis)];
         minor = a.minorTick, major = a.majorTick, location = a.location, reverse = a.reverse;
         return int32_t(kOK);
@@ -1198,7 +1198,7 @@ void CT_GET_AXIS_ATTRIBUTES(P p) {
 void CT_SET_AXIS_ATTRIBUTES(P p) {
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         auto& a = o.chart->axes[size_t(axis)];
         if (argL(p, 4) != -1) a.minorTick = argL(p, 4);
         if (argL(p, 5) != -1) a.majorTick = argL(p, 5);
@@ -1214,10 +1214,10 @@ void CT_GET_LABEL_ATTRIBUTES(P p) {
     std::string format;
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         const auto& a = o.chart->axes[size_t(axis)];
         position = a.labelPosition, orientation = a.labelOrientation, format = a.labelFormat;
-        frequency = axis == 2 ? int32_t(U) : a.labelFrequency;
+        frequency = axis >= 2 ? int32_t(U) : a.labelFrequency;  // values axes have none
         return int32_t(kOK);
     });
     outL(p, 4, position);
@@ -1233,12 +1233,12 @@ void CT_SET_LABEL_ATTRIBUTES(P p) {
     int32_t frequency = argL(p, 7);
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         auto& a = o.chart->axes[size_t(axis)];
         if (argL(p, 4) != -1) a.labelPosition = argL(p, 4);
         if (argL(p, 5) != -1) a.labelOrientation = argL(p, 5);
         a.labelFormat = format;
-        if (axis != 2) a.labelFrequency = frequency == -1 ? -1 : std::clamp(frequency == 0 ? 1 : frequency, 1, 255);
+        if (axis < 2) a.labelFrequency = frequency == -1 ? -1 : std::clamp(frequency == 0 ? 1 : frequency, 1, 255);
         return int32_t(kOK);
     });
 }
@@ -1248,7 +1248,7 @@ void CT_GET_TITLE_ATTRIBUTES(P p) {
     std::string title;
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         const auto& a = o.chart->axes[size_t(axis)];
         position = a.titlePosition, orientation = a.titleOrientation, title = a.title;
         return int32_t(kOK);
@@ -1262,7 +1262,7 @@ void CT_SET_TITLE_ATTRIBUTES(P p) {
     std::string title = argT(p, 6);
     onChart(p, [&](Document&, Object& o) {
         int32_t axis = argL(p, 3);
-        if (axis < 0 || axis > 2) return int32_t(kErrAxis);
+        if (axis < 0 || axis > 3) return int32_t(kErrAxis);
         auto& a = o.chart->axes[size_t(axis)];
         if (argL(p, 4) != -1) a.titlePosition = argL(p, 4);
         if (argL(p, 5) != -1) a.titleOrientation = argL(p, 5);
