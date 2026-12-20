@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+
+import json
+import os
+from pathlib import Path
+import sys
+import zipfile
+root = Path(os.environ["FIXTURE_ROOT"])
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+action = args[0] if args else ""
+with (root / "tool-log").open("a") as log:
+    log.write(name + " " + action + "\n")
+failure = os.environ.get("FAIL_AT")
+if failure == name + ":" + action:
+    raise SystemExit(9)
+if name == "git":
+    if args[:2] == ["rev-parse", "HEAD"]:
+        print("a" * 40)
+    elif action == "ls-tree":
+        sys.stdout.write("160000 commit " + "b" * 40 + "\t4D-Plugin-SDK\0")
+    elif action == "-C" and "rev-parse" in args:
+        print("b" * 40)
+    elif action == "status":
+        pass
+    elif action == "show":
+        if args[-1].endswith(":.github/plugin-pipeline.json"):
+            sys.stdout.buffer.write((root / ".github/plugin-pipeline.json").read_bytes())
+        else:
+            sys.stdout.buffer.write(b"1.2.3\n" if args[-1].endswith(":VERSION") else b"plugin license\n")
+    elif action == "-C" and "show" in args:
+        sys.stdout.buffer.write(b"SDK license\n")
+    else:
+        raise SystemExit("Unexpected git command")
+elif name == "security":
+    state = root / "keychain-state"
+    if action == "list-keychains":
+        if "-s" in args:
+            paths = args[args.index("-s") + 1:]
+            if failure == "restore" and len(paths) == 2:
+                raise SystemExit(9)
+            state.write_text(json.dumps(paths))
+        else:
+            for item in json.loads(state.read_text()):
+                print(json.dumps(item))
+    elif action == "create-keychain":
+        path = Path(args[-1])
+        path.touch()
+        state.write_text(json.dumps([str(path), *json.loads(state.read_text())]))
+    elif action == "delete-keychain":
+        Path(args[-1]).unlink()
+    elif action == "find-identity":
+        print('1) ' + 'C' * 40 + ' "Developer ID Application: Example (AB12345678)"')
+elif name == "base64":
+    import base64
+    Path(args[args.index("-o") + 1]).write_bytes(base64.b64decode(sys.stdin.buffer.read()))
+elif name == "lipo":
+    print("arm64 x86_64")
+elif name == "otool":
+    if args[0] == "-L":
+        print("fixture:\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0)")
+elif name == "codesign":
+    path = Path(args[-1])
+    if "--display" in args:
+        sys.stderr.write(os.environ["FAKE_DETAILS"])
+    elif "--sign" in args:
+        if path.is_dir():
+            binary = path / "Contents/MacOS/get-icon"
+            binary.write_bytes(binary.read_bytes() + b"signed")
+            signature = path / "Contents/_CodeSignature/CodeResources"
+            signature.parent.mkdir()
+            signature.write_bytes(b"signature")
+        else:
+            path.write_bytes(path.read_bytes() + b"signed DMG")
+elif name == "xcrun":
+    if args[:2] == ["notarytool", "submit"]:
+        archive = args[2]
+        status = "Invalid" if os.environ.get("REJECT_FORMAT", "") and archive.endswith(os.environ["REJECT_FORMAT"]) else "Accepted"
+        print(json.dumps({"status": status, "id": "synthetic-request"}))
+    elif args[:2] == ["stapler", "staple"]:
+        path = Path(args[-1])
+        path.write_bytes(path.read_bytes() + b"stapled")
+elif name == "hdiutil":
+    Path(args[-1]).write_bytes(b"synthetic DMG")
+elif name == "ditto":
+    (root / "ditto-args").write_text(json.dumps(args))
+    source, destination = map(Path, args[-2:])
+    with zipfile.ZipFile(destination, "w") as zipped:
+        for path in sorted(source.rglob("*")):
+            if path.is_file():
+                zipped.write(path, path.relative_to(source).as_posix())
+elif name == "spctl":
+    pass
+else:
+    raise SystemExit("Unexpected fake command")

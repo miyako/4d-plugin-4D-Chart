@@ -1,0 +1,17 @@
+{
+  "build_dir": "get-icon/build",
+  "bundle_identifier": "com.example.get-icon",
+  "dependencies": [],
+  "macos_deployment_target": "11.0",
+  "native_tests": true,
+  "product": "get-icon",
+  "profile": "macos-universal-windows-x64",
+  "release_branch": "production",
+  "schema": 1,
+  "sdk_dir": "4D-Plugin-SDK",
+  "signing_environment": "release-signing",
+  "signing_policy": "developer-id",
+  "source_dir": "get-icon",
+  "startup_method": "test_all",
+  "test_project": "get-icon/get-icon-test/Project/get-icon.4DProject"
+}

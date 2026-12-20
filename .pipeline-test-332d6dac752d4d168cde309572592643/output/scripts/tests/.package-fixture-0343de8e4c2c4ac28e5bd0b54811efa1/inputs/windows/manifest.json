@@ -1,0 +1,17 @@
+{
+  "files": {
+    "get-icon.bundle/Contents/Resources/constants.xlf": "7881f90fe85734d4c175343acd529d67a8b95b6b67f2491a7018277437a7f8dc",
+    "get-icon.bundle/Contents/Resources/manifest.json": "ccf6ffa6e72543dd4b555dab955bb3cff514cb6b50d3ded3d36a67e017ddf736",
+    "get-icon.bundle/Contents/Windows64/get-icon.4DX": "6b935de1a4426c1abe2edf2b35ba6d3ba1d2df61c97829d9d556156a8af921ae"
+  },
+  "platform": "windows-x64",
+  "schema": 1,
+  "sdk_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "source_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "toolchain": {
+    "cmake": "cmake version 3.30.0",
+    "compiler_id": "Clang",
+    "compiler_version": "17.0"
+  },
+  "version": "1.2.3"
+}
