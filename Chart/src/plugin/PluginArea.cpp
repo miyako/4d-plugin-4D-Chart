@@ -53,6 +53,7 @@ struct AreaView {
     bool created = false;
     bool buttonDown = false;  // a mouse-down was delivered and no mouse-up yet
     bool printing = false;    // 4D created this instance to print a form (fPrintingMode != 0)
+    std::string name;         // the area's variable (or object) name: its template is "<name>_"
     double mouseX = 0, mouseY = 0;
     AreaInput input;
     ~AreaView() { host::endTextInput(&input); }
@@ -154,6 +155,10 @@ void deliverEvents(AreaView& v) {
             }
             if (c == api::kCommandPageSetup) {
                 reportError(pageSetupArea(v.area->id));
+                continue;
+            }
+            if (c == api::kCommandSaveTemplate) {
+                reportError(saveTemplate(v.area->id, v.name));
                 continue;
             }
             if (ui::Editor::hasPanel(c)) {
@@ -308,10 +313,20 @@ void areaEvent(PA_PluginParameters params) {
             if (auto* props = reinterpret_cast<PA_PluginProperties*>(rawEvent(params)->fMessage))
                 view->printing = props->fPrintingMode != 0;
             PA_SetAreaReference(params, reinterpret_cast<void*>(intptr_t(id)));
+            // The variable name, as in the original ("an area named Document"); the object name
+            // when the area has no variable of its own.
+            for (PA_Unistring* n : {PA_GetAreaName(params), PA_GetAreaObjectName(params)}) {
+                if (n && PA_GetUnistringLength(n) > 0) {
+                    view->name = utf8(PA_GetUnistring(n), PA_GetUnistringLength(n));
+                    break;
+                }
+            }
+            std::string name = view->name;
             {
                 std::lock_guard<std::mutex> lock(gViewsMutex);
                 gViews[id] = std::move(view);
             }
+            if (loadTemplate(id, name) && tracing()) std::fprintf(stderr, "CT template '%s_' loaded\n", name.c_str());
             return;
         }
         case eAE_DesignUpdate: {
@@ -540,6 +555,12 @@ void areaEvent(PA_PluginParameters params) {
         if (v->area->doc.revision() != v->area->shownRevision || v->editor->wantsFrames()) redraw = true;
     }
     if (redraw && event != eAE_Update) PA_RequestRedraw(params);
+}
+
+std::string areaName(int32_t areaRef) {
+    std::lock_guard<std::mutex> lock(gViewsMutex);
+    auto it = gViews.find(areaRef);
+    return it == gViews.end() ? std::string() : it->second->name;
 }
 
 int32_t openAreaPanel(int32_t areaRef, int32_t command) {

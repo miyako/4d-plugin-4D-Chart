@@ -134,7 +134,8 @@ void Editor::emit(int32_t event) {
 void Editor::runCommand(int32_t command) {
     // The host calls the CT ON MENU method, or carries out the commands that need system
     // dialogs or printing (Page Setup, Print) itself.
-    if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint) {
+    if (!area_->menuMethod.empty() || command == api::kCommandPageSetup || command == api::kCommandPrint ||
+        command == api::kCommandSaveTemplate) {
         menuQueue_.push_back(command);
         return;
     }
@@ -620,6 +621,7 @@ void Editor::menuBar() {
     if (!ImGui::BeginMenuBar()) return;
     if (menu("menu.file")) {
         item(cmd(1001), 1001);
+        item(cmd(api::kCommandSaveTemplate), api::kCommandSaveTemplate);
         ImGui::Separator();
         item(dialog(api::kCommandPageSetup), api::kCommandPageSetup);
         item(dialog(api::kCommandPrint), api::kCommandPrint);

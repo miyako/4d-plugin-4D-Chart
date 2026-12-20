@@ -68,6 +68,10 @@ The main ones (details in the [compatibility matrix](docs/compatibility.md)):
   (`SET PRINT OPTION(Destination option; 2; path)`) they write the output to that file without a
   dialog (a PDF on macOS; on Windows use Microsoft Print to PDF), and with the PDF file
   destination (3, macOS only) they write the PDF directly.
+- Templates work as in the original: File > Save as Template (`CT DO COMMAND(area; 1006)`) saves
+  an area's document as `<area name>_` in the database folder, and every new area of that name on
+  a form starts with it. In client/server they are kept on the server by default (area properties
+  0 and 1). Templates are documents in the new format; legacy binary templates are not read.
 - Field and expression references are live: `CT DO COMMAND(area; 6006)` switches between their
   labels and their values.
 - The interface (menus, tools, dialogs, `CT MENU STATUS` names) is in English, Japanese, French,

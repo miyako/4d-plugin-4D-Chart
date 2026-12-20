@@ -130,6 +130,8 @@ MenuItem menuStatus(Area& area, int32_t command);
 // File > Page Setup and File > Print: available in the menu, carried out by the plugin layer
 // (system dialogs and printing), not by doCommand.
 constexpr int32_t kCommandPageSetup = 1008;
+// File > Save as Template: the document becomes the area's template (plugin layer, areas on a form).
+constexpr int32_t kCommandSaveTemplate = 1006;
 constexpr int32_t kCommandPrint = 1009;
 
 // Text > Size > Other Size and Object > Line Width > Other Width: dialogs (editor panels) that

@@ -1,0 +1,33 @@
+{
+	"$4d": {
+		"version": "1",
+		"kind": "form"
+	},
+	"width": 520,
+	"height": 380,
+	"events": [
+		"onLoad",
+		"onTimer"
+	],
+	"method": "method.4dm",
+	"pages": [
+		null,
+		{
+			"objects": {
+				"templateArea": {
+					"type": "plugin",
+					"left": 10,
+					"top": 10,
+					"width": 500,
+					"height": 360,
+					"pluginAreaKind": "%Chart",
+					"dataSource": "templateArea",
+					"borderStyle": "none",
+					"events": [
+						"onPluginArea"
+					]
+				}
+			}
+		}
+	]
+}

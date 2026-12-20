@@ -119,6 +119,18 @@ CT EXPERT MODE($area; 0)
 CT DO COMMAND($area; 2009)
 ASSERT(CT Error=0)
 ASSERT(CT Count($area; 0)=2)
+// Templates (Save as Template, 1006) belong to areas on forms; their location in client/server
+// is the server unless area properties 0 (saving) and 1 (loading) say otherwise.
+var $templateProperty : Integer
+CT GET AREA PROPERTY($area; 0; $templateProperty)
+ASSERT($templateProperty=1)
+CT GET AREA PROPERTY($area; 1; $templateProperty)
+ASSERT($templateProperty=1)
+CT MENU STATUS($area; $checked; 1006; $available; $name)
+ASSERT($available=0)
+ASSERT($name="Save as Template")
+CT DO COMMAND($area; 1006)
+ASSERT(CT Error=4)
 // Other Size / Other Width are dialogs: an offscreen area has none.
 CT MENU STATUS($area; $checked; 22006; $available; $name)
 ASSERT($available=0)

@@ -52,6 +52,19 @@ export format, so on-screen and exported output come from one drawing path.
 and the five interface languages, in phases. Phase 1 (string table, language selection, CJK UI
 font, dialog panel framework) is done.
 
+## Templates
+
+File > Save as Template (1006) and the templates it writes, `<area name>_` in the database folder,
+are done. Each area on a form loads its template at init (screen and print instances) and updates
+its charts made from records. In client/server, area properties 0 (saving) and 1 (loading) default
+to the server, as the 2004 reference states, and go through `PA_DocumentExistOnServer`,
+`PA_ReceiveDocumentFromServer` and `PA_SendDocumentToServer`. A probe with 4D Server 21.2 and a
+remote client showed that these routines still work and keep the file in the server's database
+folder. `template_test` checks single-user in real 4D; the server path was checked with 4D Server
+21.2 and a remote client on the same Mac. Client-side templates (property 0) use
+`Get 4D folder(4D Client database folder)`: on the same machine as the server, 4D points the client
+at the server's own folder, so that path still needs a check with a client on another machine.
+
 ## Open gates
 
 The automated Windows parts of G1, G3 and G6 pass in real 4D on Windows; what remains there
