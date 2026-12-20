@@ -1,0 +1,71 @@
+---
+title: ChartKit classes
+description: "The cs.Chart component — charts from collections and ORDA entity selections, named options, chained calls and errors collected in .errors."
+---
+
+import { Image } from 'astro:assets';
+import art from '../../../assets/art/component.jpg';
+import data from '../../../generated/site.json';
+
+<div class="ct-split">
+<div>
+ChartKit is a 4D component whose classes, in the namespace `cs.Chart`, work with charts as
+objects. It ships compiled with each release, beside the plugin, and has the plugin's version
+number. The 115 commands stay the documented base underneath.
+
+- **Collections and ORDA in**, not parallel arrays.
+- **Named options** (`palette`, `cornerRadius`, `trend`…) instead of option element numbers.
+- **Chained calls**: setters return the chart.
+- **Errors as results**: each failed call adds `{code; message; command}` to `.errors`, so a
+  sequence of calls is checked once with `.ok`.
+</div>
+<Image src={art} alt="" class="ct-art" widths={[480, 800, 1184]} sizes="(min-width: 60rem) 36rem, 100vw" />
+</div>
+
+## A chart from collections
+
+```4d
+var $area : cs.Chart.Area
+var $data : Object
+$data:={categories: ["Q1"; "Q2"; "Q3"; "Q4"]; \
+series: [{name: "North"; values: [3; 5; 4; 6]}; {name: "South"; values: [2; 4; 6; 5]}]}
+
+$area:=cs.Chart.Area.new()  // offscreen
+$area.chart("line"; $data).options({lineShape: "smooth"; markers: 2}).legend(True; "right")
+$area.save(File("/RESOURCES/quarters.svg"))
+If (Not($area.ok))
+	// $area.errors: [{code; message; command}]
+End if 
+$area.close()
+```
+
+## A chart from an ORDA query
+
+One category per distinct value of an attribute, values summed; one series per attribute, or
+one per distinct value of another attribute.
+
+```4d
+$area:=cs.Chart.Area.new(Form.chart)  // the plugin area of a form
+$area.chartFromEntities("column"; ds.Sales.query("year = :1"; 2026); "region"; ["hardware"; "software"]) \
+.options({palette: "colorblind"; cornerRadius: 6}).title("values"; "Sales")
+```
+
+## Classes
+
+| Class | What it is |
+|---|---|
+| `cs.Chart.Area` | An area of a form or an offscreen area: charts, drawn objects, open, save, export, print |
+| `cs.Chart.Chart` | A chart: type, options, legend, titles, value labels, scale, colours, fonts, 3D view, frame |
+| `cs.Chart.Shape` | A text, rectangle, oval or line object, with its position and style |
+| `cs.Chart.Type` | Chart type codes by name, as a shared singleton |
+| `cs.Chart.Style` | Fill, line and text attributes as plain objects |
+
+{data.available.chartkitClasses
+  ? <p>Each class is documented in the <a href="../../docs/chartkit/area/">ChartKit reference</a>.</p>
+  : <p>Each class is documented in <a href={`${data.github}/tree/main/Component/ChartKit/Documentation/Classes`}>Component/ChartKit/Documentation</a>.</p>}
+
+## Installing it
+
+Each release's ZIP and DMG carry `ChartKit.4dbase` beside `Chart.bundle`, compiled for Apple
+silicon, Intel and Windows. Put it in your project's `Components` folder; it needs the 4D Chart
+plugin in the same project. A compiled host loads only compiled components.

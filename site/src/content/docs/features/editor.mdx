@@ -1,0 +1,58 @@
+---
+title: Interactive editor
+description: "A chart editor inside a 4D form: menus, chart and object tools, panels, selection, text editing and undo, in five languages and both appearances."
+---
+
+import Figure from '../../../components/Figure.astro';
+
+Add a plugin area of type **Chart** to a form, and your users get a complete chart editor in it:
+the same document your code builds with the `CT` commands, which they can select, move, resize,
+restyle and save.
+
+<Figure name="editor-light" eager />
+
+## What is in the area
+
+- **Menus**: File, Edit, Chart, Object, Database and Arrange, with the command numbers of
+  `CT DO COMMAND` and the item names of `CT MENU STATUS`.
+- **Tools**: selection, text, line, rectangle, rounded rectangle, oval and polygon, and a chart
+  tool row for each chart type.
+- **Selection and editing**: move and resize objects, select chart parts (axes, legend, series,
+  titles), edit text in place with native input methods, including Japanese.
+- **Undo and redo** for every change, whether it comes from the user or from a panel.
+- **Full window**: File > Go to Full Window opens the document in a resizable window.
+- **Button mode**: a small area can be drawn as a titled button that opens the editor.
+
+## Panels instead of dialogs
+
+The original plugin opened modal dialogs. Here, dialogs are panels drawn inside the area: Options,
+Axis, Titles, Legend, Values, Tips, 3D View, Properties, Align Objects and others. A panel edits a
+copy of the chart and applies it as one undo step on OK. `CT DO COMMAND` opens a panel and returns
+while it is open.
+
+<Figure name="editor-panel" />
+
+## Light and dark, in five languages
+
+The area follows the system's appearance and draws sharply on high-resolution displays. Menus,
+tools and panels are in English, Japanese, French, German or Spanish: they follow 4D's language,
+or area property 100 chooses one (`CT SET AREA PROPERTY(area; 100; 2)` for Japanese).
+
+<Figure name="editor-dark" />
+<Figure name="editor-ja" />
+
+:::note
+The French, German and Spanish interface texts are drafts awaiting native-speaker review.
+:::
+
+## Controlling the area from code
+
+```4d
+// Hide the menu bar and object tools, keep the chart tools
+CT SET DISPLAY(area; 1; 0)
+CT SET DISPLAY(area; 3; 0)
+// React to the user's menu choices
+CT ON MENU(area; "MyChartMenuHandler")
+```
+
+With ChartKit: `$area.display("menuBar"; False)` and `$area.language("ja")`.

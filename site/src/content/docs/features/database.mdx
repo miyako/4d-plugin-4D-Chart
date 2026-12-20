@@ -1,0 +1,62 @@
+---
+title: Database and print merge
+description: "Charts from the current selection, live field and expression references, charts that update from records, and print merge with one page per record."
+---
+
+import Figure from '../../../components/Figure.astro';
+
+4D Chart works with your data where it lives: in tables and selections, and in ORDA.
+
+## Charts from records
+
+`CT Chart selection` makes a chart from the current selection of a table, with one series per
+values field. `CT Chart data` takes a category field, a series field and a values field, and can
+group categories and series. Both remember where the chart came from, so `CT UPDATE CHART`
+rebuilds it from the current selection when the data changes.
+
+```4d
+QUERY([Sales]; [Sales]Year=2026)
+ARRAY LONGINT($fields; 2)
+$fields{1}:=Field(->[Sales]Hardware)
+$fields{2}:=Field(->[Sales]Software)
+$chart:=CT Chart selection($area; 2; 1; 1; Table(->[Sales]); Field(->[Sales]Region); $fields)
+// … later, after the data has changed
+CT UPDATE CHART($area; $chart; 0)
+```
+
+In the editor, **Chart > New chart** does the same from a panel: choose the chart type, the
+table, the category field and the values fields.
+
+With ChartKit, `chartFromEntities()` takes an ORDA entity selection, and `.update()` rebuilds a
+chart made from records.
+
+## Live references in text
+
+`CT INSERT FIELD` and `CT INSERT EXPRESSION` put a live reference to a field or a project method
+into a text object. It shows as «[Table]Field» or as its current value: **Show Values** and
+**Show References** switch between the two (`CT DO COMMAND(area; 6006)`). Values refresh when a
+form loads a record, when the mode is switched, and for each record of a print merge. In the
+editor, **Database > Paste Field** inserts a reference at the caret, and **Format** sets its
+display format.
+
+## Print merge
+
+`CT PRINT MERGE` prints one page per record of the current selection, with every reference
+showing that record's values: a chart document becomes a report template.
+
+```4d
+QUERY([Customers]; [Customers]Country="Japan")
+CT PRINT MERGE($area; Table(->[Customers]); 1; 1)
+```
+
+It prints to 4D's current printer, with the system print dialog when asked, or writes a file
+when a file destination is set with `SET PRINT OPTION`. With table 0, an area on a form opens the
+**Create Merge Selection** panel to choose the table.
+
+## Templates
+
+**File > Save as Template** saves an area's document as `<area name>_` in the database folder,
+and every new area of that name on a form starts with it, with its charts from records updated.
+In client/server, templates are kept on the server by default.
+
+<Figure name="combination" />
