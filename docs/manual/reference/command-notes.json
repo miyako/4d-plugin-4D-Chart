@@ -1,0 +1,3740 @@
+{
+ "CT DO COMMAND": {
+  "summary": "Runs a menu or tool command in an area as if the user chose it.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "command": "Command number. Tools 1-7 (1 pointer, 2 text, 3 line, 4 rectangle, 5 round rectangle, 6 oval, 7 polygon). File: 1001 New, 1002 Open, 1003 Save, 1004 Save as, 1006 Save as Template, 1008 Page Setup, 1009 Print, 1010 Print Merge, 1012 Go to Full Window / Return to Form, 1013 Import, 1014 Export selection as, 1015 Export. Edit: 2001 Undo, 2003 Cut, 2004 Copy, 2005 Paste, 2006 Clear, 2007 Duplicate, 2009 Select All, 2011 Properties. Chart: 4002 New chart, 4007 Legends, 4009 Values, 4010 Options, 4012 View (3D), 4014 Update (accepted; does nothing), 4017 Tips. 5010 Round corners (rectangles toggle between square and 8-pt corners). Database: 6001 Paste Field, 6002 Format, 6003 Reference, 6004 Unreference, 6006 Show Values/Show References toggle. Text: 7000+n font number n, 8001-8009 sizes 9,10,12,14,18,24,36,48,72, 8010 Other Size, 9001-9006 Plain, Bold, Italic, Underline, Outline, Shadow (toggles), 10001-10256 text colour index 1-256, 11001-11003 justify left/center/right. Chart type: 12001-12008 2D Area, Column, Line, Scatter, Pie, Picture, Polar, XY; 13001-13006 3D Column, Line, Area, Surface, Triangle, Spike. 14001-14003 Axis dialogs, 15001-15003 toggle major grid lines, 16001-16003 Titles dialogs (second item = values axis of a 2D chart, series axis of a 3D chart; third item 3D only). 17001-17005 toggle Menu Bar, Object Tools, Chart Tools, Scroll Bars, Rulers. Object: 18001-18036 fill pattern 1-36, 19001-19256 fill colour index, 20001-20036 line pattern 1-36, 21001-21256 line colour index, 22001-22005 line width 0.25, 1, 2, 4, 6 pt, 22006 Other Width, 23001-23004 arrows none/start/end/both (lines only). Arrange: 24001 Bring to Front, 24002 Send to Back, 24003 Move Forward, 24004 Move Backward, 24006 Align Objects, 24008 Group, 24009 Ungroup."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (dialog commands and 1012 report 4 instead)"
+   },
+   {
+    "code": 3,
+    "when": "unknown command number"
+   },
+   {
+    "code": 4,
+    "when": "command unavailable now: nothing selected or nothing to undo, a dialog, full-window or template command on an offscreen area, a command disabled with CT EXPERT COMMAND while expert mode is on, or a dialog/file/print command called outside the main process"
+   },
+   {
+    "code": 15,
+    "when": "Export selection as (1014) with nothing selected"
+   },
+   {
+    "code": 20,
+    "when": "file, Page Setup or print dialog cancelled"
+   },
+   {
+    "code": 17,
+    "when": "file could not be read or written, or is not a 4D Chart document or supported picture"
+   },
+   {
+    "code": 59,
+    "when": "Print (1009): no printer or print system available"
+   },
+   {
+    "code": 18,
+    "when": "Open/Import: document version no longer supported"
+   },
+   {
+    "code": 19,
+    "when": "Open/Import: document from a later version"
+   }
+  ],
+  "notes": [
+   "Commands with a dialog (1010, 2011, 4002, 4007, 4009, 4010, 4012, 4017, 6001, 6002, 8010, 14001-14003, 16001-16003, 22006, 24006) open a panel in an area shown on a form and return while it is open; OK applies it as one undo step.",
+   "Text font/size/style/colour items act on the highlighted characters when text is being edited, otherwise on all selected objects.",
+   "File commands use 4D's Select document dialog; Save writes the native .4dct format, Export writes PNG, JPEG, PDF or SVG by the chosen extension; Import appends.",
+   "1001 New empties the document but keeps its settings and is undoable (unlike CT NEW DOCUMENT).",
+   "Commands run here never show the change/save alerts set by CT SET PROPERTIES.",
+   "Paste Field, New chart and Print Merge need database tables.",
+   "CT EXPERT COMMAND does not block the file commands (1002-1004, 1013-1015) or 1012 when run from here."
+  ]
+ },
+ "CT MENU STATUS": {
+  "summary": "Reports whether a command is available and checked, and its menu name, for an area.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "checked": "Output: 1 if the command is currently checked (current tool, current chart type, grid shown, display item shown, Show Values on), else 0",
+   "command": "Command number, as for CT DO COMMAND",
+   "available": "Output: 1 if CT DO COMMAND could run it now, else 0",
+   "name": "Output: the menu item name in the area's interface language (see CT SET AREA PROPERTY 100); empty for unknown numbers"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (outputs 0, 0, \"\")"
+   }
+  ],
+  "notes": [
+   "An unknown command number reports 0/0/\"\" without an error.",
+   "For 6006 the name is the mode it switches to (Show Values or Show References).",
+   "A command disabled with CT EXPERT COMMAND reports 0 while expert mode is on."
+  ]
+ },
+ "CT ON ERROR": {
+  "summary": "Installs a project method called whenever a CT command ends with a non-zero error.",
+  "params": {
+   "method": "Project method name; empty string removes the error method"
+  },
+  "returns": null,
+  "errors": [],
+  "notes": [
+   "The method receives the error code as $1 (Longint).",
+   "It is not called again for errors raised while it is running.",
+   "One error method for all processes; the command itself resets CT Error to 0."
+  ]
+ },
+ "CT ON EVENT": {
+  "summary": "Installs a project method called for user events in areas on forms, subject to each area's CT EVENT FILTER.",
+  "params": {
+   "method": "Project method name; empty string removes the event method"
+  },
+  "returns": null,
+  "errors": [],
+  "notes": [
+   "The method receives $1 area reference, $2 event code, $3 -1, $4 0 (all Longint).",
+   "Event codes: 1 area created (first drawn), 4 activated, 8 deactivated, 16 object created, 32 object deleted, 64 click with the Command modifier, 128 moved, 256 resized, 1024 selection changed, 2048 double-click.",
+   "No events are delivered until CT EVENT FILTER enables them (default filter 0).",
+   "One event method for all areas; resets CT Error to 0."
+  ]
+ },
+ "CT ON MENU": {
+  "summary": "Installs a project method that receives the menu and toolbar commands the user chooses in an area, instead of the area running them.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "method": "Project method name; empty string restores normal handling"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "The method receives $1 area reference and $2 command number (see CT DO COMMAND); it can run the command itself with CT DO COMMAND.",
+   "If the method cannot be found the command is carried out normally.",
+   "Set per area."
+  ]
+ },
+ "CT Error": {
+  "summary": "Returns the error code left by the last CT command in the current process, and optionally its message.",
+  "params": {
+   "message": "Optional output: text of the error (empty for 0, \"Unknown error.\" for unlisted codes)"
+  },
+  "returns": "Error code (0 = no error); see _errors",
+  "errors": [],
+  "notes": [
+   "Every CT command sets the code, 0 on success, so read it right after the command of interest.",
+   "Errors are kept per 4D process."
+  ]
+ },
+ "CT EVENT FILTER": {
+  "summary": "Chooses which user events of an area are passed to the CT ON EVENT method.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "filter": "Sum of event codes to deliver: 1 area created, 4 activated, 8 deactivated, 16 object created, 32 object deleted, 64 Command-modifier click, 128 moved, 256 resized, 1024 selection changed, 2048 double-click; -1 all; 0 none (default)"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "CT Last event records the last event whatever the filter (except event 1).",
+   "Stored in the document."
+  ]
+ },
+ "CT EXPERT COMMAND": {
+  "summary": "Marks a command as disabled (or enabled again) for when the area is in expert mode.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "command": "Command number, as for CT DO COMMAND",
+   "status": "Non-zero: disable the command in expert mode; 0: enable it again"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "Has an effect only while CT EXPERT MODE is on: the command is then reported unavailable by CT MENU STATUS and greyed in the area's toolbar and menus, and CT DO COMMAND returns error 4 for it (except the file commands 1002-1004, 1013-1015 and 1012).",
+   "Stored in the document."
+  ]
+ },
+ "CT EXPERT MODE": {
+  "summary": "Turns expert mode on or off for an area, or reads it; in expert mode the commands disabled with CT EXPERT COMMAND are unavailable.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "mode": "1 (any non-zero) on, 0 off; pass a variable holding -1 to receive the current mode (0 or 1) in it"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "Default 0 (off). Stored in the document."
+  ]
+ },
+ "CT Last event": {
+  "summary": "Returns the code of the last user event that occurred in an area.",
+  "params": {
+   "area": "A 4D Chart area reference."
+  },
+  "returns": "Event code (4 activated, 8 deactivated, 16 object created, 32 object deleted, 64 Command-modifier click, 128 moved, 256 resized, 1024 selection changed, 2048 double-click), or 0 if none",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (returns 0)"
+   }
+  ],
+  "notes": [
+   "Recorded regardless of CT EVENT FILTER.",
+   "Offscreen areas have no user events and return 0."
+  ]
+ },
+ "CT SET ENTERABLE": {
+  "summary": "Sets whether the user can edit an area's document, and whether a small area on a form is shown as a button.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "mode": "1 (non-zero) enterable (default), 0 view only: clicks in the document do not edit objects",
+   "buttonMode": "0 (default): an area on a form narrower than 300 or shorter than 150 points is shown as a button titled with the area's name, which opens Go to Full Window; any other value: always show the document"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "Stored in the document."
+  ]
+ },
+ "CT Get display": {
+  "summary": "Returns whether an interface element of an area is shown.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "item": "Display item: 1 menu bar, 2 chart tools, 3 object tools, 6 scroll bars, 9 rulers (menu bar and tools are the area toolbar)"
+  },
+  "returns": "1 shown, 0 hidden",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 62,
+    "when": "invalid display item (returns 0)"
+   }
+  ],
+  "notes": [
+   "Defaults: items 1, 2, 3 and 6 shown, rulers (9) hidden."
+  ]
+ },
+ "CT SET DISPLAY": {
+  "summary": "Shows, hides or toggles an interface element of an area.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "item": "Display item: 1 menu bar, 2 chart tools, 3 object tools, 6 scroll bars, 9 rulers (menu bar and tools are the area toolbar)",
+   "displayCode": "0 hide, 1 show, 2 toggle"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 62,
+    "when": "invalid display item"
+   }
+  ],
+  "notes": [
+   "Rulers are drawn along the top and left (inches for English, centimetres for other interface languages) and are not printed or exported.",
+   "Commands 17001-17005 of CT DO COMMAND toggle the same items."
+  ]
+ },
+ "CT GET DOCUMENT SIZE": {
+  "summary": "Returns the width and height of an area's document.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "width": "Output: width in points",
+   "height": "Output: height in points"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (outputs -32000)"
+   }
+  ],
+  "notes": [
+   "Default size 588 x 768 points; Page Setup sets it to the printable area of the paper."
+  ]
+ },
+ "CT SET DOCUMENT SIZE": {
+  "summary": "Sets the width and height of an area's document.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "width": "Width in points, >0 and <=3500; -1 leaves it unchanged",
+   "height": "Height in points, >0 and <=3500; -1 leaves it unchanged"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 51,
+    "when": "a size <=0 or above 3500"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET PROPERTIES": {
+  "summary": "Returns an area's document properties.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "printOrder": "Output: stored print order value (default 0)",
+   "changeAlert": "Output: 1 if an alert is shown before the user changes a chart's type (default 1), 0 otherwise",
+   "hotlinkType": "Output: always -1 (hot links are not implemented)",
+   "saveAlert": "Output: 1 if New/Open ask to save unsaved changes (default 1), 0 otherwise"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (outputs -32000)"
+   }
+  ],
+  "notes": []
+ },
+ "CT SET PROPERTIES": {
+  "summary": "Sets an area's document properties: print order and the user alerts.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "printOrder": "Print order value (stored and returned only); -1 no change",
+   "changeAlert": "1 ask Continue/Cancel before the user changes the selected chart's type in an area on a form, 0 no alert; -1 no change",
+   "hotlinkType": "Ignored (hot links are not implemented)",
+   "saveAlert": "1 ask Save/Don't Save/Cancel before the user's New or Open replaces unsaved changes, 0 no alert; -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "Alerts apply to commands chosen by the user in an area on a form, never to CT DO COMMAND.",
+   "Closing a form is not stopped: save the document in code."
+  ]
+ },
+ "CT GET AREA PROPERTY": {
+  "summary": "Returns one area property: template location (client/server) or interface language.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "property": "0 where templates are saved, 1 where templates are loaded (1 server, 0 the client's own database folder; matters only on 4D remote); 100 interface language (0 follow 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish)",
+   "value": "Output: the property value"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (value -32000)"
+   },
+   {
+    "code": 11,
+    "when": "invalid property number"
+   }
+  ],
+  "notes": [
+   "Defaults: properties 0 and 1 are 1 (server); property 100 is 0 (follow 4D).",
+   "Property 100 is an extension."
+  ]
+ },
+ "CT SET AREA PROPERTY": {
+  "summary": "Sets one area property: template location (client/server) or interface language.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "property": "0 where templates are saved, 1 where templates are loaded (1 server, 0 the client's own database folder; matters only on 4D remote); 100 interface language (0 follow 4D, 1 English, 2 Japanese, 3 French, 4 German, 5 Spanish)",
+   "value": "New value (0 or 1 for properties 0 and 1; 0-5 for property 100)"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "invalid property number"
+   },
+   {
+    "code": 52,
+    "when": "language value outside 0-5"
+   }
+  ],
+  "notes": [
+   "The language changes menu names (CT MENU STATUS), toolbar and dialogs; area -1 sets it for areas created afterwards.",
+   "Property 100 is an extension."
+  ]
+ },
+ "CT Draw text": {
+  "summary": "Creates a text object in the given rectangle.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "left": "Left coordinate in points (document coordinates)",
+   "top": "Top coordinate in points (document coordinates)",
+   "right": "Right coordinate in points (document coordinates)",
+   "bottom": "Bottom coordinate in points (document coordinates)",
+   "text": "Text to show (Unicode)"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 50,
+    "when": "a coordinate is not a finite number"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   }
+  ],
+  "notes": [
+   "Uses the default text style (scope -2 of CT SET TEXT ATTRIBUTES), with no fill and no frame.",
+   "The rectangle is normalized if reversed."
+  ]
+ },
+ "CT Draw line": {
+  "summary": "Creates a line from (left; top) to (right; bottom).",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "left": "Start horizontal coordinate (points)",
+   "top": "Start vertical coordinate",
+   "right": "End horizontal coordinate",
+   "bottom": "End vertical coordinate",
+   "arrowhead": "0 none, 1 at start, 2 at end, 3 both; values above 3 are clamped; negative uses the document's default arrow"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 50,
+    "when": "a coordinate is not a finite number"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   }
+  ],
+  "notes": [
+   "Uses the default line attributes (scope -2)."
+  ]
+ },
+ "CT Draw rectangle": {
+  "summary": "Creates a rectangle, optionally with rounded corners.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "left": "Left coordinate in points (document coordinates)",
+   "top": "Top coordinate in points (document coordinates)",
+   "right": "Right coordinate in points (document coordinates)",
+   "bottom": "Bottom coordinate in points (document coordinates)",
+   "round": "Corner rounding in points; 0 square corners"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 50,
+    "when": "a coordinate is not a finite number"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   },
+   {
+    "code": 40,
+    "when": "round is negative"
+   }
+  ],
+  "notes": [
+   "Uses the default line and fill attributes (scope -2). Object type 6 whether rounded or not."
+  ]
+ },
+ "CT Draw oval": {
+  "summary": "Creates an oval inscribed in the given rectangle.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "left": "Left coordinate in points (document coordinates)",
+   "top": "Top coordinate in points (document coordinates)",
+   "right": "Right coordinate in points (document coordinates)",
+   "bottom": "Bottom coordinate in points (document coordinates)"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 50,
+    "when": "a coordinate is not a finite number"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   }
+  ],
+  "notes": [
+   "Uses the default line and fill attributes (scope -2)."
+  ]
+ },
+ "CT Array to polygon": {
+  "summary": "Creates a polygon from arrays of vertex coordinates.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "arrayH": "Numeric array of horizontal vertex coordinates (points)",
+   "arrayV": "Numeric array of vertical vertex coordinates, same size as arrayH"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 35,
+    "when": "arrays are not numeric arrays"
+   },
+   {
+    "code": 49,
+    "when": "arrays of different sizes or fewer than 2 vertices"
+   },
+   {
+    "code": 50,
+    "when": "a coordinate is not a finite number"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   }
+  ],
+  "notes": [
+   "Uses the default line and fill attributes (scope -2)."
+  ]
+ },
+ "CT Place picture": {
+  "summary": "Places a picture as a picture object with its top-left corner at (left; top).",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "picture": "Picture (any format 4D can provide; non-PNG/JPEG data is converted)",
+   "left": "Left coordinate in points",
+   "top": "Top coordinate in points"
+  },
+  "returns": "New object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 8,
+    "when": "picture empty or cannot be decoded"
+   },
+   {
+    "code": 26,
+    "when": "document already holds 32000 objects"
+   }
+  ],
+  "notes": [
+   "The object takes the picture's pixel dimensions as its size in points."
+  ]
+ },
+ "CT Get ID": {
+  "summary": "Returns the ID of the object at a given position in a list of objects.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects of the document, 0 selected objects, >0 ID of a group (its members)",
+   "index": "1-based position, in back-to-front (stacking) order"
+  },
+  "returns": "Object ID, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 14,
+    "when": "index out of range"
+   },
+   {
+    "code": 12,
+    "when": "group ID not found"
+   },
+   {
+    "code": 13,
+    "when": "scope ID is not a group"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "Groups count as one object in scopes -1 and 0."
+  ]
+ },
+ "CT Get object type": {
+  "summary": "Returns the type code of the objects in a scope.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects, 0 selected objects, >0 an object ID"
+  },
+  "returns": "Object type: 1 text, 3 picture, 5 chart, 6 rectangle (incl. rounded), 7 polygon, 8 oval, 10 line, 11 group; -1 if the scope holds different types; -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "scope -1 and no objects"
+   },
+   {
+    "code": 15,
+    "when": "scope 0 and nothing selected"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": []
+ },
+ "CT Get refnum": {
+  "summary": "Returns the user reference number of the objects in a scope.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID"
+  },
+  "returns": "Reference number; -1 if objects in the scope differ; -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "Reference numbers are free values for your own use; new objects get the default (scope -2), initially 0."
+  ]
+ },
+ "CT SET REFNUM": {
+  "summary": "Sets the user reference number of the objects in a scope, or the default for new objects.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "refNum": "Reference number to store"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET BOUNDARY": {
+  "summary": "Returns the bounding rectangle of the objects in a scope.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects, 0 selected objects, >0 an object ID",
+   "left": "Output: left (points)",
+   "top": "Output: top",
+   "right": "Output: right",
+   "bottom": "Output: bottom"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "Outputs are -32000 on error."
+  ]
+ },
+ "CT GET TEXT ATTRIBUTES": {
+  "summary": "Returns the text attributes of a scope.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-3 highlighted characters of the text being edited, -2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "fontID": "Output: font number (see CT Font number)",
+   "fontSize": "Output: size in points",
+   "style": "Output: style bits (0 plain, 1 bold, 2 italic, 4 underline, 8 outline, 16 shadow; summed)",
+   "color": "Output: colour longint 0x00RRGGBB",
+   "justification": "Output: 0 left, 1 center, 2 right"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 46,
+    "when": "scope -3 while no text is being edited"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "A value that differs across the objects in scope is returned as -1.",
+   "Scope -3 returns the first highlighted character's attributes (at a caret: the style text typed there takes) and the object's justification.",
+   "Outputs are -32000 on error."
+  ]
+ },
+ "CT SET TEXT ATTRIBUTES": {
+  "summary": "Sets the text attributes of a scope; pass -1 for any attribute to leave it unchanged.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-3 highlighted characters of the text being edited, -2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "fontID": "Font number (CT Font number); -1 no change",
+   "fontSize": "Size in points, 1-1000; -1 no change",
+   "style": "Style bits: 0 plain, 1 bold, 2 italic, 4 underline, 8 outline, 16 shadow (sum); -1 no change",
+   "color": "Colour longint 0x00RRGGBB (CT RGB to color, CT Index to color); -1 no change",
+   "justification": "0 left, 1 center, 2 right; -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 64,
+    "when": "size outside 1-1000"
+   },
+   {
+    "code": 46,
+    "when": "scope -3 while no text is being edited"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "On objects it applies to all their characters, to group members, and for charts to axis labels, titles and legend text.",
+   "Scope -3 styles only the highlighted characters (nothing if the highlight is empty); justification still applies to the whole object."
+  ]
+ },
+ "CT GET LINE ATTRIBUTES": {
+  "summary": "Returns the line (frame) attributes of a scope.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "pattern": "Output: Line pattern: 1 none, 2 background (white), 3 solid, 4-36 bitmap patterns",
+   "color": "Output: colour longint 0x00RRGGBB",
+   "lineWidth": "Output: line width in points"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "A value that differs across the scope is returned as -1; outputs are -32000 on error."
+  ]
+ },
+ "CT SET LINE ATTRIBUTES": {
+  "summary": "Sets the line (frame) attributes of a scope; -1 leaves an attribute unchanged.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "pattern": "Line pattern: 1 none, 2 background (white), 3 solid, 4-36 bitmap patterns; -1 no change",
+   "color": "Colour longint 0x00RRGGBB; -1 no change",
+   "lineWidth": "Width in points; -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "pattern outside 1-36, or invalid scope"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   }
+  ],
+  "notes": [
+   "Applies to group members too."
+  ]
+ },
+ "CT GET FILL ATTRIBUTES": {
+  "summary": "Returns the fill attributes of a scope.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "pattern": "Output: Fill pattern: 1 none, 2 background (white), 3 solid, 4-36 bitmap patterns; extension 100 vertical gradient (lighter top), 101 horizontal (lighter left), 102 radial (lighter centre), 103 vertical (darker top)",
+   "color": "Output: colour longint 0x00RRGGBB"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "A value that differs across the scope is returned as -1; outputs are -32000 on error."
+  ]
+ },
+ "CT SET FILL ATTRIBUTES": {
+  "summary": "Sets the fill attributes of a scope; -1 leaves an attribute unchanged.",
+  "params": {
+   "area": "A 4D Chart area reference, or -1 for the default area (whose settings new areas copy).",
+   "scope": "-2 document defaults (used by new objects), -1 all objects, 0 selected objects, >0 an object ID",
+   "pattern": "Fill pattern: 1 none, 2 background (white), 3 solid, 4-36 bitmap patterns; extension 100 vertical gradient (lighter top), 101 horizontal (lighter left), 102 radial (lighter centre), 103 vertical (darker top); -1 no change",
+   "color": "Colour longint 0x00RRGGBB; -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "invalid pattern or scope"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   }
+  ],
+  "notes": [
+   "Lines are skipped; applies to group members too."
+  ]
+ },
+ "CT SELECT": {
+  "summary": "Selects, deselects or toggles the selection of objects.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects, 0 selected objects, >0 an object ID",
+   "action": "0 deselect, 1 select, 2 toggle"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "action outside 0-2 or scope below -1"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   }
+  ],
+  "notes": [
+   "Scope 0 acts on the currently selected objects (e.g. action 0 deselects them)."
+  ]
+ },
+ "CT MOVE": {
+  "summary": "Moves the objects of a scope together so that their bounding rectangle's top-left corner is at (newLeft; newTop).",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects, 0 selected objects, >0 an object ID",
+   "newLeft": "New left in points",
+   "newTop": "New top in points"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 23,
+    "when": "the objects would end beyond the ±3500-point limits"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": []
+ },
+ "CT SIZE": {
+  "summary": "Resizes each object of a scope to the given width and height, keeping its top-left corner.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects, 0 selected objects, >0 an object ID",
+   "width": "New width in points; -1 keeps the current width",
+   "height": "New height in points; -1 keeps the current height"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 51,
+    "when": "negative size other than -1"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "Polygon/line points and group members are scaled proportionally."
+  ]
+ },
+ "CT Count": {
+  "summary": "Returns the number of objects in a scope.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects of the document, 0 selected objects, >0 ID of a group (number of members)"
+  },
+  "returns": "Number of objects, or -32000 on error",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 12,
+    "when": "group ID not found"
+   },
+   {
+    "code": 13,
+    "when": "scope ID is not a group"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   }
+  ],
+  "notes": [
+   "A group counts as one object in scopes -1 and 0; an empty document returns 0 without error."
+  ]
+ },
+ "CT ALIGN": {
+  "summary": "Aligns the objects of a scope on their common bounding rectangle.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-1 all objects or 0 selected objects",
+   "horizontal": "0 no change, 1 left edges, 2 centres, 3 right edges",
+   "vertical": "0 no change, 1 top edges, 2 centres, 3 bottom edges"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "scope is an object ID (or otherwise invalid)"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET HIGHLIGHT": {
+  "summary": "Returns the highlighted character range of the text object being edited.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "first": "Output: offset of the first highlighted character (0 = before the first character)",
+   "last": "Output: offset just after the last highlighted character (first = last is a caret)"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 46,
+    "when": "no text is being edited (outputs -32000)"
+   }
+  ],
+  "notes": []
+ },
+ "CT SET HIGHLIGHT": {
+  "summary": "Starts editing a text object and highlights a range of its characters.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": ">0 a text object ID, 0 the first selected object, -1 the first object of the document",
+   "first": "Offset where the highlight starts (0 = before the first character)",
+   "last": "Offset where it ends; equal to first for a caret"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "If the target is not a text object (or none exists) nothing happens and no error is set.",
+   "Offsets are clamped to the text length; the object becomes the only selected object."
+  ]
+ },
+ "CT INSERT FIELD": {
+  "summary": "Inserts a live reference to a 4D field into a text object, replacing a character range.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": ">0 a text object ID, 0 the first selected object, -1 the first object of the document",
+   "first": "Offset where the replaced range starts (0 = start of text)",
+   "last": "Offset where it ends (= first to insert without replacing)",
+   "table": "Table number",
+   "field": "Field number",
+   "format": "Optional display format for numbers/dates (empty for default)"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 6,
+    "when": "invalid table number"
+   },
+   {
+    "code": 7,
+    "when": "invalid field number"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 3,
+    "when": "too many references in the object"
+   }
+  ],
+  "notes": [
+   "The reference shows as «[Table]Field», or the field's value of the current record in Show Values mode (CT DO COMMAND 6006).",
+   "Values refresh when the mode switches, when a form loads a record, and per record in CT PRINT MERGE.",
+   "Does nothing if the target is not a text object.",
+   "The table and field are checked before the area. The insertion is undoable."
+  ]
+ },
+ "CT INSERT EXPRESSION": {
+  "summary": "Inserts a live reference to a project method into a text object, replacing a character range.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": ">0 a text object ID, 0 the first selected object, -1 the first object of the document",
+   "first": "Offset where the replaced range starts",
+   "last": "Offset where it ends (= first to insert)",
+   "expression": "Project method name; it is called without parameters and its result is shown",
+   "format": "Optional display format applied to a numeric or date result"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 3,
+    "when": "too many references in the object"
+   }
+  ],
+  "notes": [
+   "Shown as «method» or, in Show Values mode, the method's formatted result; if the method does not exist its name is shown.",
+   "Does nothing if the target is not a text object."
+  ]
+ },
+ "CT SET LINES ATTRIBUTES": {
+  "summary": "Sets line attributes of several objects at once from parallel arrays.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "objects": "Longint array of object IDs",
+   "patterns": "Line patterns (1-36), -1 no change",
+   "colors": "Colour longints 0x00RRGGBB, -1 no change",
+   "lineWidths": "Widths in points, -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 35,
+    "when": "a parameter is not an array"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "invalid pattern"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   }
+  ],
+  "notes": [
+   "Missing elements in a shorter array count as -1 (no change).",
+   "Stops at the first failing element; earlier ones stay applied."
+  ]
+ },
+ "CT SET FILLS ATTRIBUTES": {
+  "summary": "Sets fill attributes of several objects at once from parallel arrays.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "objects": "Longint array of object IDs",
+   "patterns": "Fill patterns (1-36, 100-103), -1 no change",
+   "colors": "Colour longints 0x00RRGGBB, -1 no change"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 35,
+    "when": "a parameter is not an array"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 11,
+    "when": "invalid pattern"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   }
+  ],
+  "notes": [
+   "Missing elements in a shorter array count as -1 (no change).",
+   "Stops at the first failing element."
+  ]
+ },
+ "CT AREA TO AREA": {
+  "summary": "Copies document settings and/or objects from one area to another.",
+  "params": {
+   "source": "Source area reference (read, not changed); -1 for the default area",
+   "destination": "Destination area reference (receives the copy); -1 for the default area",
+   "copyCode": "1 document settings only (they replace the destination's), 2 objects only (appended), 3 both"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 10,
+    "when": "source and destination are the same reference (checked first)"
+   },
+   {
+    "code": 1,
+    "when": "invalid source or destination area"
+   },
+   {
+    "code": 9,
+    "when": "copyCode outside 1-3"
+   }
+  ],
+  "notes": [
+   "Copied objects get new IDs in the destination and are not selected."
+  ]
+ },
+ "CT AREA TO FIELD": {
+  "summary": "Stores objects of an area as a PNG picture in a Picture field of the current record.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-2 whole document with its settings, -1 all objects (with built-in default settings), 0 selected objects, >0 an object ID",
+   "table": "Table number",
+   "field": "Picture field number",
+   "saveOption": "1 picture only (PNG at 2x, no embedded document: cannot be restored); 2 small PNG (0.25x) with the document embedded; any other value (normally 0) PNG at 2x with the document embedded"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 6,
+    "when": "invalid table"
+   },
+   {
+    "code": 7,
+    "when": "invalid field"
+   },
+   {
+    "code": 54,
+    "when": "field is not a Picture field"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   },
+   {
+    "code": 8,
+    "when": "picture could not be rendered"
+   }
+  ],
+  "notes": [
+   "The table, field and field type are checked before the area.",
+   "Only sets the field: save the record yourself.",
+   "Restore with CT FIELD TO AREA or CT PICTURE TO AREA."
+  ]
+ },
+ "CT FIELD TO AREA": {
+  "summary": "Loads an area's document from a Picture field of the current record.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "table": "Table number",
+   "field": "Picture field number"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 6,
+    "when": "invalid table"
+   },
+   {
+    "code": 7,
+    "when": "invalid field"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 8,
+    "when": "picture without an embedded document could not be decoded"
+   },
+   {
+    "code": 18,
+    "when": "embedded document version no longer supported"
+   },
+   {
+    "code": 19,
+    "when": "embedded document from a later version"
+   }
+  ],
+  "notes": [
+   "A picture with an embedded document (from CT AREA TO FIELD, CT Area to picture, CT SAVE DOCUMENT PNG/SVG) replaces the objects and settings; any other picture replaces all objects with one picture object at 0,0 (settings kept).",
+   "An empty field is ignored."
+  ]
+ },
+ "CT Area to picture": {
+  "summary": "Returns objects of an area as a PNG picture with the native document embedded.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "scope": "-2 whole document with its settings, -1 all objects (with built-in default settings), 0 selected objects, >0 an object ID"
+  },
+  "returns": "PNG picture (rendered at 2x) cropped to the scope's objects; the document is embedded so CT PICTURE TO AREA can restore it",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   },
+   {
+    "code": 8,
+    "when": "picture could not be rendered"
+   }
+  ],
+  "notes": [
+   "With scope -2 or -1 an empty document gives a picture of the whole page."
+  ]
+ },
+ "CT PICTURE TO AREA": {
+  "summary": "Loads an area's document from a picture, or places the picture in it.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "picture": "Picture; one carrying an embedded 4D Chart document restores that document"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 8,
+    "when": "picture could not be decoded"
+   },
+   {
+    "code": 18,
+    "when": "embedded document version no longer supported"
+   },
+   {
+    "code": 19,
+    "when": "embedded document from a later version"
+   }
+  ],
+  "notes": [
+   "A picture without an embedded document replaces all objects with one picture object at 0,0.",
+   "An empty picture is ignored."
+  ]
+ },
+ "CT NEW DOCUMENT": {
+  "summary": "Empties an area: removes all objects and resets its settings to those of the default area.",
+  "params": {
+   "area": "A 4D Chart area reference."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "Clears the undo history; unlike CT DO COMMAND 1001 the settings are reset to the default area's (-1)."
+  ]
+ },
+ "CT OPEN DOCUMENT": {
+  "summary": "Loads a document file into an area, replacing or appending to its contents.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "document": "Full path of the file: native document (.4dct/JSON) or PNG/SVG with an embedded document",
+   "mode": "1 append the file's objects to the current document; any other value replaces the document and its settings"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 20,
+    "when": "document path is empty"
+   },
+   {
+    "code": 17,
+    "when": "file cannot be read, or is not a 4D Chart document (legacy binary documents included)"
+   },
+   {
+    "code": 18,
+    "when": "document version no longer supported"
+   },
+   {
+    "code": 19,
+    "when": "document from a later version"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   }
+  ],
+  "notes": [
+   "No file dialog is shown: pass a path."
+  ]
+ },
+ "CT SAVE DOCUMENT": {
+  "summary": "Writes an area's document, or some of its objects, to a file in native or picture format.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "document": "Full path of the file to write (overwritten)",
+   "type": "\"\", \"4DCT\" or \"JSON\": native versioned JSON document; \"PNG\" (document embedded), \"JPEG\"/\"JPG\", \"PDF\", \"SVG\" (document embedded); case-insensitive",
+   "scope": "-2 whole document with its settings, -1 all objects (with built-in default settings), 0 selected objects, >0 an object ID"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 20,
+    "when": "document path is empty"
+   },
+   {
+    "code": 17,
+    "when": "unknown type or file cannot be written"
+   },
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 16,
+    "when": "no objects"
+   },
+   {
+    "code": 15,
+    "when": "no selection"
+   },
+   {
+    "code": 12,
+    "when": "object ID not found"
+   },
+   {
+    "code": 11,
+    "when": "invalid scope"
+   },
+   {
+    "code": 8,
+    "when": "export failed"
+   }
+  ],
+  "notes": [
+   "With type \"\" scope 0 saves the whole document (like -2).",
+   "PNG and SVG files can be reopened with CT OPEN DOCUMENT."
+  ]
+ },
+ "CT New offscreen area": {
+  "summary": "Creates an invisible area that CT commands can build, export or print.",
+  "params": {},
+  "returns": "Reference of the new offscreen area",
+  "errors": [],
+  "notes": [
+   "The new area starts with the default area's (-1) settings.",
+   "Free it with CT DELETE OFFSCREEN AREA. Dialog panels, Go to Full Window and Save as Template are not available for offscreen areas (error 4)."
+  ]
+ },
+ "CT DELETE OFFSCREEN AREA": {
+  "summary": "Deletes an offscreen area and its document.",
+  "params": {
+   "area": "Offscreen area reference returned by CT New offscreen area"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "not an existing offscreen area (form areas cannot be deleted)"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET AREA BOUNDARY": {
+  "summary": "Returns a rectangle describing an area: its visible view or its document.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "boundaryCode": "1 visible size of an area on a form (0, 0, view width, view height); any other value, or an offscreen area: the document (0, 0, width, height)",
+   "left": "Output: left (points)",
+   "top": "Output: top",
+   "right": "Output: right",
+   "bottom": "Output: bottom"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area (outputs -32000)"
+   }
+  ],
+  "notes": [
+   "Area -1 is not accepted."
+  ]
+ },
+ "CT Chart arrays": {
+  "summary": "Creates a chart in an area from three arrays: category labels, series labels and the data values. Returns the new chart's object ID.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "type": "Chart type codes: 1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike.",
+   "size": "Initial frame: 1 or 2 give a frame from (10;10) to at most (578;390), kept inside the document; 3 a frame inset 10 points from every edge of the document. Other values: error 32.",
+   "categoryArray": "Categories: a Text, Real, Longint, Integer, Time, Date or Boolean array. Numeric and date categories keep their values (used on the X axis of XY charts).",
+   "seriesArray": "Series labels: an array of any of the same types; one series per element.",
+   "valuesArray": "Data values: a Real, Longint, Integer, Time or Date array, series-major: element (s-1) x categoryCount + c holds series s, category c. Extra elements are ignored."
+  },
+  "returns": "The chart's object ID, or -32000 on error.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 33,
+    "when": "category array of an unsupported type"
+   },
+   {
+    "code": 35,
+    "when": "series array of an unsupported type, or fewer values than categories x series"
+   },
+   {
+    "code": 34,
+    "when": "values array is not numeric or date"
+   },
+   {
+    "code": 31,
+    "when": "invalid chart type"
+   },
+   {
+    "code": 32,
+    "when": "size not 1-3"
+   },
+   {
+    "code": 27,
+    "when": "no categories"
+   },
+   {
+    "code": 28,
+    "when": "more than 4096 categories"
+   },
+   {
+    "code": 29,
+    "when": "no series"
+   },
+   {
+    "code": 30,
+    "when": "more than 1024 series"
+   },
+   {
+    "code": 26,
+    "when": "too many objects in the document"
+   }
+  ],
+  "notes": [
+   "Series colours come from the default palette (see CT SET CHART OPTIONS element 32).",
+   "3D charts are created with the legend hidden.",
+   "Charts made from arrays are not rebuilt by CT UPDATE CHART."
+  ]
+ },
+ "CT Chart selection": {
+  "summary": "Creates a chart from the current selection of a table: one category per record (or per distinct value), one series per values field. Returns the new chart's object ID.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "type": "Chart type codes: 1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike.",
+   "size": "Initial frame, 1-3 (see CT Chart arrays).",
+   "groupCategory": "0: every record is its own category; non-zero: records with the same category value share one category and their values are summed.",
+   "table": "Table number.",
+   "categoryField": "Number of the field giving the category of each record.",
+   "valuesFields": "Integer, Longint or Real array of field numbers; each field becomes a series named after the field."
+  },
+  "returns": "The chart's object ID, or -32000 on error.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 6,
+    "when": "invalid table number"
+   },
+   {
+    "code": 7,
+    "when": "invalid category or values field"
+   },
+   {
+    "code": 28,
+    "when": "more than 4096 categories"
+   },
+   {
+    "code": 29,
+    "when": "valuesFields is empty"
+   },
+   {
+    "code": 30,
+    "when": "more than 1024 series"
+   },
+   {
+    "code": 31,
+    "when": "invalid chart type (as CT Chart arrays)"
+   },
+   {
+    "code": 32,
+    "when": "size not 1-3 (as CT Chart arrays)"
+   },
+   {
+    "code": 35,
+    "when": "valuesFields is not a numeric array (checked before the area)"
+   },
+   {
+    "code": 65,
+    "when": "the selection is empty"
+   },
+   {
+    "code": 26,
+    "when": "too many objects in the document"
+   }
+  ],
+  "notes": [
+   "Not thread-safe (reads records).",
+   "The table's current record is restored afterwards.",
+   "Categories from date or numeric fields keep their values; values from several records falling in the same cell are added together.",
+   "The chart remembers its source, so CT UPDATE CHART can rebuild it from a new selection."
+  ]
+ },
+ "CT Chart data": {
+  "summary": "Creates a chart from the current selection of a table, taking the category, the series and the value of each record from three fields. Returns the new chart's object ID.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "type": "Chart type codes: 1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike.",
+   "size": "Initial frame, 1-3 (see CT Chart arrays).",
+   "groupCategory": "0: every record is its own category; non-zero: records with the same category value share one category.",
+   "groupSeries": "Accepted, but the implementation always combines records with the same series value into one series.",
+   "table": "Table number.",
+   "categoryField": "Field number of the category.",
+   "seriesField": "Field number of the series.",
+   "valuesField": "Field number of the value; values that fall in the same category/series cell are summed."
+  },
+  "returns": "The chart's object ID, or -32000 on error.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 6,
+    "when": "invalid table number"
+   },
+   {
+    "code": 7,
+    "when": "invalid category, series or values field"
+   },
+   {
+    "code": 28,
+    "when": "more than 4096 categories"
+   },
+   {
+    "code": 30,
+    "when": "more than 1024 series"
+   },
+   {
+    "code": 31,
+    "when": "invalid chart type (as CT Chart arrays)"
+   },
+   {
+    "code": 32,
+    "when": "size not 1-3 (as CT Chart arrays)"
+   },
+   {
+    "code": 65,
+    "when": "the selection is empty"
+   },
+   {
+    "code": 26,
+    "when": "too many objects in the document"
+   }
+  ],
+  "notes": [
+   "Not thread-safe (reads records).",
+   "The table's current record is restored afterwards.",
+   "Categories from date or numeric fields keep their values; values from several records falling in the same cell are added together.",
+   "The chart remembers its source, so CT UPDATE CHART can rebuild it from a new selection.",
+   "Cells with no record are treated as missing values (not drawn)."
+  ]
+ },
+ "CT GET CHART FILL ATTRIBUTES": {
+  "summary": "Returns the fill pattern and colour of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with a fill: 1 (plot, or a 3D wall), 2, 8.",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "pattern": "Fill pattern: 1 none, 2 background, 3 solid, up to 36 legacy patterns; extensions 100 vertical gradient (lighter at top), 101 horizontal gradient (lighter at left), 102 radial gradient (lighter at centre), 103 vertical gradient (lighter at bottom).",
+   "color": "Fill colour (a 4D Chart colour value, see CT RGB to color / CT Index to color)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000."
+  ]
+ },
+ "CT SET CHART FILL ATTRIBUTES": {
+  "summary": "Sets the fill pattern and colour of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with a fill: 1 (plot, or a 3D wall), 2, 8.",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "pattern": "Fill pattern: 1 none, 2 background, 3 solid, up to 36 legacy patterns; extensions 100 vertical gradient (lighter at top), 101 horizontal gradient (lighter at left), 102 radial gradient (lighter at centre), 103 vertical gradient (lighter at bottom). -1: no change.",
+   "color": "Fill colour; -1: no change."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "For a pie chart, part 8 with category x 100 colours one slice."
+  ]
+ },
+ "CT GET CHART TEXT ATTRIBUTES": {
+  "summary": "Returns the font, size, style and colour of the text of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with text: 2 legend, 3 and 4 axis labels, 5 axis title, 8 and 9 value labels of the series.",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "fontID": "Font number (see CT Font number / CT Font name).",
+   "fontSize": "Size in points.",
+   "style": "Style bits: 0 plain, 1 bold, 2 italic, 4 underline, 8 outline, 16 shadow (summed).",
+   "color": "Text colour."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Part 1 (plot) has no text: error 52."
+  ]
+ },
+ "CT SET CHART TEXT ATTRIBUTES": {
+  "summary": "Sets the font, size, style and colour of the text of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with text: 2 legend, 3 and 4 axis labels, 5 axis title, 8 and 9 value labels of the series.",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "fontID": "Font number; -1: no change.",
+   "fontSize": "Size in points (values below 1 become 1); -1: no change.",
+   "style": "Style bits: 0 plain, 1 bold, 2 italic, 4 underline, 8 outline, 16 shadow; -1: no change.",
+   "color": "Text colour; -1: no change."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "Parts 3 and 4 share the same label text style of the axis."
+  ]
+ },
+ "CT GET CHART LINE ATTRIBUTES": {
+  "summary": "Returns the line pattern, colour and width of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with a line: 1 plot border (not 3D walls), 2 legend border, 3 axis line and ticks, 6, 7, 8 series line, 10 trend line, 13 pie leader lines (one style per chart).",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "pattern": "Line pattern, 1-36 (1 none, 3 solid).",
+   "color": "Line colour.",
+   "lineWidth": "Line width in points (Real)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000."
+  ]
+ },
+ "CT SET CHART LINE ATTRIBUTES": {
+  "summary": "Sets the line pattern, colour and width of a chart part.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. Parts with a line: 1 plot border (not 3D walls), 2 legend border, 3 axis line and ticks, 6, 7, 8 series line, 10 trend line, 13 pie leader lines (one style per chart).",
+   "partSpecifics": "Part specifics: for parts 3-7 the axis (0 category, 1 series, 2 values, 3 second values axis); for parts 8, 9 and 10 the series number x 100 (pie charts: category number x 100); for part 1 on a 3D chart, 1-3 selects one of the three walls; ignored for parts 2 and 13.",
+   "pattern": "Line pattern, 1-36; -1: no change.",
+   "color": "Line colour; -1: no change.",
+   "lineWidth": "Width in points; -1: no change."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "parts 3-5 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 48,
+    "when": "parts 6-7 with partSpecifics outside 0-3"
+   },
+   {
+    "code": 14,
+    "when": "parts 8-10 with a series number (partSpecifics / 100) out of range"
+   },
+   {
+    "code": 52,
+    "when": "unknown part type, or the part has no attribute of this kind"
+   }
+  ],
+  "notes": [
+   "Trend lines (part 10) default to the series colour, dashed, 1.5 pt; leader lines (part 13) to grey, 0.75 pt."
+  ]
+ },
+ "CT GET VALUE ATTRIBUTES": {
+  "summary": "Returns how data values are labelled on a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "position": "Position of the value labels: 0 none, 1 outside top, 2 outside bottom, 3 inside top, 4 inside middle, 5 inside bottom, 6 on the axis (drawn like 4), 8 left, 9 right, 10 under (8-10 only on vertical charts; drawn like 4 otherwise).",
+   "display": "What the label shows: 1 the value, 2 the percentage, 3 the category, 4 value and percentage, 5 category and percentage.",
+   "orientation": "Orientation: 0 standard, 1 vertical (stacked letters), 2 rotated right, 3 rotated left.",
+   "format": "Display format of the value (a number format, or a date format when values are dates)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000. format receives an empty string.",
+   "Defaults: position 0, display 1, orientation 0, empty format."
+  ]
+ },
+ "CT SET VALUE ATTRIBUTES": {
+  "summary": "Sets how data values are labelled on a chart: where the labels go, what they show, their orientation and format.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "position": "Position of the value labels: 0 none, 1 outside top, 2 outside bottom, 3 inside top, 4 inside middle, 5 inside bottom, 6 on the axis (drawn like 4), 8 left, 9 right, 10 under (8-10 only on vertical charts; drawn like 4 otherwise). -1: no change.",
+   "display": "What the label shows: 1 the value, 2 the percentage, 3 the category, 4 value and percentage, 5 category and percentage. -1: no change.",
+   "orientation": "Orientation: 0 standard, 1 vertical (stacked letters), 2 rotated right, 3 rotated left. -1: no change.",
+   "format": "Display format, always replaced (pass \"\" for the default)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "Percentages are of the category total across series (pie: of the pie's total).",
+   "On a pie chart, positions 3-5 place labels inside the slices; other non-zero positions place them outside."
+  ]
+ },
+ "CT SHOW GRID LINES": {
+  "summary": "Shows or hides the major or minor grid lines of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "grid": "0 minor grid lines, 1 major grid lines.",
+   "visible": "0 hide, any other value show."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   },
+   {
+    "code": 48,
+    "when": "grid not 0 or 1"
+   }
+  ],
+  "notes": [
+   "Grid line style: CT SET CHART LINE ATTRIBUTES with part 6 (major) or 7 (minor)."
+  ]
+ },
+ "CT GET AXIS ATTRIBUTES": {
+  "summary": "Returns the tick marks, crossing location and direction of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "minorTick": "Minor tick marks: 0 none, 1 inside, 2 outside, 3 cross.",
+   "majorTick": "Major tick marks: 0 none, 1 inside, 2 outside, 3 cross.",
+   "location": "Where the category axis crosses the values axis, in values-axis units (0: default).",
+   "reverse": "1 reversed, 0 normal."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: minor 0, major 2, location 0, reverse 0."
+  ]
+ },
+ "CT SET AXIS ATTRIBUTES": {
+  "summary": "Sets the tick marks, crossing location and direction of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "minorTick": "Minor tick marks: 0 none, 1 inside, 2 outside, 3 cross. -1: no change.",
+   "majorTick": "Major tick marks: 0 none, 1 inside, 2 outside, 3 cross. -1: no change.",
+   "location": "Value on the values axis where the category axis is drawn; 0 keeps the default (the zero line for column, area and picture charts, the plot edge otherwise). Always stored (no -1 shortcut).",
+   "reverse": "1 reverse the axis (categories run backwards, values run top-down), 0 normal; -1: no change."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "In this implementation location is used only for the category axis of 2D category charts.",
+   "On the second values axis, inside and outside ticks are mirrored because it sits on the far side."
+  ]
+ },
+ "CT GET LABEL ATTRIBUTES": {
+  "summary": "Returns the position, orientation, format and frequency of the labels of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "position": "Label position: 0 none, 1 top, 2 left, 3 bottom, 4 right. Top/bottom apply to a horizontal axis, left/right to a vertical one; otherwise labels stay on the default side.",
+   "orientation": "Label orientation: 0 normal, 1 vertical, 2 rotated right, 3 rotated left, 4 staggered, 5 wrap around (4 and 5 only along a horizontal axis; elsewhere drawn as normal).",
+   "format": "Display format of the labels (number or date format).",
+   "frequency": "Optional. One label shown every n categories (1-255), or -1 for automatic. Values axes (2, 3) return -32000."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: position 3 (bottom) for axes 0-2, 4 (right) for axis 3; orientation 0; frequency 1."
+  ]
+ },
+ "CT SET LABEL ATTRIBUTES": {
+  "summary": "Sets the position, orientation, format and frequency of the labels of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "position": "Label position: 0 none, 1 top, 2 left, 3 bottom, 4 right. Top/bottom apply to a horizontal axis, left/right to a vertical one; otherwise labels stay on the default side. -1: no change.",
+   "orientation": "Label orientation: 0 normal, 1 vertical, 2 rotated right, 3 rotated left, 4 staggered, 5 wrap around (4 and 5 only along a horizontal axis; elsewhere drawn as normal). -1: no change.",
+   "format": "Display format, always replaced (\"\" for the default).",
+   "frequency": "Optional. Category and series axes only: show one label in n, clamped to 1-255; 0 (also an omitted parameter) means 1; -1 picks the smallest step at which labels do not overlap. Ignored for values axes."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "3D charts use the frequency but always place labels on their default side."
+  ]
+ },
+ "CT GET TITLE ATTRIBUTES": {
+  "summary": "Returns the position, orientation and text of the title of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "position": "Title position: 0 none, 1 top, 2 left, 3 bottom, 4 right.",
+   "orientation": "Title orientation: 0 normal, 1 vertical (stacked letters), 2 rotated right, 3 rotated left.",
+   "title": "Title text."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000. title receives an empty string."
+  ]
+ },
+ "CT SET TITLE ATTRIBUTES": {
+  "summary": "Sets the position, orientation and text of the title of one axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis: 0 category (X), 1 series (3D charts), 2 values (Y), 3 second values axis (extension).",
+   "position": "Title position: 0 none, 1 top, 2 left, 3 bottom, 4 right. -1: no change.",
+   "orientation": "Title orientation: 0 normal, 1 vertical (stacked letters), 2 rotated right, 3 rotated left. -1: no change.",
+   "title": "Title text, always replaced; cut to 255 characters."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 47,
+    "when": "axis not 0-3"
+   }
+  ],
+  "notes": [
+   "A title is drawn only when its position is not 0 and its text is not empty; the default position is 0.",
+   "Title font: CT SET CHART TEXT ATTRIBUTES with part 5."
+  ]
+ },
+ "CT GET LEGEND ATTRIBUTES": {
+  "summary": "Returns the display settings of a chart's legend.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "display": "1 shown, 0 hidden.",
+   "orientation": "1 vertical (items stacked), 0 horizontal (items in a row).",
+   "reverseOrder": "1 items in reverse order, 0 normal.",
+   "reverseKey": "1 key drawn after the text, 0 before it.",
+   "location": "Location: 0 at an offset from the chart's top-left corner, 1 top left, 2 bottom left, 3 top right, 4 bottom right, 5 left, 6 right, 7 top, 8 bottom.",
+   "horizOffset": "Horizontal offset in points (used with location 0).",
+   "vertOffset": "Vertical offset in points (used with location 0)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: display 1 (0 for 3D charts), orientation 1, location 6, offsets 0."
+  ]
+ },
+ "CT SET LEGEND ATTRIBUTES": {
+  "summary": "Sets whether and where a chart's legend is shown, its layout and item order.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "display": "1 show, 0 hide; -1: no change.",
+   "orientation": "1 vertical, 0 horizontal; -1: no change.",
+   "reverseOrder": "1 reverse the item order; -1: no change.",
+   "reverseKey": "1 put the key after the text; -1: no change.",
+   "location": "Location: 0 at an offset from the chart's top-left corner, 1 top left, 2 bottom left, 3 top right, 4 bottom right, 5 left, 6 right, 7 top, 8 bottom. -1: no change.",
+   "horizOffset": "Horizontal offset in points from the chart's left edge; stored only when the location is 0.",
+   "vertOffset": "Vertical offset in points from the chart's top edge; stored only when the location is 0."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "Legend items are the series, or the categories for a pie chart.",
+   "Locations 1-8 take room from the plot; location 0 overlays the legend."
+  ]
+ },
+ "CT Get legend text": {
+  "summary": "Returns the text of one legend item: the custom text if one was set, otherwise the series label (category label for a pie chart).",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "legendItem": "Item number, from 1 to the number of series (categories for a pie chart)."
+  },
+  "returns": "The item's text; empty string on error.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 14,
+    "when": "legendItem out of range"
+   }
+  ],
+  "notes": []
+ },
+ "CT SET LEGEND TEXT": {
+  "summary": "Replaces the text shown for one legend item without changing the chart data.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "legendItem": "Item number, from 1 to the number of series (categories for a pie chart).",
+   "legendtext": "Text to display."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 14,
+    "when": "legendItem out of range"
+   }
+  ],
+  "notes": [
+   "Only the legend changes; series labels on axes are unaffected."
+  ]
+ },
+ "CT GET REAL SCALE": {
+  "summary": "Returns the numeric scale settings of the values axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 if the minimum is automatic, 0 if manual.",
+   "maxAuto": "1 if the maximum is automatic, 0 if manual.",
+   "majIncrAuto": "1 if the major increment is automatic, 0 if manual.",
+   "minIncrAuto": "1 if the minor increment is automatic, 0 if manual.",
+   "minimum": "Manual minimum.",
+   "maximum": "Manual maximum.",
+   "majorIncr": "Manual major increment (distance between major ticks/labels).",
+   "minorIncr": "Manual minor increment."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: all automatic; minimum 0, maximum 100, major 10, minor 2."
+  ]
+ },
+ "CT SET REAL SCALE": {
+  "summary": "Sets the numeric scale (limits and tick increments) of the values axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 automatic minimum, 0 use the value given; -1: no change.",
+   "maxAuto": "1 automatic maximum, 0 use the value given; -1: no change.",
+   "majIncrAuto": "1 automatic major increment, 0 use the value given; -1: no change.",
+   "minIncrAuto": "1 automatic minor increment, 0 use the value given; -1: no change.",
+   "minimum": "Minimum, always stored.",
+   "maximum": "Maximum, always stored.",
+   "majorIncr": "Major increment; stored only when greater than 0.",
+   "minorIncr": "Minor increment; stored only when greater than 0."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 66,
+    "when": "minimum and maximum both manual and maximum not greater than minimum; the auto flags passed are still applied"
+   }
+  ],
+  "notes": [
+   "A manual value is used only when its auto flag is 0; a manual increment that would give too many ticks (over 200 major or 1000 minor) falls back to the automatic one.",
+   "There is no axis parameter: the second values axis (extension) is always scaled automatically."
+  ]
+ },
+ "CT GET X REAL SCALE": {
+  "summary": "Returns the numeric scale settings of the X axis (category axis) of an XY chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 if the minimum is automatic, 0 if manual.",
+   "maxAuto": "1 if the maximum is automatic, 0 if manual.",
+   "majIncrAuto": "1 if the major increment is automatic, 0 if manual.",
+   "minIncrAuto": "1 if the minor increment is automatic, 0 if manual.",
+   "minimum": "Manual minimum.",
+   "maximum": "Manual maximum.",
+   "majorIncr": "Manual major increment (distance between major ticks/labels).",
+   "minorIncr": "Manual minor increment."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: all automatic; minimum 0, maximum 100, major 10, minor 2."
+  ]
+ },
+ "CT SET X REAL SCALE": {
+  "summary": "Sets the numeric scale (limits and tick increments) of the X axis (category axis) of an XY chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 automatic minimum, 0 use the value given; -1: no change.",
+   "maxAuto": "1 automatic maximum, 0 use the value given; -1: no change.",
+   "majIncrAuto": "1 automatic major increment, 0 use the value given; -1: no change.",
+   "minIncrAuto": "1 automatic minor increment, 0 use the value given; -1: no change.",
+   "minimum": "Minimum, always stored.",
+   "maximum": "Maximum, always stored.",
+   "majorIncr": "Major increment; stored only when greater than 0.",
+   "minorIncr": "Minor increment; stored only when greater than 0."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 66,
+    "when": "minimum and maximum both manual and maximum not greater than minimum; the auto flags passed are still applied"
+   }
+  ],
+  "notes": [
+   "A manual value is used only when its auto flag is 0; a manual increment that would give too many ticks falls back to the automatic one.",
+   "In this implementation the X scale is used by XY charts (type 8), whose categories are numbers or dates."
+  ]
+ },
+ "CT GET DATE SCALE": {
+  "summary": "Returns the date scale (limits and tick increments) of the values axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 if the minimum is automatic, 0 if manual.",
+   "maxAuto": "1 if the maximum is automatic, 0 if manual.",
+   "majIncrAuto": "1 if the major increment is automatic, 0 if manual.",
+   "minIncrAuto": "1 if the minor increment is automatic, 0 if manual.",
+   "minimum": "Manual minimum date.",
+   "maximum": "Manual maximum date.",
+   "majIncrType": "Major increment unit: 1 days, 2 months, 3 years, 4 weeks.",
+   "majIncr": "Number of units between major ticks.",
+   "minIncrType": "Minor increment unit: 1 days, 2 months, 3 years, 4 weeks.",
+   "minIncr": "Number of units between minor ticks."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, integer outputs receive -32000 and the dates are empty (!00-00-00!).",
+   "Defaults: all automatic, unit 1 (days), increment 1.",
+   "In this implementation the values-axis date scale is stored and returned, but drawing of the values axis uses the real scale (CT SET REAL SCALE)."
+  ]
+ },
+ "CT SET DATE SCALE": {
+  "summary": "Sets the date scale (limits and tick increments) of the values axis of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 automatic minimum, 0 manual; -1: no change.",
+   "maxAuto": "1 automatic maximum, 0 manual; -1: no change.",
+   "majIncrAuto": "1 automatic major increment, 0 manual; -1: no change.",
+   "minIncrAuto": "1 automatic minor increment, 0 manual; -1: no change.",
+   "minimum": "Minimum date, always stored.",
+   "maximum": "Maximum date, always stored.",
+   "majIncrType": "Major increment unit: 1 days, 2 months, 3 years, 4 weeks. Stored only when greater than 0.",
+   "majorIncr": "Units between major ticks; stored only when greater than 0.",
+   "minIncrType": "Minor increment unit: 1 days, 2 months, 3 years, 4 weeks. Stored only when greater than 0.",
+   "minorIncr": "Units between minor ticks; stored only when greater than 0."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "Defaults: all automatic, unit 1 (days), increment 1.",
+   "In this implementation the values-axis date scale is stored and returned, but drawing of the values axis uses the real scale (CT SET REAL SCALE)."
+  ]
+ },
+ "CT GET X DATE SCALE": {
+  "summary": "Returns the date scale (limits and tick increments) of the X axis of an XY chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 if the minimum is automatic, 0 if manual.",
+   "maxAuto": "1 if the maximum is automatic, 0 if manual.",
+   "majIncrAuto": "1 if the major increment is automatic, 0 if manual.",
+   "minIncrAuto": "1 if the minor increment is automatic, 0 if manual.",
+   "minimum": "Manual minimum date.",
+   "maximum": "Manual maximum date.",
+   "majIncrType": "Major increment unit: 1 days, 2 months, 3 years, 4 weeks.",
+   "majIncr": "Number of units between major ticks.",
+   "minIncrType": "Minor increment unit: 1 days, 2 months, 3 years, 4 weeks.",
+   "minorIncr": "Number of units between minor ticks."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, integer outputs receive -32000 and the dates are empty (!00-00-00!).",
+   "Defaults: all automatic, unit 1 (days), increment 1.",
+   "Used for the X axis of an XY chart whose categories are dates; minor date increments are stored but no minor ticks are drawn."
+  ]
+ },
+ "CT SET X DATE SCALE": {
+  "summary": "Sets the date scale (limits and tick increments) of the X axis of an XY chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "minAuto": "1 automatic minimum, 0 manual; -1: no change.",
+   "maxAuto": "1 automatic maximum, 0 manual; -1: no change.",
+   "majIncrAuto": "1 automatic major increment, 0 manual; -1: no change.",
+   "minIncrAuto": "1 automatic minor increment, 0 manual; -1: no change.",
+   "minimum": "Minimum date, always stored.",
+   "maximum": "Maximum date, always stored.",
+   "majIncrType": "Major increment unit: 1 days, 2 months, 3 years, 4 weeks. Stored only when greater than 0.",
+   "majorIncr": "Units between major ticks; stored only when greater than 0.",
+   "minIncrType": "Minor increment unit: 1 days, 2 months, 3 years, 4 weeks. Stored only when greater than 0.",
+   "minorIncr": "Units between minor ticks; stored only when greater than 0."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "Defaults: all automatic, unit 1 (days), increment 1.",
+   "Used for the X axis of an XY chart whose categories are dates; minor date increments are stored but no minor ticks are drawn."
+  ]
+ },
+ "CT GET DEPTH": {
+  "summary": "Returns the depth effect (pseudo-3D offset) of a 2D chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "horizontal": "Horizontal depth offset in points (0-100).",
+   "vertical": "Vertical depth offset in points (0-100)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: 0 and 0 (flat)."
+  ]
+ },
+ "CT SET DEPTH": {
+  "summary": "Gives a 2D chart a depth effect: bars and areas get side and top faces offset by the given amounts.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "horizontal": "Horizontal offset in points, clamped to 0-100.",
+   "vertical": "Vertical offset in points, clamped to 0-100."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 66,
+    "when": "a value of -32000 or less"
+   },
+   {
+    "code": 55,
+    "when": "the chart is a 3D type (100-105)"
+   }
+  ],
+  "notes": [
+   "The plot area is narrowed by the horizontal depth."
+  ]
+ },
+ "CT GET 3D VIEW": {
+  "summary": "Returns the viewing angles of a 3D chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "rotation": "Rotation in degrees (0-90).",
+   "elevation": "Elevation in degrees (0-90)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "Defaults: rotation 30, elevation 20. Works for any chart type."
+  ]
+ },
+ "CT SET 3D VIEW": {
+  "summary": "Sets the rotation and elevation from which a 3D chart is viewed.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "rotation": "Rotation in degrees, 0-90.",
+   "elevation": "Elevation in degrees, 0-90."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 66,
+    "when": "rotation or elevation outside 0-90"
+   },
+   {
+    "code": 55,
+    "when": "the chart is not a 3D type (100-105)"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET CHART PART": {
+  "summary": "Returns the chart part the user last clicked (or double-clicked) in the chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Part type: 1 plot area, 2 legend, 3 axis, 4 axis labels, 5 axis title, 6 major grid lines, 7 minor grid lines, 8 series (pie: slice), 9 value labels; extensions 10 trend line, 13 pie leader lines. 0 when no part has been clicked.",
+   "partSpecifics": "Specifics of that part: the axis number for axis, label, title and grid parts; series number x 100 for series and value labels (pie: category x 100), possibly plus a small face number for faces of 3D or depth bars; category x 100 for pie leader lines."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "The selection is recorded by clicks in an area shown on a form; offscreen areas return 0, 0 unless a part was stored in the document."
+  ]
+ },
+ "CT GET CHART OPTIONS": {
+  "summary": "Fills an array with the type-specific options of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "options": "Integer (or Longint/Real) array receiving the options; resized. Legacy elements by chart type (defaults in brackets). Area 1, scatter 5: 1 orientation (0 vertical, 1 horizontal), 2 stacking (0 normal, 1 stacked, 2 stacked proportional) [0,0]. Column 2: 1, 2 as area, 3 overlap % (0-100), 4 gap % (0-100) [0,0,0,30]. Line 4: 1, 2 as area, 3 show points 0/1 [0,0,1]. Picture 3: 1-4 as column, 5 horizontal alignment (0 left, 1 centre, 2 right), 6 vertical alignment (0 top, 1 centre, 2 bottom), 7 horizontal and 8 vertical display (0 clipped, 1 stretched, 2 repeated) [0,0,0,30,1,2,1,2]. Pie 6: 1 start angle in degrees (0-360) [0]. Polar 7: none. XY 8: 1 points (0 none, 1 circles, 2 squares, 3 stars), 2 lines (0 none, 1 straight, 2 arrows), 3 regression line 0/1 [1,1,0]. 3D column 100: 1 category % of (0 width, 1 gap), 2 series % of (0 width, 1 gap), 3 category %, 4 series %, 5 sides (0 all, 1 tops only) [0,0,70,70,0]. 3D line 101 / 3D area 102: 1 series % of, 2 series % [0,70]. 3D surface 103: 1 sides (0 all, 1 tops only) [0]. 3D triangle 104: 1 flipped 0/1, 2 plot zero values 0/1, 3 series % of, 4 series % [0,0,0,70]. 3D spike 105: 1 head (0 oval, 1 square) [0]. Extension block, elements 21-40 (same meaning for every type): 21 logarithmic values axis 0/1, 22 logarithmic second values axis 0/1, 23 line shape (0 straight, 1 smooth, 2 step), 24 point markers (0 legacy, 1 none, 2 circle, 3 square, 4 diamond, 5 triangle), 25 trend line (0 none, 1 linear regression, 2 moving average), 26 moving-average period (0 = 3, or 2-100), 27 pie hole % of radius (0-90), 28 column corner radius in points (0-20), 29 pie leader lines 0/1, 30 bit mask of series (1-31) on the second values axis, 31 bit mask of column-chart series drawn as lines, 32 default series colours (0 plugin default, 1 classic Macintosh, 2 colour-blind safe, 3 greys, 4 pastel). Elements 9-20 are unused."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "The array has the type's legacy length (0 to 8 elements), or 40 elements when any extension element (21-40) is non-zero.",
+   "Stored but not used for drawing in this implementation: picture options 5-6 (and 7-8 except the value 2), 3D column options 1-2, the \"series % of\" option of 3D line, 3D area and 3D triangle charts."
+  ]
+ },
+ "CT SET CHART OPTIONS": {
+  "summary": "Sets the type-specific options of a chart from an array, including the plugin's extension options (elements 21-40).",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "options": "Integer, Longint or Real array. Legacy elements by chart type (defaults in brackets). Area 1, scatter 5: 1 orientation (0 vertical, 1 horizontal), 2 stacking (0 normal, 1 stacked, 2 stacked proportional) [0,0]. Column 2: 1, 2 as area, 3 overlap % (0-100), 4 gap % (0-100) [0,0,0,30]. Line 4: 1, 2 as area, 3 show points 0/1 [0,0,1]. Picture 3: 1-4 as column, 5 horizontal alignment (0 left, 1 centre, 2 right), 6 vertical alignment (0 top, 1 centre, 2 bottom), 7 horizontal and 8 vertical display (0 clipped, 1 stretched, 2 repeated) [0,0,0,30,1,2,1,2]. Pie 6: 1 start angle in degrees (0-360) [0]. Polar 7: none. XY 8: 1 points (0 none, 1 circles, 2 squares, 3 stars), 2 lines (0 none, 1 straight, 2 arrows), 3 regression line 0/1 [1,1,0]. 3D column 100: 1 category % of (0 width, 1 gap), 2 series % of (0 width, 1 gap), 3 category %, 4 series %, 5 sides (0 all, 1 tops only) [0,0,70,70,0]. 3D line 101 / 3D area 102: 1 series % of, 2 series % [0,70]. 3D surface 103: 1 sides (0 all, 1 tops only) [0]. 3D triangle 104: 1 flipped 0/1, 2 plot zero values 0/1, 3 series % of, 4 series % [0,0,0,70]. 3D spike 105: 1 head (0 oval, 1 square) [0]. Extension block, elements 21-40 (same meaning for every type): 21 logarithmic values axis 0/1, 22 logarithmic second values axis 0/1, 23 line shape (0 straight, 1 smooth, 2 step), 24 point markers (0 legacy, 1 none, 2 circle, 3 square, 4 diamond, 5 triangle), 25 trend line (0 none, 1 linear regression, 2 moving average), 26 moving-average period (0 = 3, or 2-100), 27 pie hole % of radius (0-90), 28 column corner radius in points (0-20), 29 pie leader lines 0/1, 30 bit mask of series (1-31) on the second values axis, 31 bit mask of column-chart series drawn as lines, 32 default series colours (0 plugin default, 1 classic Macintosh, 2 colour-blind safe, 3 greys, 4 pastel). Elements 9-20 are unused."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 35,
+    "when": "options is not a numeric array"
+   },
+   {
+    "code": 52,
+    "when": "an extension element (21-40) is out of range; nothing is changed"
+   }
+  ],
+  "notes": [
+   "Legacy elements missing from a short array take the type's defaults, so read the options first and change only what you need.",
+   "An array shorter than 21 elements leaves the extension block as it was.",
+   "Changing element 32 recolours series that still have the previous palette's colours; colours set explicitly are kept.",
+   "Stored but not used for drawing in this implementation: picture options 5-6 (and 7-8 except the value 2), 3D column options 1-2, the \"series % of\" option of 3D line, 3D area and 3D triangle charts."
+  ]
+ },
+ "CT Get chart type": {
+  "summary": "Returns the type code of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart."
+  },
+  "returns": "The chart type code (1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike.), or -32000 on error.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": []
+ },
+ "CT SET CHART TYPE": {
+  "summary": "Changes the type of an existing chart, keeping its data and styles.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "type": "Chart type codes: 1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 31,
+    "when": "invalid chart type"
+   }
+  ],
+  "notes": [
+   "The legacy option elements are reset to the new type's defaults; the extension block (21-40) is kept.",
+   "The legend display setting is not changed."
+  ]
+ },
+ "CT UPDATE CHART": {
+  "summary": "Rebuilds a chart made by CT Chart selection or CT Chart data from the current selection of its table, using the same fields and grouping.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "displayAlert": "Accepted for compatibility; the implementation does not read it."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 6,
+    "when": "the table is no longer valid"
+   },
+   {
+    "code": 7,
+    "when": "a field is no longer valid"
+   },
+   {
+    "code": 65,
+    "when": "the table's selection is empty"
+   },
+   {
+    "code": 28,
+    "when": "more than 4096 categories"
+   },
+   {
+    "code": 30,
+    "when": "more than 1024 series"
+   }
+  ],
+  "notes": [
+   "Charts made by CT Chart arrays have nothing to update: the command does nothing and sets no error.",
+   "Existing styles are kept; new series get palette colours.",
+   "Not thread-safe (reads records)."
+  ]
+ },
+ "CT Get chart picture": {
+  "summary": "Returns the picture assigned to a series of a chart or, if none, an image of the whole chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "8 (series) to get the picture assigned with CT SET CHART PICTURE; any other value renders the chart.",
+   "partSpecifics": "Series number x 100 (with partType 8)."
+  },
+  "returns": "A picture: the series' assigned picture, otherwise the chart rendered alone as PNG at twice its frame size.",
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 8,
+    "when": "the chart could not be rendered"
+   }
+  ],
+  "notes": [
+   "The chart is rendered alone, without selection handles."
+  ]
+ },
+ "CT SET CHART PICTURE": {
+  "summary": "Assigns a picture to a series of a chart; picture charts (type 3) draw their bars with it.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "partType": "Must be 8 (series).",
+   "partSpecifics": "Series number x 100.",
+   "picture": "Picture in a format the plugin can decode (for example PNG or JPEG)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 8,
+    "when": "the picture cannot be decoded (checked before the area)"
+   },
+   {
+    "code": 52,
+    "when": "partType is not 8"
+   },
+   {
+    "code": 14,
+    "when": "series number out of range"
+   }
+  ],
+  "notes": [
+   "In a picture chart the picture is tiled when option 7 or 8 is 2 (repeated), otherwise stretched over the bar; alignment options 5 and 6 are stored but not used."
+  ]
+ },
+ "CT EXPLODE PIE": {
+  "summary": "Pulls one slice, or all slices, of a pie chart away from the centre.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "category": "Category (slice) number, 1 to the number of categories; 0 or -1 for all slices.",
+   "percentage": "Offset as a percentage of the radius, clamped to 0-100 (0 puts the slice back)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 55,
+    "when": "the chart is not a pie chart"
+   },
+   {
+    "code": 14,
+    "when": "category out of range"
+   }
+  ],
+  "notes": []
+ },
+ "CT GET TIPS ATTRIBUTES": {
+  "summary": "Returns the tip (hover label) settings of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis setting (stored and returned).",
+   "toolbar": "Toolbar setting (stored and returned).",
+   "status": "0 off, 1 always, 2 on request (while the Ctrl or Command key is held).",
+   "contents": "Contents setting (stored and returned).",
+   "format": "Display format (stored and returned).",
+   "formatX": "Display format for X values (stored and returned).",
+   "method": "Name of a method (stored and returned)."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000. Text outputs receive empty strings.",
+   "All values default to 0 or empty."
+  ]
+ },
+ "CT SET TIPS ATTRIBUTES": {
+  "summary": "Sets the tip (hover label) settings of a chart.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "axis": "Axis setting (stored and returned). -1: no change.",
+   "toolBar": "Toolbar setting (stored and returned). -1: no change.",
+   "status": "0 off, 1 always, 2 on request (while the Ctrl or Command key is held). -1: no change.",
+   "contents": "Contents setting (stored and returned). -1: no change.",
+   "format": "Display format (stored and returned). Always replaced.",
+   "formatX": "Display format for X values (stored and returned). Always replaced.",
+   "method": "Name of a method (stored and returned). Always replaced."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "The settings are stored in the document. In an area on a form, when status is 1 (or 2 with Ctrl/Command held), hovering a series shows the series name; the other settings are kept but not used by that hover label."
+  ]
+ },
+ "CT GET CHART COORDINATES": {
+  "summary": "Returns the rectangle of a chart's plot area (the region inside the axes) in document coordinates.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "left": "Left, in points, rounded.",
+   "top": "Top, in points.",
+   "right": "Right, in points.",
+   "bottom": "Bottom, in points."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   }
+  ],
+  "notes": [
+   "On error, output parameters receive -32000.",
+   "The rectangle is computed by the chart layout, or is the one set with CT SET CHART COORDINATES."
+  ]
+ },
+ "CT SET CHART COORDINATES": {
+  "summary": "Fixes the plot area of a chart to a given rectangle instead of letting the layout compute it.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "object": "ID of a chart object in the area, or 0 for the first selected chart.",
+   "left": "Left, in document points.",
+   "top": "Top, in document points.",
+   "right": "Right, in document points.",
+   "bottom": "Bottom, in document points."
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "area reference is invalid"
+   },
+   {
+    "code": 12,
+    "when": "no object with that ID"
+   },
+   {
+    "code": 13,
+    "when": "the object is not a chart (or, with object 0, the selection holds no chart)"
+   },
+   {
+    "code": 15,
+    "when": "object is 0 and nothing is selected"
+   },
+   {
+    "code": 50,
+    "when": "the rectangle is less than 4 points wide or high"
+   }
+  ],
+  "notes": [
+   "Corners may be given in either order (the rectangle is normalized).",
+   "The rectangle is stored relative to the chart's frame, so it moves with the chart."
+  ]
+ },
+ "CT PRINT": {
+  "summary": "Prints an area's document page.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "cancellable": "1 the user can cancel printing; other values not",
+   "printDialog": "1 show the print dialog; other values print directly"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 1,
+    "when": "invalid area"
+   },
+   {
+    "code": 20,
+    "when": "printing cancelled, or the PDF file destination could not be written"
+   },
+   {
+    "code": 59,
+    "when": "no printer or print system available"
+   },
+   {
+    "code": 8,
+    "when": "page could not be rendered"
+   }
+  ],
+  "notes": [
+   "Without Page Setup (CT DO COMMAND 1008) the page is the document; with it, the whole sheet at 100% with the document at the margins.",
+   "Honors 4D's SET PRINT OPTION destination: a PDF file destination (3, macOS) writes the PDF there; a file destination (2) with a path writes the output there without a dialog; otherwise it prints to 4D's current printer.",
+   "Vector PDF on macOS, printer resolution on Windows."
+  ]
+ },
+ "CT PRINT MERGE": {
+  "summary": "Prints one page per record of a table's current selection, with field and expression references showing each record's values.",
+  "params": {
+   "area": "A 4D Chart area reference.",
+   "table": "Table number; 0 opens the Create Merge Selection panel in an area on a form (pick the table, the selection prints after OK) and returns at once",
+   "cancellable": "1 the user can cancel",
+   "printDialog": "1 show the print dialog"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 4,
+    "when": "called outside the main process; table 0 when the area is not shown on a form or the database has no tables"
+   },
+   {
+    "code": 6,
+    "when": "invalid table number"
+   },
+   {
+    "code": 1,
+    "when": "invalid area (table 0 reports 4 instead)"
+   },
+   {
+    "code": 20,
+    "when": "cancelled"
+   },
+   {
+    "code": 59,
+    "when": "no printer available"
+   },
+   {
+    "code": 8,
+    "when": "pages could not be rendered"
+   }
+  ],
+  "notes": [
+   "An empty selection prints nothing (no error).",
+   "The current record and the area's document are left unchanged.",
+   "Destination and paper are handled as in CT PRINT."
+  ]
+ },
+ "CT RGB to color": {
+  "summary": "Converts 16-bit red, green and blue components to a colour longint.",
+  "params": {
+   "red": "Red, 0-65535",
+   "green": "Green, 0-65535",
+   "blue": "Blue, 0-65535"
+  },
+  "returns": "Colour longint 0x00RRGGBB (each component reduced to 8 bits by dropping the low byte), or -32000 on error",
+  "errors": [
+   {
+    "code": 41,
+    "when": "a component outside 0-65535"
+   }
+  ],
+  "notes": []
+ },
+ "CT COLOR TO RGB": {
+  "summary": "Splits a colour longint into 16-bit red, green and blue components.",
+  "params": {
+   "color": "Colour longint 0x00RRGGBB (0-0xFFFFFF)",
+   "red": "Output: red 0-65535",
+   "green": "Output: green 0-65535",
+   "blue": "Output: blue 0-65535"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 42,
+    "when": "colour outside 0-0xFFFFFF (outputs -32000)"
+   }
+  ],
+  "notes": [
+   "Each 8-bit channel is scaled by 257 (0xFF gives 65535)."
+  ]
+ },
+ "CT Index to color": {
+  "summary": "Returns the colour longint of an entry in the 256-colour palette.",
+  "params": {
+   "index": "Palette index 1-256: 1-215 a 6x6x6 colour cube from white (1) downward, 216-225 reds, 226-235 greens, 236-245 blues, 246-255 greys (light to dark), 256 black"
+  },
+  "returns": "Colour longint 0x00RRGGBB, or -32000 on error",
+  "errors": [
+   {
+    "code": 43,
+    "when": "index outside 1-256"
+   }
+  ],
+  "notes": [
+   "The same indices are used by colour commands 10001-10256, 19001-19256, 21001-21256 of CT DO COMMAND."
+  ]
+ },
+ "CT Color to index": {
+  "summary": "Returns the palette index nearest to a colour.",
+  "params": {
+   "color": "Colour longint 0x00RRGGBB (0-0xFFFFFF)"
+  },
+  "returns": "Index 1-256 of the nearest palette colour (smallest RGB distance), or -32000 on error",
+  "errors": [
+   {
+    "code": 42,
+    "when": "colour outside 0-0xFFFFFF"
+   }
+  ],
+  "notes": []
+ },
+ "CT Font name": {
+  "summary": "Returns the font name for a 4D Chart font number.",
+  "params": {
+   "fontNumber": "Font number (from CT Font number or CT GET TEXT ATTRIBUTES)"
+  },
+  "returns": "Font name; empty for 0 (the default/UI font) or an unknown number",
+  "errors": [
+   {
+    "code": 64,
+    "when": "unknown font number (other than 0)"
+   }
+  ],
+  "notes": [
+   "Built-in numbers: 0 default, 1 Helvetica, 2 Arial, 3 Times New Roman, 4 Courier New, 5 Verdana, 6 Georgia, 7 Menlo, 8 Segoe UI, 9 Hiragino Sans, 10 Yu Gothic UI, 11 Meiryo; others are numbered as registered during the session."
+  ]
+ },
+ "CT Font number": {
+  "summary": "Returns the 4D Chart font number for a font name, registering the name if it is new.",
+  "params": {
+   "fontName": "Font family name"
+  },
+  "returns": "Font number, or -32000 for an empty name",
+  "errors": [
+   {
+    "code": 64,
+    "when": "empty font name"
+   }
+  ],
+  "notes": [
+   "An unknown name is given a new number (whether or not the font is installed); numbers beyond the built-in ones last only for the session."
+  ]
+ },
+ "CT Clipboard to picture": {
+  "summary": "Returns the picture on the system clipboard.",
+  "params": {},
+  "returns": "PNG picture (other image data on the clipboard is converted to PNG)",
+  "errors": [
+   {
+    "code": 44,
+    "when": "the clipboard holds no picture"
+   }
+  ],
+  "notes": []
+ },
+ "CT PICTURE TO CLIPBOARD": {
+  "summary": "Puts a picture on the system clipboard as PNG.",
+  "params": {
+   "picture": "Picture to copy (converted to PNG if needed)"
+  },
+  "returns": null,
+  "errors": [
+   {
+    "code": 8,
+    "when": "picture empty, undecodable, or could not be written to the clipboard"
+   }
+  ],
+  "notes": []
+ }
+}

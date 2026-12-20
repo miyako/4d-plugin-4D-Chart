@@ -10,6 +10,7 @@ If (Application info.headless)
 	test_merge
 	test_component
 	test_component_compile
+	test_manual
 	
 	LOG EVENT(Into system standard outputs; "PASS"+Char(Line feed); Information message)
 	

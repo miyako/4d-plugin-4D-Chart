@@ -1,0 +1,126 @@
+{
+ "description": "Generated illustrations of the user manual (chapter headers and concept diagrams). They contain no text, interface or brands. Pictures of charts and of the editor are not generated: tools/render_manual_images.py renders them with the plugin (images/charts, images/editor).",
+ "images": [
+  {
+   "file": "art/getting-started.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759700-1Jcqum0INhUP6ovag9Wd",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header: a small open shipping box on a desk from which a simple column chart and a puzzle-piece shaped component rise gently, as if just unpacked. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/concepts.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759768-C4pvhKRXCBW2iRuMNDMG",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about core concepts: three translucent stacked sheets floating in layers, the bottom sheet a plain frame, the middle sheet a page, the top sheet holding a few simple shapes (a small bar chart, a circle, a rounded rectangle). Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/editor.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759769-c3YEr2tGVLC8EtgW6Mt4",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about an interactive editor: a hand holding a simple pencil adjusting the height of one bar in a simple column chart drawn on a sheet, with a small ruler along the sheet edge and a few corner handles around the bar. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no screens or user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/chart-types.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759770-d64EjOqtlI5UNn3WyDLK",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about chart types: a tidy row of small abstract chart objects standing like sculptures on a shelf — a pie, a few columns, a line on a card, a small isometric 3D bar block, a scatter of dots. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/data.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759771-XZcY0GptHzz6dhs9utxF",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about working with data: a simple cylinder database and a neat stack of record cards on the left, with a gentle stream of small squares flowing to the right and forming the bars of a simple column chart. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/export-printing.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759772-b2ZvAkO0lznAbpjet4tL",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about export and printing: a simple desktop printer releasing a sheet with a small pie chart on it, beside it a few blank file sheets fanned out with folded corners, each with a tiny abstract chart. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no file-type labels, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/chartkit.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759773-kiadrtzQD2elsfhMO71m",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about a class library: interlocking building blocks snapping together in a chain, the last block shaped like a small column chart, suggesting chained calls. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no symbols, no code, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/reference.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759774-rgIsNkHmvs0bzWdmXS20",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header for a command reference: a neat card index drawer pulled open, with tabbed cards of different soft colours standing upright, one card slightly raised. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no labels on the tabs, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "art/troubleshooting.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "2:1",
+   "generation_id": "gen-img-1797759776-LbZ2eYjz3cEZLyxa04qk",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector illustration for a software manual chapter header about troubleshooting: a magnifying glass resting over a simple column chart where one bar is being gently straightened by a small wrench. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Generous negative space, thin even outlines, soft shadows, calm editorial style. Absolutely no text, no letters, no numbers, no logos, no brand marks, no warning signs, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "diagrams/area-document-objects.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "16:9",
+   "generation_id": "gen-img-1797778123-wn2xPRx9OugqH0WP6MC2",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector concept diagram, isometric, for a software manual: three nested layers seen at an angle. The outer layer is an empty rectangular frame (a container). Inside it rests a single white page with a thin border. On the page sit four distinct small flat objects, spaced apart: a short block of grey horizontal bars suggesting a line of text, a rounded rectangle, an oval, and a small column chart with three bars. Thin dotted leader lines connect the frame to the page and the page to each object, showing containment. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Thin even outlines, generous spacing, calm editorial style. Absolutely no text, no letters, no numbers, no labels, no logos, no brand marks, no user interface.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  },
+  {
+   "file": "diagrams/form-and-offscreen.webp",
+   "model": "recraft/recraft-v4.1",
+   "provider": "OpenRouter",
+   "aspect_ratio": "16:9",
+   "generation_id": "gen-img-1797778124-YvB19T2QBJaUGN4BZFpN",
+   "cost_usd": 0.035,
+   "date": "2026-12-20",
+   "prompt": "Minimal flat vector concept diagram for a software manual, split into two halves side by side with a thin vertical divider. Left half: a simple generic application window frame (plain rectangle with a thin top bar, no buttons, no icons) containing a column chart with small square selection handles around it and a hand cursor, suggesting interactive editing on screen. Right half: a plain server box (a simple rounded cabinet with a few horizontal slots) with arrows flowing out to a neat stack of three blank sheets, each sheet showing a tiny abstract chart, suggesting charts produced in the background without a window. Restrained palette: slate blue #1F6FB4, soft teal #5BA8A0, warm grey #8A8F98, pale sand accents, on an off-white #F7F6F2 background. Thin even outlines, generous spacing, calm editorial style. Absolutely no text, no letters, no numbers, no labels, no logos, no brand marks, no operating system controls.",
+   "post_processing": "Downscaled to 1200 px wide and re-encoded as WebP (quality 80) with sips and cwebp."
+  }
+ ]
+}
