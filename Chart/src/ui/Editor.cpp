@@ -283,7 +283,10 @@ bool Editor::handle(const InputEvent& e) {
                 Document& d = area_->doc;
                 for (size_t i = d.objects.size(); i-- > 0;) {
                     const Object& o = d.objects[i];
-                    if (o.type != ObjectType::Chart || !o.chart || o.chart->tips.contents == 0) continue;
+                    if (o.type != ObjectType::Chart || !o.chart) continue;
+                    // Tips status: 0 off, 1 always, 2 on request (the Command or Ctrl key held).
+                    int32_t status = o.chart->tips.status;
+                    if (status == 0 || (status == 2 && !(e.modifiers & kCommand))) continue;
                     if (!o.bounds.normalized().contains(p)) continue;
                     int32_t pt = 0, ps = 0;
                     if (hitTestChart(o, p, sharedMeasurer(), pt, ps) && pt == kPartSeries) {
@@ -741,6 +744,7 @@ void Editor::menuBar() {
         item(cmd(2007), 2007, "Ctrl+D");
         item(cmd(2009), 2009, "Ctrl+A");
         ImGui::Separator();
+        item(dialog(2011), 2011);
         if (menu("menu.display")) {
             for (int c = 17001; c <= 17005; ++c) item(cmd(c), c);
             ImGui::EndMenu();
@@ -760,8 +764,25 @@ void Editor::menuBar() {
             ImGui::EndMenu();
         }
         ImGui::Separator();
-        item(cmd(15001), 15001);
-        item(cmd(15002), 15002);
+        item(dialog(4010), 4010);
+        // Axis, Grid Lines and Titles: names follow the chart (series axis for 3D).
+        auto axisMenu = [&](const char* key, int32_t base, bool dialogs) {
+            if (!menu(key)) return;
+            for (int32_t c = base + 1; c <= base + 3; ++c) {
+                api::MenuItem s = api::menuStatus(*area_, c);
+                if (c == base + 3 && !s.available) continue;
+                item(dialogs ? i18n::tr("menu.ellipsis", language(), "label", s.name) : s.name, c);
+            }
+            ImGui::EndMenu();
+        };
+        axisMenu("menu.axis", 14000, true);
+        axisMenu("menu.gridLines", 15000, false);
+        axisMenu("menu.titles", 16000, true);
+        item(dialog(4007), 4007);
+        item(dialog(4009), 4009);
+        item(dialog(4017), 4017);
+        item(dialog(4012), 4012);
+        ImGui::Separator();
         Object* chart = nullptr;
         for (auto* o : d.selection())
             if (o->type == ObjectType::Chart) chart = o;
@@ -835,6 +856,8 @@ void Editor::menuBar() {
     if (menu("menu.arrange")) {
         for (int c = 24001; c <= 24004; ++c) item(cmd(c), c);
         ImGui::Separator();
+        item(dialog(24006), 24006);
+        ImGui::Separator();
         item(cmd(24008), 24008); item(cmd(24009), 24009);
         ImGui::EndMenu();
     }
@@ -904,66 +927,7 @@ void Editor::toolRow() {
 // ---------------------------------------------------------------------------------------------
 // Panels (dialogs)
 
-bool Editor::hasPanel(int32_t command) {
-    return command == api::kCommandOtherSize || command == api::kCommandOtherWidth;
-}
-
-bool Editor::openPanel(int32_t command) {
-    if (!hasPanel(command) || panelOpen()) return false;
-    if (!api::menuStatus(*area_, command).available) return false;
-    panel_ = Panel{};
-    panel_.command = command;
-    panel_.number = command == api::kCommandOtherSize ? api::selectionTextSize(area_->doc)
-                                                      : api::selectionLineWidth(area_->doc);
-    framesWanted_ = std::max(framesWanted_, 3);
-    return true;
-}
-
-int32_t Editor::closePanel(bool apply) {
-    if (!panelOpen()) return kOK;
-    int32_t err = kOK;
-    if (apply) {
-        err = panel_.command == api::kCommandOtherSize ? api::setSelectionTextSize(area_->doc, panel_.number)
-                                                       : api::setSelectionLineWidth(area_->doc, panel_.number);
-        if (err) {
-            panel_.error = err;  // stays open: the value is out of range
-            return err;
-        }
-    }
-    panel_ = Panel{};
-    framesWanted_ = std::max(framesWanted_, 2);
-    return err;
-}
-
-void Editor::drawPanel() {
-    if (!panelOpen()) return;
-    const char* popup = "###ct-panel";
-    if (!panel_.shown) {
-        ImGui::OpenPopup(popup);
-        panel_.shown = true;
-    }
-    ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    std::string title = tr(("cmd." + std::to_string(panel_.command)).c_str()) + popup;
-    if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
-        return;
-    bool size = panel_.command == api::kCommandOtherSize;
-    ImGui::TextUnformatted(tr(size ? "dialog.otherSize.label" : "dialog.otherWidth.label").c_str());
-    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    ImGui::SetNextItemWidth(float(120 * scale_));
-    ImGui::InputDouble("##value", &panel_.number, 0, 0, size ? "%.0f" : "%.2f");
-    if (panel_.error) ImGui::TextColored(ImVec4(0.8f, 0.1f, 0.1f, 1), "%s", api::errorMessage(panel_.error).c_str());
-    bool ok = ImGui::Button((tr("dialog.ok") + "###ok").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Enter) ||
-              ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
-    ImGui::SameLine();
-    bool cancel = ImGui::Button((tr("dialog.cancel") + "###cancel").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape);
-    if (ok && closePanel(true) == kOK) ImGui::CloseCurrentPopup();
-    else if (cancel) {
-        closePanel(false);
-        ImGui::CloseCurrentPopup();
-    }
-    ImGui::EndPopup();
-}
+// hasPanel, openPanel, closePanel and drawPanel are in Panels.cpp.
 
 void Editor::drawChrome() {
     double h = chromeHeight();

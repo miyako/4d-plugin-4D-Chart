@@ -106,6 +106,18 @@ of each dialog is derived from the attributes the language can set, and those ch
   are inches (eighths) in English and centimetres (halves) in the other languages, instead of
   the points planned below: they read better and match the page setup. Not printed or exported.
   Edit > Display (17001–17005) now toggles the display items from the area.
+- **Phase 3, chart and object dialogs: done, except the database ones.** Properties 2011, Options
+  4010, Axis 14001–14003, Titles 16001–16003, Legends 4007, Values 4009, Tips 4017, View 4012
+  and Align Objects 24006 are modal panels in the area (`Panels.cpp`), from the menus and
+  `CT DO COMMAND`. Each edits a copy; OK applies it as one undo step and keeps the panel open
+  with the error when a value is out of range. Options shows the type's legacy elements, then
+  the extension block that applies (colours, log axis, line shape, markers, trend, donut hole,
+  corner radius, leader lines, and the second-axis and as-a-line series). The change alert is
+  not involved: chart types still change from the Chart menu. Fixed on the way: Grid Lines 15002
+  toggled the series axis of 2D charts in the menu but the values axis in `CT DO COMMAND`; both
+  now use the values axis (series for 3D). Tooltips follow the tips status (on request: Ctrl or
+  Command held) instead of the contents code. Still to do: Paste Field 6001, Format 6002,
+  Reference 6003 / Unreference 6004, New chart 4002 and Create Merge Selection.
 - **Translations:** all five languages are kept complete as strings are added (a test enforces
   identical keys and placeholders), instead of English first. Phase 7 becomes the native-speaker
   review.
