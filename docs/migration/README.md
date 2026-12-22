@@ -653,9 +653,9 @@ series: [{name: "Cash"; values: [120; 90; -25; -60; 30]}]}; 3) \
 
 ![A waterfall chart](images/07-extensions-waterfall.png)
 
-By default a waterfall also has a total bar (`element2: 1`) and a legend. Their labels (Total,
-Increase, Decrease), and a stock chart's Up and Down, are in 4D's own language: area property
-100 doesn't change them.
+By default a waterfall also has a total bar (`element2: 1`) and a legend. In v0.1.1 their labels
+(Total, Increase, Decrease), and a stock chart's Up and Down, are in 4D's own language: area
+property 100 doesn't change them.
 
 ## Checklist
 
