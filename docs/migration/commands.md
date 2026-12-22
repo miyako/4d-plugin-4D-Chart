@@ -13,14 +13,14 @@ Every command also takes Unicode text and 32-bit integers, and the plugin's pict
 PNG, not PICT. *Preemptive* tells whether the command can run in a preemptive process.
 *ChartKit* names the `cs.Chart` member that does the same job.
 
-**115 commands:** 71 same, 44 changed, 0 not supported.
+**115 commands:** 66 same, 49 changed, 0 not supported.
 
 ## Area Control
 
 | Command | Status | What changed | What to do | Preemptive | ChartKit |
 |---|---|---|---|---|---|
 | `CT DO COMMAND (area; command)` | Changed | File &gt; Save as Template (1006) saves the document of an area on a form as its template, "&lt;area name&gt;_" in the database folder (or on the server, see CT SET AREA PROPERTY); every new area of that name on a form starts with it, ahead of the default area, and its charts made from records are updated (error 4 for offscreen areas). File &gt; Open (1002), Save (1003; Save as when the area has no document yet), Save as (1004), Import (1013, appended), Export (1015) and Export selection as (1014; error 15 with nothing selected) ask for the file with 4D's Select document (error 20 when cancelled): Open and Import read the native format or a PNG/SVG with an embedded document, Save writes the native format (.4dct), Export writes PNG, JPEG, PDF or SVG by the extension chosen. File &gt; Page Setup (1008) shows 4D's page setup dialog (PRINT SETTINGS(1)) and stores the paper, orientation and margins in the document, whose size becomes the printable area (undoable; error 20 when cancelled); File &gt; Print (1009) prints as CT PRINT with the dialog; 6006 switches Show Values / Show References (the menu item names the mode it switches to, as in the CT PRINT MERGE example); Go to Full Window (1012) opens the document of an area on a form in a resizable modal window (a form of an internal component in the plugin bundle) and returns when it closes; in that window the item reads Return to Form and closes it (error 4 for offscreen areas, or when another full window is open). Other Size (8010), Other Width (22006), Properties (2011), Options (4010), Axis (14001-14003), Titles (16001-16003), Legends (4007), Values (4009), Tips (4017), View (4012, 3D charts) and Align Objects (24006, two or more objects) open a dialog panel in an area shown on a form and return while it is open; OK applies it as one undo step (error 4 for an offscreen area, or without a selected chart). The second Axis, Grid Lines and Titles item is the values axis of a 2D chart and the series axis of a 3D one; the third is for 3D charts. Print Merge (1010: Create Merge Selection), New chart (4002: chart type, table, category and values fields, from the table's current selection), Paste Field (6001: a field reference at the caret, or in a new text object) and Format (6002: the highlighted reference's display format) are panels too; Reference (6003) makes the highlighted text an expression reference and Unreference (6004) turns the highlighted references into the text they show. Paste Field, New chart and Print Merge are unavailable without tables. | Dialog codes return while the dialog is still open: don't read its result on the next line. File codes use 4D's Select document; Save as Template writes the new format. | yes |  |
-| `CT MENU STATUS (area; checked; command; available; name)` | Changed | Menu names are in the area's interface language (English, Japanese, French, German or Spanish; see CT SET AREA PROPERTY); unavailable commands report 0. | If you compare menu names, set the language with CT SET AREA PROPERTY(area; 100; …) first. | yes |  |
+| `CT MENU STATUS (area; checked; command; available; name)` | Changed | Menu names are in the area's interface language (English, Japanese, French, German or Spanish; see CT SET AREA PROPERTY); unavailable commands report 0. Extension: 12009 and up choose the extension chart types (docs/chart-extensions.md), unavailable when the selected chart's data doesn't fit the type. | If you compare menu names, set the language with CT SET AREA PROPERTY(area; 100; …) first. Codes 12009-12011 are the new chart types. | yes |  |
 | `CT ON ERROR (method)` | Same |  |  | yes |  |
 | `CT ON EVENT (method)` | Same |  |  | no |  |
 | `CT ON MENU (area; method)` | Same |  |  | no |  |
@@ -92,7 +92,7 @@ PNG, not PICT. *Preemptive* tells whether the command can run in a preemptive pr
 
 | Command | Status | What changed | What to do | Preemptive | ChartKit |
 |---|---|---|---|---|---|
-| `CT Chart arrays (area; type; size; categoryArray; seriesArray; valuesArray) → Longint` | Same |  |  | yes | `Area.chart()` |
+| `CT Chart arrays (area; type; size; categoryArray; seriesArray; valuesArray) → Longint` | Changed | Extension: chart types 9 and up (docs/chart-extensions.md) read the data through a convention; data that doesn't fit sets error 29 or 30. | Nothing for types 1-8 and 100-105. Optional: types 9-11 (bubble, waterfall, stock). | yes | `Area.chart()` |
 | `CT Chart selection (area; type; size; groupCategory; table; categoryField; valuesFields) → Longint` | Same |  |  | no | `Area.chartFromEntities()` (ORDA) |
 | `CT Chart data (area; type; size; groupCategory; groupSeries; table; categoryField; seriesField; valuesField) → Longint` | Same |  |  | no | `Area.chartFromEntities()` with a series attribute |
 | `CT GET CHART FILL ATTRIBUTES (area; object; partType; partSpecifics; pattern; color)` | Same |  |  | yes |  |
@@ -100,7 +100,7 @@ PNG, not PICT. *Preemptive* tells whether the command can run in a preemptive pr
 | `CT GET CHART TEXT ATTRIBUTES (area; object; partType; partSpecifics; fontID; fontSize; style; color)` | Same |  |  | yes |  |
 | `CT SET CHART TEXT ATTRIBUTES (area; object; partType; partSpecifics; fontID; fontSize; style; color)` | Same |  |  | yes | `Chart.font()` |
 | `CT GET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | Same |  |  | yes |  |
-| `CT SET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | Changed | Extension: part types 10 (trend lines) and 13 (pie leader lines) (docs/chart-extensions.md). | Nothing. Optional: part types 10 and 13. | yes | `Chart.color()` (series) |
+| `CT SET CHART LINE ATTRIBUTES (area; object; partType; partSpecifics; pattern; color; lineWidth)` | Changed | Extension: part types 10 (trend lines), 11 (waterfall connector lines) and 13 (pie leader lines) (docs/chart-extensions.md). | Nothing. Optional: part types 10 and 13. | yes | `Chart.color()` (series) |
 | `CT GET VALUE ATTRIBUTES (area; object; position; display; orientation; format)` | Same |  |  | yes |  |
 | `CT SET VALUE ATTRIBUTES (area; object; position; display; orientation; format)` | Same |  |  | yes | `Chart.values()` |
 | `CT SHOW GRID LINES (area; object; axis; grid; visible)` | Changed | Extension: axis 3 is the second values axis (docs/chart-extensions.md). | Nothing. Optional: axis 3. | yes |  |
@@ -125,13 +125,13 @@ PNG, not PICT. *Preemptive* tells whether the command can run in a preemptive pr
 | `CT GET DEPTH (area; object; horizontal; vertical)` | Same |  |  | yes |  |
 | `CT SET DEPTH (area; object; horizontal; vertical)` | Same |  |  | yes |  |
 | `CT GET 3D VIEW (area; object; rotation; elevation)` | Same |  |  | yes |  |
-| `CT SET 3D VIEW (area; object; rotation; elevation)` | Same |  |  | yes | `Chart.view()` |
+| `CT SET 3D VIEW (area; object; rotation; elevation)` | Changed | Extension: rotation accepts 0-360 degrees (legacy 0-90); elevation stays 0-90. Walls and axis labels follow the rotation; Option/Alt-drag in an enterable area turns and tilts a 3D chart, one undo step per drag (docs/chart-extensions.md). | Nothing. Optional: rotations up to 360 degrees. | yes | `Chart.view()` |
 | `CT GET CHART PART (area; object; partType; partSpecifics)` | Same |  |  | yes |  |
 | `CT GET CHART OPTIONS (area; object; options)` | Changed | Returns the legacy length, or 40 elements when the extension block (21-40, docs/chart-extensions.md) is set. | Size arrays from the result, not from a constant: it can return 40 elements. | yes |  |
-| `CT SET CHART OPTIONS (area; object; options)` | Changed | Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette. Out-of-range extension values set error 52. | Nothing for legacy arrays. Optional: elements 21-40 (extension block). | yes | `Chart.options()` |
-| `CT Get chart type (area; object) → Integer` | Same |  |  | yes | `Chart.kind` |
-| `CT SET CHART TYPE (area; object; type)` | Same |  |  | yes | `Chart.type()` |
-| `CT UPDATE CHART (area; object; displayAlert)` | Same |  |  | no | `Chart.update()` |
+| `CT SET CHART OPTIONS (area; object; options)` | Changed | Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette, elements 33-39 are 3D options (lighting, perspective, column shapes, surface colours, smoothing, contours and floor map, floor shadow). Out-of-range extension values set error 52. | Nothing for legacy arrays. Optional: elements 21-40 (extension block, 3D options 33-39 included). | yes | `Chart.options()` |
+| `CT Get chart type (area; object) → Integer` | Changed | Extension: returns 9 and up for the extension chart types (docs/chart-extensions.md). | If code branches on the type, allow for 9-11. | yes | `Chart.kind` |
+| `CT SET CHART TYPE (area; object; type)` | Changed | Extension: chart types 9 and up (docs/chart-extensions.md); data that doesn't fit the new type sets error 29 or 30 and the chart is unchanged. | Nothing for legacy types. Check CT Error when switching to types 9-11: unfitting data is refused. | yes | `Chart.type()` |
+| `CT UPDATE CHART (area; object; displayAlert)` | Changed | Extension: for the chart types 9 and up, new data that doesn't fit the type sets error 29 or 30 and the chart keeps its data. | Nothing for legacy types. | no | `Chart.update()` |
 | `CT Get chart picture (area; object; partType; partSpecifics) → Picture` | Changed | Returns the chart rendered as PNG when no picture was assigned to the part. | Nothing. | yes |  |
 | `CT SET CHART PICTURE (area; object; partType; partSpecifics; picture)` | Same |  |  | yes |  |
 | `CT EXPLODE PIE (area; object; category; percentage)` | Same |  |  | yes |  |

@@ -10,7 +10,7 @@ notice, and how to move code to the ChartKit classes (`cs.Chart`).
 
 Version: **v0.1.0** ([release](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0)).
 Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
-[user manual](../manual/). Every "after" sample on this page runs in the project's tests
+[user manual](../manual/README.md), and its [command reference](../manual/reference/README.md). Every "after" sample on this page runs in the project's tests
 (`test_migration` in `Chart/Chart-test`); see [How the samples are tested](#how-the-samples-are-tested).
 
 **Contents**
@@ -38,8 +38,9 @@ Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
   SVG instead of PICT.
 - **Server-side charts.** Most commands are thread-safe: offscreen charts can be built and
   exported in preemptive processes.
-- **More chart features, no new commands.** Logarithmic axes, smooth and step lines, trend
-  lines, donuts, a second values axis, combination charts, gradients and palettes, through code
+- **More chart features, no new commands.** Bubble, waterfall and stock charts, logarithmic
+  axes, smooth and step lines, trend lines, donuts, a second values axis, combination charts,
+  gradients, palettes, and lit, perspective 3D charts that turn all the way round, through code
   values the legacy commands left unused ([chart-extensions.md](../chart-extensions.md)).
 - **An object layer if you want it.** The ChartKit component (`cs.Chart`) builds charts from
   collections and ORDA entity selections, with chained calls and collected errors.
@@ -54,22 +55,25 @@ Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
   selected, an object ID, -3 the text being edited) and the error sentinel -32000 in output
   parameters work as before. `CT Error`, `CT ON ERROR`, `CT ON EVENT` and `CT ON MENU` too.
 - **Charts.** The same 14 chart types (area, column, picture, line, scatter, pie, polar, XY and
-  3D column, line, area, surface, triangle, spike) with the same type codes, parts, part
-  specifics and option elements 1 to 8.
+  3D column, line, area, surface, triangle, spike) with the same type codes 1-8 and 100-105,
+  parts, part specifics and option elements 1 to 8. New types take new codes (9-11), so
+  nothing you use changes meaning.
 - **The editor.** An area on a form has the File, Edit, Chart, Object, Database and Arrange
   menus, the chart and object tools, and the dialogs, reached through the same command codes
-  of `CT DO COMMAND` and `CT MENU STATUS`.
+  of `CT DO COMMAND` and `CT MENU STATUS`. The manual's [editor chapter](../manual/03-editor.md)
+  describes each menu and panel.
 
 ![The interactive area: menus, tools, rulers and a selected chart](images/editor.png)
 
 *An area on a form, in English, with rulers shown. The chart was built with ChartKit.*
 
-```mermaid
-flowchart LR
-  A["Legacy 4D Chart code<br/>(CT commands)"] -->|"runs unchanged"| B["This plugin<br/>(same CT commands)"]
-  B -->|"optional, method by method"| C["ChartKit classes<br/>(cs.Chart)"]
-  D["Legacy documents,<br/>templates, PICT fields"] -->|"not readable:<br/>rebuild by code"| B
-```
+The migration paths at a glance:
+
+| What you have | Path |
+|---|---|
+| Code that calls `CT` commands | Runs unchanged with this plugin. |
+| That code, method by method, when you rewrite it | Optional: the ChartKit classes (`cs.Chart`). |
+| Legacy documents, templates and chart fields | Not readable: rebuild by code, store in the new format. |
 
 ## Installing
 
@@ -110,13 +114,13 @@ default Direct2D layer the area prints blank.
 
 ## Command compatibility
 
-**115 commands: 71 the same, 44 changed, none unsupported.** The full table, one row per
+**115 commands: 66 the same, 49 changed, none unsupported.** The full table, one row per
 command with what changed, what to do, whether it can run preemptively and the ChartKit
 equivalent, is in [commands.md](commands.md). It is generated from `Chart/commands.json` and
 the notes behind the [compatibility matrix](../compatibility.md), so it follows the code.
 
-Most "changed" commands are changed only by additions legacy code never uses (an axis 3, more
-option elements, more patterns, an area property). The ones that can affect existing code:
+Most "changed" commands are changed only by additions legacy code never uses (new chart
+types, an axis 3, more option elements, more patterns, wider 3D rotation, an area property). The ones that can affect existing code:
 
 | Command | What changed | What to do |
 |---|---|---|
@@ -129,6 +133,7 @@ option elements, more patterns, an area property). The ones that can affect exis
 | `CT RGB to color`, `CT COLOR TO RGB` | The colour value is `0x00RRGGBB`; components stay 16-bit (0-65535) and are reduced to 8 bits. | Build colours with the command, never by hand from the old layout. |
 | `CT Font number`, `CT Font name` | Numbers come from the plugin's own table, not from the system's font IDs. | Replace stored font numbers with `CT Font number("name")`. |
 | `CT GET CHART OPTIONS` | Can return 40 elements when extension options are set. | Size arrays from the result. |
+| `CT Get chart type` | Can return 9-11 for the new chart types (set by code, or by `CT DO COMMAND` 12009-12011). | If code branches on the type, handle them or treat them as "other". |
 | `CT SET REFNUM` | An unknown object ID gives error 12 instead of doing nothing silently. | Check `CT Error` if you rely on it. |
 | `CT MENU STATUS` | Names are in the area's interface language. | Set the language (area property 100) before comparing names. |
 | `CT PRINT`, `CT PRINT MERGE` | Print to 4D's current printer and honour 4D's print destination options. | Use `SET CURRENT PRINTER` and `SET PRINT OPTION`. |
@@ -340,6 +345,7 @@ layer on top for new code, or for methods you are rewriting anyway.
 
 Every class keeps `.ref` (and `.id` for charts and shapes), so you can mix both styles: call
 any `CT` command on `$area.ref` where ChartKit has no member. The classes are documented in
+the manual's [ChartKit chapter](../manual/07-chartkit.md) and in
 [Component/ChartKit/Documentation](../../Component/ChartKit/Documentation/Classes/Area.md).
 
 In each pair below, the "before" is legacy code, unchanged (hexadecimal literals such as
@@ -381,8 +387,8 @@ series: [{name: "North"; values: [120; 135; 150]}; {name: "South"; values: [90; 
 ```
 
 `chart()` takes the type as a code or a name (`cs.Chart.Type.me.column` is 2), and an
-optional size: 1 the default frame, 2 the area, 3 the document, as `CT Chart arrays`. A
-missing value is `Null`.
+optional size as `CT Chart arrays`: 1 (the default) or 2 the default frame, 3 the document. A
+`Null` or missing value is drawn as 0, since the plugin's arrays have no missing value.
 
 ![Sample 1](images/01-arrays.png)
 
@@ -584,10 +590,17 @@ run in 4D, since tool4d has no forms).
 
 ## New things worth adopting
 
-All through the existing commands ([chart-extensions.md](../chart-extensions.md)), and as
-named options in ChartKit:
+All through the existing commands ([chart-extensions.md](../chart-extensions.md); the manual's
+[Charts chapter](../manual/04-chart-types.md) shows each type), and as named options in ChartKit:
 
-- **Chart options 21-40:** logarithmic axes, smooth or step lines, point markers, trend lines
+- **Chart types 9-11:** bubble, waterfall and stock charts, from the same category × series ×
+  values data, read through a convention (error 29 or 30 when the data doesn't fit). Use the
+  codes (`$area.chart(10; $data)`): `cs.Chart.Type` has names for the legacy types only.
+- **3D:** rotation from 0 to 360 degrees (`CT SET 3D VIEW`, or Option/Alt-drag in the area), and
+  options 33-39: lighting, perspective, cylinder, cone and pyramid columns, coloured and smoothed
+  surfaces with contours, floor shadows. ChartKit names them `lighting`, `perspective`, `shape`,
+  `surfaceColors`, `smoothing`, `contours`, `floorMap`, `colorScale` and `shadow`.
+- **Chart options 21-32:** logarithmic axes, smooth or step lines, point markers, trend lines
   (linear or moving average), donut holes, rounded columns, pie leader lines, a second values
   axis, series drawn as lines over columns, and default colour palettes.
 - **Axis 3**, the second values axis, in the axis, label, title and grid line commands.
@@ -649,6 +662,9 @@ $kit.chart("column"; $data; 3).options({asLines: [2]; cornerRadius: 4; palette: 
 
 ## Troubleshooting and FAQ
 
+See also the manual's [troubleshooting chapter](../manual/08-troubleshooting.md) and its
+[error codes](../manual/reference/errors.md).
+
 **`CT OPEN DOCUMENT` gives error 17.**
 The file is a legacy binary document (or isn't a chart document). It can't be read; rebuild the
 chart ([Legacy documents and templates](#legacy-documents-and-templates)).
@@ -669,6 +685,10 @@ command is available.
 **My code reads a dialog's result right after `CT DO COMMAND`, and gets the old value.**
 Panels return at once. Read the result when the user has closed the panel, for example from
 your `CT ON EVENT` method.
+
+**`CT SET CHART TYPE` or `CT Chart arrays` gives error 29 or 30 with a new chart type.**
+Types 9-11 read the data through a convention: bubbles need series in pairs (Y and size), a
+waterfall one series, a stock chart 2 to 4 series. The chart stays as it was.
 
 **Text shows in a different font.**
 Font numbers changed; use names (`CT Font number("Helvetica")`). If the font isn't installed,
