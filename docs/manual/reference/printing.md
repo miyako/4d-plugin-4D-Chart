@@ -51,7 +51,7 @@ Prints one page per record of a table's current selection, with field and expres
 
 **Difference from the legacy plugin:** One page per record of the current selection, references showing that record's values, printed or written like CT PRINT. The current record is kept. table 0 opens the Create Merge Selection panel in an area shown on a form (choose the table; its current selection is printed after OK) and returns at once; error 4 for an offscreen area.
 
-**Errors:** [1](errors.md#error-1) invalid area (table 0 reports 4 instead); [4](errors.md#error-4) called outside the main process; table 0 when the area is not shown on a form or the database has no tables; [6](errors.md#error-6) invalid table number; [8](errors.md#error-8) pages could not be rendered; [20](errors.md#error-20) cancelled; [59](errors.md#error-59) no printer available.
+**Errors:** [1](errors.md#error-1) invalid area (table 0 reports 4 instead); [4](errors.md#error-4) table 0 when the area is not shown on a form or the database has no tables; [6](errors.md#error-6) invalid table number; [8](errors.md#error-8) pages could not be rendered; [20](errors.md#error-20) cancelled; [59](errors.md#error-59) no printer available.
 
 **Thread-safe:** no, run it in a cooperative process. **4D syntax:** `CT PRINT MERGE(&L;&L;&L;&L)`
 

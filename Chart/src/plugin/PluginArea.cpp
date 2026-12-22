@@ -122,6 +122,7 @@ std::mutex gViewsMutex;
 int32_t gFullWindowSource = 0;  // set while the full window dialog opens: the area it shows
 PA_Dial4D gFullWindowDialog = nullptr;  // the open Go to Full Window dialog
 int32_t gFullWindowArea = 0;            // the area it shows
+int32_t gFullWindowProcess = 0;         // the 4D process that runs it, the only one that may close it
 std::map<int32_t, std::unique_ptr<AreaView>> gViews;
 
 PA_Event* rawEvent(PA_PluginParameters params) {
@@ -152,10 +153,10 @@ enum class AlertAnswer { Primary, Secondary, Cancel, Unavailable };
 std::deque<std::string> gAlertAnswers;
 
 // The component's chart_alert dialog: a message, the default button on the right, Cancel, and
-// an optional third button on the left (Don't Save). Modal, in the main process only.
+// an optional third button on the left (Don't Save). Modal, in cooperative processes only.
 AlertAnswer showAlert(const std::string& message, const std::string& primary, const std::string& cancel,
                       const std::string& secondary) {
-    if (!onMainThread()) return AlertAnswer::Unavailable;
+    if (!inCooperativeProcess()) return AlertAnswer::Unavailable;
     std::u16string form = u"chart_alert", caption = u"4D Chart";
     PA_Dial4D dialog = PA_NewDialog();
     dialog = PA_OpenDialog(dialog, reinterpret_cast<PA_Unichar*>(form.data()), reinterpret_cast<PA_Unichar*>(caption.data()), 0);
@@ -746,7 +747,8 @@ void areaEvent(PA_PluginParameters params) {
 }
 
 int32_t goToFullWindow(int32_t areaRef) {
-    if (!onMainThread()) return kErrItemDisabled;
+    if (!inCooperativeProcess()) return kErrItemDisabled;
+    if (gFullWindowProcess && gFullWindowProcess != currentProcess()) return kErrItemDisabled;
     std::string title;
     {
         std::lock_guard<std::mutex> lock(gViewsMutex);
@@ -767,11 +769,15 @@ int32_t goToFullWindow(int32_t areaRef) {
     }
     std::u16string form = u"chart_window", caption = utf16(title);
     gFullWindowSource = areaRef;
+    gFullWindowProcess = currentProcess();
     PA_Dial4D dialog = PA_NewDialog();
     dialog = PA_OpenDialog(dialog, reinterpret_cast<PA_Unichar*>(form.data()), reinterpret_cast<PA_Unichar*>(caption.data()), 1);
     gFullWindowSource = 0;
     if (tracing()) std::fprintf(stderr, "CT full window open dialog=%p err=%d\n", static_cast<void*>(dialog), int(PA_GetLastError()));
-    if (!dialog) return kErrItemDisabled;
+    if (!dialog) {
+        gFullWindowProcess = 0;
+        return kErrItemDisabled;
+    }
     gFullWindowDialog = dialog;
     gFullWindowArea = areaRef;
     PA_Unichar variable[256] = {0};
@@ -780,6 +786,7 @@ int32_t goToFullWindow(int32_t areaRef) {
     PA_CloseDialog(dialog);
     gFullWindowDialog = nullptr;
     gFullWindowArea = 0;
+    gFullWindowProcess = 0;
     return kOK;
 }
 

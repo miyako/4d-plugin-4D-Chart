@@ -116,7 +116,7 @@ int32_t print(const PrintJob& job) {
         NSPrinter* printer = printerNamed(job.printer);
         if (printer) info.printer = printer;
         if (tracing())
-            std::fprintf(stderr, "CT print printer '%s' -> '%s' file '%s'\n", job.printer.c_str(),
+            std::fprintf(stderr, "CT print mainThread=%d printer '%s' -> '%s' file '%s'\n", int([NSThread isMainThread]), job.printer.c_str(),
                          printer ? printer.name.UTF8String : "(default)", job.outputPath.c_str());
         bool toFile = !job.outputPath.empty();
         if (toFile) {

@@ -40,13 +40,15 @@ For ($i; 1; 25)
 	End if 
 End for 
 
-// Printing is UI: refused in a preemptive process
+// Page Setup, printing and the file dialogs are UI: refused in a preemptive process
 If ($failure="")
 	$area:=CT New offscreen area
-	CT DO COMMAND($area; 1009)
-	If (CT Error#4)
-		$failure:="print from preemptive returned "+String(CT Error)
-	End if 
+	For each ($i; [1008; 1009; 1004])
+		CT DO COMMAND($area; $i)
+		If (CT Error#4)
+			$failure:=$failure+"command "+String($i)+" from preemptive returned "+String(CT Error)+"; "
+		End if 
+	End for each 
 	CT DELETE OFFSCREEN AREA($area)
 End if 
 

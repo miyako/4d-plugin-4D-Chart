@@ -64,6 +64,22 @@ If (Application info.headless)
 	SET PRINT OPTION(Destination option; $destination; $previous)
 	CT PRINT MERGE($area; 0; 0; 0)
 	ASSERT(CT Error=4)
+	// The same from other cooperative processes: a new process, and a worker
+	var $signal : 4D.Signal
+	var $where : Text
+	var $p : Integer
+	For each ($where; ["process"; "worker"])
+		$signal:=New signal
+		If ($where="process")
+			$p:=New process("ct_process_job"; 0; "ct_process_job"; $signal; $folder+"ct_merge_process.pdf")
+		Else 
+			CALL WORKER("ct_process_worker"; "ct_process_job"; $signal; $folder+"ct_merge_worker.pdf")
+		End if 
+		ASSERT($signal.wait(60); $where+": no answer")
+		ASSERT(Not($signal.preemptive))
+		ASSERT($signal.result=""; $where+": "+String($signal.result))
+	End for each 
+	KILL WORKER("ct_process_worker")
 	// Charts from the selection; the current record is kept
 	ARRAY LONGINT($fields; 1)
 	$fields{1}:=Field(->[Sales]amount)

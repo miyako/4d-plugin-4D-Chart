@@ -287,14 +287,14 @@ void refreshReferencesImpl(int32_t areaRef);
 void CT_DO_COMMAND(P p) {
     int32_t command = argL(p, 2);
     if (ui::Editor::hasPanel(command)) {
-        // A dialog drawn in the area: only for an area on screen, from the main thread.
-        if (!onMainThread()) return reportError(kErrItemDisabled);
+        // A dialog drawn in the area: only for an area on screen, not from a preemptive process.
+        if (!inCooperativeProcess()) return reportError(kErrItemDisabled);
         return reportError(openAreaPanel(argL(p, 1), command));
     }
     if (command == api::kCommandFullWindow) return reportError(goToFullWindow(argL(p, 1)));
     if (api::isFileCommand(command)) return reportError(fileCommand(argL(p, 1), command));
     if (command == api::kCommandSaveTemplate) {
-        if (!onMainThread()) return reportError(kErrItemDisabled);
+        if (!inCooperativeProcess()) return reportError(kErrItemDisabled);
         bool available = false;
         int32_t err = withArea(argL(p, 1), [&](api::Area& a) {
             available = api::menuStatus(a, command).available;
@@ -305,7 +305,7 @@ void CT_DO_COMMAND(P p) {
         return reportError(saveTemplate(argL(p, 1), areaName(argL(p, 1))));
     }
     if (command == api::kCommandPrint || command == api::kCommandPageSetup) {
-        if (!onMainThread()) return reportError(kErrItemDisabled);  // dialogs and printing are UI, not preemptive
+        if (!inCooperativeProcess()) return reportError(kErrItemDisabled);  // dialogs and printing are UI, not preemptive
         bool available = false;
         int32_t err = withArea(argL(p, 1), [&](api::Area& a) {
             available = api::menuStatus(a, command).available;
@@ -742,7 +742,7 @@ void collectReferences(std::vector<Object>& objects, std::vector<Reference*>& ou
 // Re-evaluates every reference of an area's document. 4D is called outside the area lock (an
 // expression may itself call CT commands); the values are written back under the lock.
 void refreshReferencesImpl(int32_t areaRef) {
-    if (!onMainThread()) return;
+    if (!inCooperativeProcess()) return;
     std::vector<Reference> refs;
     withDocument(areaRef, [&](Document& d) {
         std::vector<Reference*> all;
@@ -1746,7 +1746,7 @@ bool currentPageSetup(PageSetup& page) {
 // becomes the printable area. CT_PAGESETUP_SELFTEST in the environment skips the dialog (as if
 // confirmed unchanged), for unattended tests.
 int32_t pageSetupImpl(int32_t areaRef) {
-    if (!onMainThread()) return kErrItemDisabled;  // a dialog, not preemptive
+    if (!inCooperativeProcess()) return kErrItemDisabled;  // a dialog, not preemptive
     constexpr PA_long32 kPrintSettings = 106, kSetPrintOption = 733, kGetPrintOption = 734;
     constexpr double kOrientationOption = 2, kPageSetupDialog = 1;
     PageSetup stored;
@@ -1777,6 +1777,13 @@ int32_t pageSetupImpl(int32_t areaRef) {
     });
 }
 
+// The system print dialog and print operation need the main thread.
+int32_t printJob(const host::PrintJob& job) {
+    int32_t err = 59;
+    runOnMainThread([&] { err = host::print(job); });
+    return err;
+}
+
 // Prints the whole document page. A 4D destination of "PDF file" (SET PRINT OPTION) writes the
 // PDF there; otherwise the system print system is used.
 int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
@@ -1803,14 +1810,14 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
         bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
         return renderToPixels(scene, page, scale, bgra.data(), pw, ph, size_t(pw) * 4);
     };
-    return host::print(job);
+    return printJob(job);
 }
 
 void CT_PRINT(P p) { reportError(printAreaImpl(argL(p, 1), argL(p, 2) == 1, argL(p, 3) == 1)); }
 // One page per record of the current selection of `table`, with the text references showing
 // that record's values. The area's document is not changed; the current record is restored.
 int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, bool dialog) {
-    if (!onMainThread()) return kErrItemDisabled;
+    if (!inCooperativeProcess()) return kErrItemDisabled;
     if (tableNumber == 0) return kErrItemDisabled;  // the Create Merge Selection dialog is not provided
     short table = short(tableNumber);
     if (table < 1 || table > PA_CountTables()) return kErrTable;
@@ -1857,13 +1864,13 @@ int32_t printMergeImpl(int32_t areaRef, int32_t tableNumber, bool cancellable, b
         bgra.assign(size_t(pw) * size_t(ph) * 4, 0);
         return renderToPixels((*scenes)[size_t(page)], pageRect, scale, bgra.data(), pw, ph, size_t(pw) * 4);
     };
-    return host::print(job);
+    return printJob(job);
 }
 
 void CT_PRINT_MERGE(P p) {
     // Table 0: the Create Merge Selection dialog, in an area shown on a form.
     if (argL(p, 2) == 0) {
-        if (!onMainThread()) return reportError(kErrItemDisabled);
+        if (!inCooperativeProcess()) return reportError(kErrItemDisabled);
         return reportError(openAreaPanel(argL(p, 1), 1010));
     }
     reportError(printMergeImpl(argL(p, 1), argL(p, 2), argL(p, 3) == 1, argL(p, 4) == 1));
@@ -2038,7 +2045,7 @@ bool writeTemplate(const std::string& name, bool server, const std::string& docu
 }  // namespace
 
 bool loadTemplate(int32_t areaRef, const std::string& areaName) {
-    if (areaName.empty() || !onMainThread()) return false;
+    if (areaName.empty() || !inCooperativeProcess()) return false;
     bool server = false;
     withDocument(areaRef, [&](Document& d) {
         server = onServer(d, 1);
@@ -2077,7 +2084,7 @@ bool loadTemplate(int32_t areaRef, const std::string& areaName) {
 }
 
 int32_t saveTemplate(int32_t areaRef, const std::string& areaName) {
-    if (!onMainThread()) return kErrItemDisabled;
+    if (!inCooperativeProcess()) return kErrItemDisabled;
     if (areaName.empty()) return kErrItemDisabled;  // only areas on a form have a template
     std::string document;
     bool server = false;
@@ -2180,7 +2187,7 @@ int32_t writeDocument(int32_t areaRef, const std::string& path, const std::strin
 }  // namespace
 
 int32_t fileCommand(int32_t areaRef, int32_t command) {
-    if (!onMainThread()) return kErrItemDisabled;  // 4D dialogs run in the main process only
+    if (!inCooperativeProcess()) return kErrItemDisabled;  // 4D dialogs, not preemptive
     std::string path, name = areaName(areaRef), title;
     bool hasSelection = false;
     int32_t err = withArea(areaRef, [&](api::Area& a) {
