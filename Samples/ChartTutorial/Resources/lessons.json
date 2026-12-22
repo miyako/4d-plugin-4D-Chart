@@ -102,7 +102,7 @@
 		},
 		{
 			"title": "10. More chart types",
-			"text": "Types that the legacy plugin did not have, made the same way. Each reads its series in its own way: pairs for bubbles, open, high, low and close for stocks, observations for histograms and box plots. They need a plugin newer than version 0.1.1 (see README.md).",
+			"text": "Types that the legacy plugin did not have, made the same way. Each reads its series in its own way: pairs for bubbles, open, high, low and close for stocks, observations for histograms and box plots. Histograms, box plots and heat maps need a plugin newer than version 0.1.1 (see README.md).",
 			"steps": [
 				{"label": "Bubble", "method": "lesson10_bubble"},
 				{"label": "Waterfall", "method": "lesson10_waterfall"},
