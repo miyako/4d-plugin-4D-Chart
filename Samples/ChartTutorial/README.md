@@ -40,9 +40,10 @@ inside a copy of the whole repository.
 3. Copy its `Chart.bundle` to `Samples/ChartTutorial/Plugins/`.
 4. Open `Project/ChartTutorial.4DProject` in 4D (interpreted, the default).
 
-Lesson 10 needs a version newer than 0.1.1: with 0.1.1 its steps report "Invalid chart type".
-[v0.1.0](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0) is older still and
-also lacks the 3D options used in lesson 2.
+In lesson 10, the histogram, box plot and heat map steps need a version newer than 0.1.1: with
+0.1.1 they report "Invalid chart type". The bubble, waterfall and stock steps work with 0.1.1.
+[v0.1.0](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0) is older still: it has
+none of these six types, and lacks the 3D options used in lesson 2.
 
 ### With a plugin built from source
 
