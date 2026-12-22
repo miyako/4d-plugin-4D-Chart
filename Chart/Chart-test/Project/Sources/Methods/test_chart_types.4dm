@@ -50,6 +50,20 @@ CT GET CHART LINE ATTRIBUTES($area; $chart; 11; 0; $pattern; $color; $width)
 ASSERT($width=1.5)
 ASSERT($color=CT Index to color(3))
 ASSERT(CT Get legend text($area; $chart; 3)#"")  // Total
+// The legend and the total bar's label are in the area's language (property 100), exports too.
+var $english; $french : Blob
+CT SET AREA PROPERTY($area; 100; 1)
+ASSERT(CT Get legend text($area; $chart; 1)="Increase")
+ASSERT(CT Get legend text($area; $chart; 2)="Decrease")
+$picture:=CT Area to picture($area; -1)
+PICTURE TO BLOB($picture; $english; ".png")
+CT SET AREA PROPERTY($area; 100; 3)
+ASSERT(CT Get legend text($area; $chart; 1)="Hausse")
+$picture:=CT Area to picture($area; -1)
+PICTURE TO BLOB($picture; $french; ".png")
+ASSERT(BLOB size($english)>0)
+ASSERT(BLOB size($english)#BLOB size($french))
+CT SET AREA PROPERTY($area; 100; 0)
 ARRAY TEXT($series; 2)
 $series{2}:="Other"
 ARRAY REAL($values; 8)

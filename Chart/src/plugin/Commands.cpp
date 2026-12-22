@@ -91,10 +91,13 @@ int32_t scopedDocument(Document& d, int32_t scope, Document& out, Rect& area) {
     return kOK;
 }
 
+// `language` is the source area's (i18n::languageFor): a scoped document may not keep its settings.
 int32_t renderDocument(Document& doc, const Rect& area, ExportFormat format, bool embed, std::vector<uint8_t>& out,
-                       double scale = 2.0) {
+                       int32_t language, double scale = 2.0) {
+    RenderOptions render;
+    render.language = language;
     Scene scene;
-    buildDocumentScene(doc, scene, sharedMeasurer());
+    buildDocumentScene(doc, scene, sharedMeasurer(), render);
     ExportOptions options;
     options.scale = scale;
     options.embedDocument = embed;
@@ -853,7 +856,7 @@ void CT_AREA_TO_FIELD(P p) {
         Document scoped;
         Rect area;
         if (int32_t e = scopedDocument(d, argL(p, 2), scoped, area)) return e;
-        return renderDocument(scoped, area, ExportFormat::PNG, option != 1, png, option == 2 ? 0.25 : 2.0);
+        return renderDocument(scoped, area, ExportFormat::PNG, option != 1, png, i18n::languageFor(d), option == 2 ? 0.25 : 2.0);
     });
     if (!err) {
         PA_Picture pict = makePicture(png);
@@ -889,7 +892,7 @@ void CT_Area_to_picture(P p) {
         Document scoped;
         Rect area;
         if (int32_t e = scopedDocument(d, argL(p, 2), scoped, area)) return e;
-        return renderDocument(scoped, area, ExportFormat::PNG, true, png);
+        return renderDocument(scoped, area, ExportFormat::PNG, true, png, i18n::languageFor(d));
     });
     if (!err) PA_ReturnPicture(p, makePicture(png));
     reportError(err);
@@ -949,10 +952,11 @@ int32_t encodeDocument(Document& d, std::string type, int32_t scope, std::vector
         out.assign(s.begin(), s.end());
         return int32_t(kOK);
     }
-    if (type == "PNG") return renderDocument(scoped, area, ExportFormat::PNG, true, out);
-    if (type == "JPEG" || type == "JPG") return renderDocument(scoped, area, ExportFormat::JPEG, false, out);
-    if (type == "PDF") return renderDocument(scoped, area, ExportFormat::PDF, false, out);
-    if (type == "SVG") return renderDocument(scoped, area, ExportFormat::SVG, true, out);
+    int32_t language = i18n::languageFor(d);
+    if (type == "PNG") return renderDocument(scoped, area, ExportFormat::PNG, true, out, language);
+    if (type == "JPEG" || type == "JPG") return renderDocument(scoped, area, ExportFormat::JPEG, false, out, language);
+    if (type == "PDF") return renderDocument(scoped, area, ExportFormat::PDF, false, out, language);
+    if (type == "SVG") return renderDocument(scoped, area, ExportFormat::SVG, true, out, language);
     return int32_t(kErrFileType);
 }
 
@@ -1311,10 +1315,10 @@ void CT_SET_LEGEND_ATTRIBUTES(P p) {
 
 void CT_Get_legend_text(P p) {
     std::string text;
-    onChart(p, [&](Document&, Object& o) {
+    onChart(p, [&](Document& d, Object& o) {
         int32_t item = argL(p, 3);
         const ChartSpec& c = *o.chart;
-        std::vector<std::string> items = legendDefaults(c);
+        std::vector<std::string> items = legendDefaults(c, i18n::languageFor(d));
         if (item < 1 || item > int32_t(items.size())) return int32_t(kErrObjectIndex);
         auto it = c.legend.texts.find(item);
         text = it != c.legend.texts.end() ? it->second : items[size_t(item - 1)];
@@ -1542,7 +1546,7 @@ void CT_Get_chart_picture(P p) {
         Object copy = *o;
         copy.selected = false;
         single.add(copy);
-        return renderDocument(single, o->bounds, ExportFormat::PNG, false, bytes);
+        return renderDocument(single, o->bounds, ExportFormat::PNG, false, bytes, i18n::languageFor(d));
     });
     if (!err) PA_ReturnPicture(p, makePicture(bytes));
     reportError(err);
@@ -1609,8 +1613,8 @@ void CT_SET_TIPS_ATTRIBUTES(P p) {
 
 void CT_GET_CHART_COORDINATES(P p) {
     Rect r{double(U), double(U), double(U), double(U)};
-    onChart(p, [&](Document&, Object& o) {
-        r = chartPlotRect(o, sharedMeasurer());
+    onChart(p, [&](Document& d, Object& o) {
+        r = chartPlotRect(o, sharedMeasurer(), i18n::languageFor(d));
         return kOK;
     });
     outL(p, 3, int32_t(std::lround(r.l)));
@@ -1798,7 +1802,7 @@ int32_t printAreaImpl(int32_t areaRef, bool cancellable, bool dialog) {
         for (auto& o : shared->objects) o.selected = false;
         page = api::printPageRect(d);
         setPaper(job, d, page);
-        return renderDocument(*shared, page, ExportFormat::PDF, false, job.pdf);
+        return renderDocument(*shared, page, ExportFormat::PDF, false, job.pdf, i18n::languageFor(d));
     });
     if (err) return err;
     if (applyPrintSettings(job, err)) return err;

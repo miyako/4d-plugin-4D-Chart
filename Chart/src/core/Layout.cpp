@@ -221,12 +221,15 @@ std::vector<double> heatLegendValues(const ChartSpec& c) {
     return out;
 }
 
+// The language of the texts below: `language` if set, otherwise 4D's.
+int32_t textLanguage(int32_t language) { return language == i18n::kFollow4D ? i18n::language4D() : language; }
+
 // The legend's default text for item i (0-based), and the number of items. Pie slices are
 // categories; waterfall and stock items name the meaning of their colours (series styles 1-3,
 // 1-2); bubble items are the series pairs, named by their Y series.
-std::vector<std::string> defaultLegendItems(const ChartSpec& c) {
+std::vector<std::string> defaultLegendItems(const ChartSpec& c, int32_t language) {
     std::vector<std::string> out;
-    int32_t lang = i18n::language4D();
+    int32_t lang = textLanguage(language);
     switch (c.type) {
         case kPie:
             for (int i = 0; i < c.data.categoryCount(); ++i) out.push_back(categoryName(c, i));
@@ -248,8 +251,8 @@ std::vector<std::string> defaultLegendItems(const ChartSpec& c) {
     }
 }
 
-std::vector<std::string> legendItems(const ChartSpec& c) {
-    std::vector<std::string> items = defaultLegendItems(c);
+std::vector<std::string> legendItems(const ChartSpec& c, int32_t language) {
+    std::vector<std::string> items = defaultLegendItems(c, language);
     for (size_t i = 0; i < items.size(); ++i) {
         auto it = c.legend.texts.find(int32_t(i) + 1);
         if (it != c.legend.texts.end()) items[i] = it->second;
@@ -298,7 +301,7 @@ double orientedExtent(Ctx& x, const std::string& text, const TextStyle& st, int 
 Rect layoutLegend(Ctx& x, Rect& avail, bool draw) {
     const auto& L = x.c.legend;
     if (!L.display) return {};
-    auto items = legendItems(x.c);
+    auto items = legendItems(x.c, x.scene.language);
     if (items.empty()) return {};
     double lh = x.m.lineHeight(L.text), key = std::max(8.0, L.text.size * 0.9), pad = 4;
     double itemW = 0;
@@ -1372,7 +1375,7 @@ void layoutWaterfall(Ctx& x, Rect avail) {
     double gap = std::clamp(c.option(3, 30), 0, 100) / 100.0;
     std::vector<std::string> labels;
     for (int i = 0; i < x.nc; ++i) labels.push_back(categoryName(c, i));
-    if (total) labels.push_back(i18n::tr("chart.total", i18n::language4D()));
+    if (total) labels.push_back(i18n::tr("chart.total", textLanguage(x.scene.language)));
     std::vector<double> from(size_t(x.nc)), to(size_t(x.nc));
     double level = 0, lo = 0, hi = 0;
     for (int i = 0; i < x.nc; ++i) {
@@ -2629,7 +2632,9 @@ void layout3D(Ctx& x, Rect avail) {
 }  // namespace
 
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY) { return shapedLine(pts, shape, alongY); }
-std::vector<std::string> legendDefaults(const ChartSpec& c) { return defaultLegendItems(c); }
+std::vector<std::string> legendDefaults(const ChartSpec& c, int32_t language) {
+    return defaultLegendItems(c, language);
+}
 
 int sturgesBins(size_t n) { return n <= 1 ? 1 : int(std::ceil(std::log2(double(n)))) + 1; }
 
@@ -2886,9 +2891,10 @@ void layoutChart(const Object& o, Scene& scene, TextMeasurer& m) {
     chartLayoutInternal(o, scene, m);
 }
 
-Rect chartPlotRect(const Object& o, TextMeasurer& m) {
+Rect chartPlotRect(const Object& o, TextMeasurer& m, int32_t language) {
     if (!o.chart) return {};
     Scene scratch;
+    scratch.language = language;
     return chartLayoutInternal(o, scratch, m);
 }
 
@@ -2913,9 +2919,11 @@ static double segDistance(Point p, Point a, Point b) {
     return std::sqrt(qx * qx + qy * qy);
 }
 
-bool hitTestChart(const Object& o, Point p, TextMeasurer& m, int32_t& partType, int32_t& partSpecifics, int32_t* category) {
+bool hitTestChart(const Object& o, Point p, TextMeasurer& m, int32_t& partType, int32_t& partSpecifics, int32_t* category,
+                  int32_t language) {
     if (!o.chart) return false;
     Scene scene;
+    scene.language = language;
     chartLayoutInternal(o, scene, m);
     for (size_t k = scene.ops.size(); k-- > 0;) {
         const DrawOp& op = scene.ops[k];
@@ -3021,6 +3029,7 @@ void buildDocumentScene(const Document& doc, Scene& scene, TextMeasurer& m, cons
     scene.width = doc.settings.width;
     scene.height = doc.settings.height;
     scene.transparentBackground = options.transparent;
+    scene.language = options.language ? options.language : i18n::languageFor(doc);
     for (const auto& o : doc.objects) appendObject(o, scene, m, doc.settings.showValues != 0);
     if (options.drawSelection) {
         FillStyle black{kPatternSolid, kBlack};
