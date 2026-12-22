@@ -33,6 +33,9 @@ a form that contains a chart area, turn on the GDI printing layer first:
 The [user manual](docs/manual/README.md) covers installation, concepts, the interactive editor,
 every chart type, data, export and printing, the ChartKit classes and every command.
 
+To learn by running code, open the [tutorial project](Samples/ChartTutorial/README.md): ten lessons,
+each with a live chart and the code that made it.
+
 ## Example
 
 ```4d

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE base SYSTEM "http://www.4d.com/dtd/2007/base.dtd" >
+<base name="ChartTutorial" uuid="C7A27D0E000000000000000000000000" collation_locale="en-gb">
+	<schema name="DEFAULT_SCHEMA"/>
+	<table name="Sales" uuid="C7A27D0E000000000000000000000001" id="1">
+		<field name="ID" uuid="C7A27D0E000000000000000000000101" type="4" unique="true" autosequence="true" not_null="true" id="1"/>
+		<field name="region" uuid="C7A27D0E000000000000000000000102" type="10" limiting_length="80" id="2"/>
+		<field name="product" uuid="C7A27D0E000000000000000000000103" type="10" limiting_length="80" id="3"/>
+		<field name="month" uuid="C7A27D0E000000000000000000000104" type="4" id="4"/>
+		<field name="amount" uuid="C7A27D0E000000000000000000000105" type="6" id="5"/>
+		<field name="units" uuid="C7A27D0E000000000000000000000106" type="4" id="6"/>
+		<primary_key field_name="ID" field_uuid="C7A27D0E000000000000000000000101"/>
+	</table>
+	<table name="Regions" uuid="C7A27D0E000000000000000000000002" id="2">
+		<field name="ID" uuid="C7A27D0E000000000000000000000201" type="4" unique="true" autosequence="true" not_null="true" id="1"/>
+		<field name="name" uuid="C7A27D0E000000000000000000000202" type="10" limiting_length="80" id="2"/>
+		<field name="manager" uuid="C7A27D0E000000000000000000000203" type="10" limiting_length="80" id="3"/>
+		<field name="target" uuid="C7A27D0E000000000000000000000204" type="6" id="4"/>
+		<primary_key field_name="ID" field_uuid="C7A27D0E000000000000000000000201"/>
+	</table>
+	<index kind="regular" unique_keys="true" uuid="4EF29519CC2946E8BD07EFEDA502257C" type="1">
+		<field_ref uuid="C7A27D0E000000000000000000000101" name="ID">
+			<table_ref uuid="C7A27D0E000000000000000000000001" name="Sales"/>
+		</field_ref>
+	</index>
+	<index kind="regular" unique_keys="true" uuid="50705006945A44E7BCB28FE17D464596" type="1">
+		<field_ref uuid="C7A27D0E000000000000000000000201" name="ID">
+			<table_ref uuid="C7A27D0E000000000000000000000002" name="Regions"/>
+		</field_ref>
+	</index>
+	<base_extra>
+		<journal_file journal_file_enabled="false"/>
+	</base_extra>
+</base>
