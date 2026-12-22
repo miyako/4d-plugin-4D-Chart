@@ -74,6 +74,8 @@ Creates a chart in an area from three arrays: category labels, series labels and
 - 3D charts are created with the legend hidden.
 - Charts made from arrays are not rebuilt by CT UPDATE CHART.
 
+**Difference from the legacy plugin:** Extension: chart types 9 and up (docs/chart-extensions.md) read the data through a convention; data that doesn't fit sets error 29 or 30.
+
 **Errors:** [1](errors.md#error-1) invalid area; [26](errors.md#error-26) too many objects in the document; [27](errors.md#error-27) no categories; [28](errors.md#error-28) more than 4096 categories; [29](errors.md#error-29) no series; [30](errors.md#error-30) more than 1024 series; [31](errors.md#error-31) invalid chart type; [32](errors.md#error-32) size not 1-3; [33](errors.md#error-33) category array of an unsupported type; [34](errors.md#error-34) values array is not numeric or date; [35](errors.md#error-35) series array of an unsupported type, or fewer values than categories x series.
 
 **Thread-safe:** yes. **4D syntax:** `CT Chart arrays(&L;&L;&L;&Y;&Y;&Y):L`
@@ -280,7 +282,7 @@ Sets the line pattern, colour and width of a chart part.
 
 - Trend lines (part 10) default to the series colour, dashed, 1.5 pt; leader lines (part 13) to grey, 0.75 pt.
 
-**Difference from the legacy plugin:** Extension: part types 10 (trend lines) and 13 (pie leader lines) (docs/chart-extensions.md).
+**Difference from the legacy plugin:** Extension: part types 10 (trend lines), 11 (waterfall connector lines), 12 (box plot median and whiskers) and 13 (pie leader lines) (docs/chart-extensions.md).
 
 **Errors:** [1](errors.md#error-1) area reference is invalid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [14](errors.md#error-14) parts 8-10 with a series number (partSpecifics / 100) out of range; [15](errors.md#error-15) object is 0 and nothing is selected; [47](errors.md#error-47) parts 3-5 with partSpecifics outside 0-3; [48](errors.md#error-48) parts 6-7 with partSpecifics outside 0-3; [52](errors.md#error-52) unknown part type, or the part has no attribute of this kind.
 
@@ -889,6 +891,8 @@ Sets the rotation and elevation from which a 3D chart is viewed.
 | `rotation` | Real | Rotation in degrees, 0-90. |
 | `elevation` | Real | Elevation in degrees, 0-90. |
 
+**Difference from the legacy plugin:** Extension: rotation accepts 0-360 degrees (legacy 0-90); elevation stays 0-90. Walls and axis labels follow the rotation; Option/Alt-drag in an enterable area turns and tilts a 3D chart, one undo step per drag (docs/chart-extensions.md).
+
 **Errors:** [1](errors.md#error-1) area reference is invalid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [15](errors.md#error-15) object is 0 and nothing is selected; [55](errors.md#error-55) the chart is not a 3D type (100-105); [66](errors.md#error-66) rotation or elevation outside 0-90.
 
 **Thread-safe:** yes. **4D syntax:** `CT SET 3D VIEW(&L;&L;&8;&8)`
@@ -955,7 +959,7 @@ Sets the type-specific options of a chart from an array, including the plugin's 
 - Changing element 32 recolours series that still have the previous palette's colours; colours set explicitly are kept.
 - Stored but not used for drawing in this implementation: picture options 5-6 (and 7-8 except the value 2), 3D column options 1-2, the "series % of" option of 3D line, 3D area and 3D triangle charts.
 
-**Difference from the legacy plugin:** Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette. Out-of-range extension values set error 52.
+**Difference from the legacy plugin:** Extension: elements 21-40 are a block with the same meaning for every chart type (docs/chart-extensions.md); element 32 chooses the default series colour palette, elements 33-39 are 3D options (lighting, perspective, column shapes, surface colours, smoothing, contours and floor map, floor shadow). Out-of-range extension values set error 52.
 
 **Errors:** [1](errors.md#error-1) area reference is invalid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [15](errors.md#error-15) object is 0 and nothing is selected; [35](errors.md#error-35) options is not a numeric array; [52](errors.md#error-52) an extension element (21-40) is out of range; nothing is changed.
 
@@ -976,6 +980,8 @@ Returns the type code of a chart.
 
 **Returns** (Integer): The chart type code (1 area, 2 column, 3 picture, 4 line, 5 scatter, 6 pie, 7 polar, 8 XY, 100 3D column, 101 3D line, 102 3D area, 103 3D surface, 104 3D triangle, 105 3D spike.), or -32000 on error.
 
+**Difference from the legacy plugin:** Extension: returns 9 and up for the extension chart types (docs/chart-extensions.md).
+
 **Errors:** [1](errors.md#error-1) area reference is invalid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [15](errors.md#error-15) object is 0 and nothing is selected.
 
 **Thread-safe:** yes. **4D syntax:** `CT Get chart type(&L;&L):L`
@@ -994,6 +1000,8 @@ Changes the type of an existing chart, keeping its data and styles.
 
 - The legacy option elements are reset to the new type's defaults; the extension block (21-40) is kept.
 - The legend display setting is not changed.
+
+**Difference from the legacy plugin:** Extension: chart types 9 and up (docs/chart-extensions.md); data that doesn't fit the new type sets error 29 or 30 and the chart is unchanged.
 
 **Errors:** [1](errors.md#error-1) area reference is invalid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [15](errors.md#error-15) object is 0 and nothing is selected; [31](errors.md#error-31) invalid chart type.
 
@@ -1014,6 +1022,8 @@ Rebuilds a chart made by CT Chart selection or CT Chart data from the current se
 - Charts made by CT Chart arrays have nothing to update: the command does nothing and sets no error.
 - Existing styles are kept; new series get palette colours.
 - Not thread-safe (reads records).
+
+**Difference from the legacy plugin:** Extension: for the chart types 9 and up, new data that doesn't fit the type sets error 29 or 30 and the chart keeps its data.
 
 **Errors:** [1](errors.md#error-1) area reference is invalid; [6](errors.md#error-6) the table is no longer valid; [7](errors.md#error-7) a field is no longer valid; [12](errors.md#error-12) no object with that ID; [13](errors.md#error-13) the object is not a chart (or, with object 0, the selection holds no chart); [15](errors.md#error-15) object is 0 and nothing is selected; [28](errors.md#error-28) more than 4096 categories; [30](errors.md#error-30) more than 1024 series; [65](errors.md#error-65) the table's selection is empty.
 

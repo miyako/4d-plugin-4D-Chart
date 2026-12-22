@@ -268,10 +268,55 @@ std::thread::id gMainThread;
 void markMainThread() { gMainThread = std::this_thread::get_id(); }
 bool onMainThread() { return std::this_thread::get_id() == gMainThread; }
 
+bool inCooperativeProcess() {
+    if (onMainThread()) return true;
+    constexpr PA_long32 kProcessInfo = 1843;  // thread-safe
+    PA_Variable arg = PA_CreateVariable(eVK_Longint);
+    PA_SetLongintVariable(&arg, currentProcess());
+    PA_Variable result = PA_ExecuteCommandByID(kProcessInfo, &arg, 1);
+    bool cooperative = false;  // unknown: refuse, as for a preemptive process
+    if (PA_GetVariableKind(result) == eVK_Object) {
+        PA_ObjectRef info = PA_GetObjectVariable(result);
+        PA_Unistring key = PA_CreateUnistring(reinterpret_cast<PA_Unichar*>(const_cast<char16_t*>(u"preemptive")));
+        if (info) {
+            // Not PA_HasObjectProperty: it passes 4D uninitialized variables, which can crash.
+            PA_Variable preemptive = PA_GetObjectProperty(info, &key);
+            if (PA_GetLastError() == eER_NoErr && PA_GetVariableKind(preemptive) == eVK_Boolean)
+                cooperative = !PA_GetBooleanVariable(preemptive);
+        }
+        PA_DisposeUnistring(&key);
+    }
+    PA_ClearVariable(&result);
+    PA_ClearVariable(&arg);
+    return cooperative;
+}
+
+bool runOnMainThread(const std::function<void()>& fn) {
+    if (onMainThread()) {
+        fn();
+        return true;
+    }
+    struct Call {
+        const std::function<void()>& fn;
+        bool ran;
+    } call{fn, false};
+    PA_RunInMainProcess(
+        [](void* p) {
+            auto* c = static_cast<Call*>(p);
+            try {
+                c->fn();
+                c->ran = true;
+            } catch (...) {
+                // 4D called this: an exception must not cross it.
+            }
+        },
+        &call);
+    return call.ran;
+}
+
 void resolveLanguage() {
     static std::atomic<bool> done{false};
-    if (done || !onMainThread()) return;
-    done = true;
+    if (done.exchange(true)) return;
     constexpr PA_long32 kGetDatabaseLocalization = 1009;
     constexpr PA_long32 kCurrentLocalization = 1;
     PA_Variable arg = PA_CreateVariable(eVK_Longint);

@@ -31,7 +31,7 @@ Common causes:
 | Error | Usual cause |
 |---|---|
 | 1 | The area reference is wrong, or the offscreen area was already deleted. |
-| 4 | A dialog panel, Save as Template, Go to Full Window or a print merge panel was asked of an offscreen area; or the command is unavailable (nothing selected, wrong chart type, disabled by expert mode); or the command needs the main process. |
+| 4 | A dialog panel, Save as Template, Go to Full Window or a print merge panel was asked of an offscreen area; or the command is unavailable (nothing selected, wrong chart type, disabled by expert mode); or the command was called in a preemptive process and needs a cooperative one. |
 | 12, 13 | The object ID does not exist, or the object is not of the kind the command needs (for example a chart command on a rectangle). |
 | 15 | Scope 0 with nothing selected. |
 | 27–30 | Empty, or too many (more than 4096 categories or 1024 series). |

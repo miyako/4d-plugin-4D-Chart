@@ -17,7 +17,7 @@
    },
    {
     "code": 4,
-    "when": "command unavailable now: nothing selected or nothing to undo, a dialog, full-window or template command on an offscreen area, a command disabled with CT EXPERT COMMAND while expert mode is on, or a dialog/file/print command called outside the main process"
+    "when": "command unavailable now: nothing selected or nothing to undo, a dialog, full-window or template command on an offscreen area, a command disabled with CT EXPERT COMMAND while expert mode is on, or a dialog/file/print command called in a preemptive process"
    },
    {
     "code": 15,
@@ -3585,7 +3585,7 @@
   "errors": [
    {
     "code": 4,
-    "when": "called outside the main process; table 0 when the area is not shown on a form or the database has no tables"
+    "when": "table 0 when the area is not shown on a form or the database has no tables"
    },
    {
     "code": 6,

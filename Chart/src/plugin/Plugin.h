@@ -46,12 +46,19 @@ PA_Picture makePicture(const std::vector<uint8_t>& bytes);
 int32_t currentProcess();
 void reportError(int32_t code);
 
-// The thread that initialized the plugin (4D's main thread, where cooperative processes run).
+// The thread that initialized the plugin: the main process runs on it, and the other processes,
+// cooperative ones included, each on a thread of their own.
 void markMainThread();
 bool onMainThread();
-// Reads 4D's current language (Get database localization) once, on the main thread, for the
-// interface strings. Cheap after the first call.
-void resolveLanguage();           // records the error for CT Error and calls CT ON ERROR
+// Whether the current process is cooperative, so that dialogs, records and other commands that
+// are not thread-safe may be used. False in a preemptive process.
+bool inCooperativeProcess();
+// Runs fn on the main thread and waits for it: the system's own dialogs and printing need it.
+// Returns false if 4D did not run it. Call from cooperative processes only, with no lock held.
+bool runOnMainThread(const std::function<void()>& fn);
+// Reads 4D's current language (Get database localization, thread-safe) once, for the interface
+// strings. Cheap after the first call.
+void resolveLanguage();
 void setErrorMethod(const std::string& method);
 void setEventMethod(const std::string& method);
 std::string eventMethod();

@@ -111,6 +111,11 @@ not matter): it writes `print_form.pdf` and `print_form_result.json`. The init e
 must be read directly: `PA_GetPluginProperties` marks the init event handled, and 4D then sends the
 area no mouse events.
 
+For forms outside the main process, run with `--user-param process_form_test`: a form opened in a
+new process prints through the system print operation (which the plugin runs on the main thread) and
+opens the Options panel (`process_form_result.json`, `process_form.png`). `test_records` checks
+`CT PRINT MERGE` in a new process and in a worker.
+
 For Page Setup, run with `--env CT_PAGESETUP_SELFTEST=1 --user-param page_setup_test`: it sets
 4D to landscape, runs File > Page Setup without the dialog, and checks the stored page, the new
 document size, the printed PDF and undo (`page_setup_result.json`). Without the variable the dialog
