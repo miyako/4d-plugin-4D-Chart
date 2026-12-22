@@ -60,6 +60,8 @@ jobs:
         env:
           SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
           SITE_BASE: ${{ steps.pages.outputs.base_path }}
+          # Read-only use: the latest published release, for the download buttons.
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@v4

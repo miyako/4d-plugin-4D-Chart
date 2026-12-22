@@ -37,7 +37,7 @@ type. Elements 9–20 are unused.
 | 25 | Trend line per series | 0 none, 1 linear regression (in the axis' space, so straight on a log axis), 2 moving average. Drawn as part 10. | area, column, line, scatter |
 | 26 | Moving average period | 0 the default (3), or 2–100 categories | with 25 = 2 |
 | 27 | Pie hole (donut) | 0–90, percent of the radius | pie |
-| 28 | Column corner radius | 0–20 points | column, waterfall |
+| 28 | Column corner radius | 0–20 points | column, waterfall, histogram |
 | 29 | Pie label leader lines | 0 off, 1 on (for labels outside the pie). Drawn as part 13. | pie |
 | 30 | Series on the second values axis | Bit mask: bit *n* − 1 set puts series *n* (1–31) on axis 3, scaled on its own and drawn on the far side (right, or top for a horizontal chart). These series are never stacked. | area, column, line, scatter |
 | 31 | Series drawn as lines (combination chart) | Bit mask, as 30: those series of a column chart are drawn as lines over the bars (markers per 24; none when 24 = 1) and take no bar position. Never stacked. | column |
@@ -72,6 +72,9 @@ a value out of range is error 52.
 | 9 | Bubble | XY: categories are the X values (numbers or dates; text categories are 1, 2, 3…). Series come in pairs: series 2*k* − 1 is Y, series 2*k* the bubble size. An odd number of series is error 29. | 1 largest bubble diameter, 1–100 % of the plot's smaller side (15); 2 negative sizes: 0 hidden, 1 hollow (0) | pair *k* takes series *k*'s style (`partSpecifics` *k* × 100) |
 | 10 | Waterfall | One series of changes, categories are the steps. More series: error 30. Missing values draw no bar. | 1 orientation: 0 vertical, 1 horizontal (0); 2 total bar at the end: 0/1 (1); 3 gap, 0–100 % of the bar width (30) | series 1 increases, 2 decreases, 3 the total; part 11 the connector lines |
 | 11 | Stock | By series count: 2 high, low; 3 high, low, close; 4 open, high, low, close. Fewer than 2: error 29; more than 4: error 30. | 1 style: 0 candlestick, 1 open-high-low-close bars, 2 high-low lines (0). A candlestick needs an open: with 2 or 3 series style 0 draws as 1. | series 1 up, 2 down: close ≥ open, or without an open close ≥ the previous close |
+| 12 | Histogram | Each series' values are observations; category names are ignored. Every series is counted in the same bins, from the smallest observation to the largest. | 1 bin count, 0 automatic (Sturges: ⌈log₂ *n*⌉ + 1 for the largest series' *n*) or 1–200 (0); 2 cumulative: 0/1 (0); 3 bars as: 0 counts, 1 percent of the series' observations (0) | each series its own colour; series side by side within a bin |
+| 13 | Box plot | One box per series; its values across the categories are the samples. | 1 whiskers: 0 minimum to maximum, 1 the farthest values within 1.5 × IQR of the box (1); 2 mark the values beyond the whiskers: 0/1 (1); 3 mark the mean (a diamond): 0/1 (0) | box: the series' fill; median, whiskers and mean: part 12 |
+| 14 | Heat map | A grid of categories (columns) by series (rows, the first at the top), each cell coloured by its value. Missing values leave the cell empty. | 1 colour scale: 0 sequential, 1 diverging around 0 (0); 2 values in the cells: 0/1 (0) | sequential: a pale tint of series 1's fill colour at the smallest value to the colour at the largest; diverging: white at 0, series 1's colour at the largest \|value\| above 0, series 2's below |
 
 - **Bubble sizes** are area-proportional: the diameter is the largest diameter × √(|size| ÷ the
   largest |size|). A size of 0 draws nothing. Larger bubbles are drawn first, slightly
@@ -82,6 +85,15 @@ a value out of range is error 52.
   interface language. Option 28 rounds the corners.
 - **Stock** charts have no values axis zero: the axis covers the lows and highs. The legend items
   are Up and Down.
+- **Histogram** bins are equal, the largest observation in the last one; the X axis shows the
+  observations' scale, the values axis the counts (or percent). Value labels give each bar's
+  count.
+- **Box plot** quartiles interpolate linearly between the sorted samples (as Excel's
+  `QUARTILE.INC`). The values axis covers the whiskers, and the outliers when they are shown.
+  Value labels give the median.
+- **Heat map** rows are labelled with the series axis' label attributes (axis 1; on the left, or
+  the right with label position 4) and columns with the category axis'. The legend shows five
+  steps of the colour scale; `CT Get legend text` returns their values.
 - The extension block applies as listed above; elements that a type can't use are kept and
   ignored.
 
@@ -104,9 +116,18 @@ CT SET CHART LINE ATTRIBUTES($area; $chart; 11; 0; 2; CT Index to color(16); 1) 
 | 12009 | Chart type: 2D Bubble |
 | 12010 | Chart type: 2D Waterfall |
 | 12011 | Chart type: 2D Stock |
+| 12012 | Chart type: 2D Histogram |
+| 12013 | Chart type: 2D Box Plot |
+| 12014 | Chart type: 2D Heat Map |
 
 They work as 12001–12008: they change the selected chart's type, are checked for its current
 type, and are unavailable when the chart's data doesn't fit the type.
+
+In the editor they are in Chart > 2D, after the legacy types, and in the New chart panel's type
+list. The Options panel (4010) shows each type's own options above the extension block, and a
+click selects parts 11 and 12 (`CT GET CHART PART`). The ChartKit component names them in
+`cs.Chart.Type` (`bubble`, `waterfall`, `stock`, `histogram`, `boxPlot`, `heatMap`) and takes their
+options by name in `.options()`.
 
 ## 3D view (`CT SET 3D VIEW`)
 
@@ -140,6 +161,7 @@ axis is always scaled automatically. Axis numbers above 3 still give error 47.
 |---|---|---|---|
 | 10 | Trend line (option 25) | series × 100 | line (default: the series colour, dashed, 1.5 pt) |
 | 11 | Waterfall connector lines | 0 (one style per chart) | line (default: grey, 0.75 pt) |
+| 12 | Box plot median, whiskers and mean marker | series × 100 | line (default: black, 1 pt; the median is drawn 1.5 times as wide) |
 | 13 | Pie leader lines (option 29) | category × 100 for `CT GET CHART PART`; any value for the attribute commands (one style per chart) | line (default: grey, 0.75 pt) |
 
 ## Fill patterns (`pattern` of the fill attribute commands)
