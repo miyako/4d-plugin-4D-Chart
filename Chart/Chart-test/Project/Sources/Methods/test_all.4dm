@@ -10,6 +10,7 @@ If (Application info.headless)
 	test_compiled
 	test_merge
 	test_component
+	test_migration
 	test_component_compile
 	test_manual
 	

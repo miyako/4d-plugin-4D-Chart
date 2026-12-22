@@ -5,6 +5,10 @@ If ($param="form_test") | ($param="form_test_hold") | ($param="form_test_ime")
 	form_test
 	QUIT 4D
 End if 
+If ($param="migration_shots")
+	migration_shots
+	QUIT 4D
+End if 
 If ($param="print_form_test")
 	print_form_test
 	QUIT 4D
