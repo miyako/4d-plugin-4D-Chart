@@ -74,8 +74,10 @@ mkdir -p Samples/ChartTutorial/Plugins && cp -R Chart/Chart-test/Plugins/Chart.b
 - Files that lessons write go to `Output`, beside this file.
 - The lesson list is `Resources/lessons.json`. To add a step, write its method and list it there.
 
-The window runs in 4D's main process. In other processes, the plugin's panels, full window and
-`CT PRINT MERGE` currently answer error 4 ("Item disabled").
+The window runs in 4D's main process, but your own forms don't have to: the plugin's panels, full
+window and `CT PRINT MERGE` work in any cooperative process. In a preemptive process they answer
+error 4 ("Item disabled"), as they do in every process but the main one with older builds of the
+plugin.
 
 ## Checking it
 
