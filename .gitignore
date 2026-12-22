@@ -33,3 +33,6 @@ __pycache__/
 
 # Legacy 4D manuals (copyrighted): local reference only, never committed
 /references/
+
+# Scratch folders of scripts/tests/test_pipeline_generation.py, left behind when a run is interrupted
+/.pipeline-test-*/
