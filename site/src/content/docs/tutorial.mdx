@@ -9,10 +9,10 @@ import { href } from '../../components/url';
 
 export const project = `${data.github}/tree/main/Samples/ChartTutorial`;
 
-`Samples/ChartTutorial` is a 4D project to open and learn from. Each lesson is a form with a
-short explanation, a live chart and its code, shown twice: with the ChartKit classes and with the
-plain `CT` commands. Its sample data (sales by region and month) is created by code at first
-launch.
+`Samples/ChartTutorial` is a 4D project to open and learn from. Pick a lesson, click a step, and
+see the chart next to the code that made it. The chart area is live, so you can use its menus and
+tools to change the result. The first run creates the sample data: four regions and their sales of
+three products over twelve months.
 
 {data.available.tutorial ? (
   <div class="ct-actions">
@@ -26,18 +26,27 @@ launch.
 
 ## Lessons
 
-1. A column chart from a collection.
-2. A chart from an ORDA query, refreshed when the data changes.
-3. Styling: palettes, gradients, fonts and labels.
-4. Combination charts and a second values axis.
-5. The interactive area: toolbars, panels, undo, full window and button mode.
-6. Export to PNG, PDF and SVG, and printing a form with a chart.
-7. Dashboards: several offscreen charts rendered in a preemptive process.
-8. Templates and the extension options.
+1. **A first chart**: from collections, from arrays, and changing the type.
+2. **Chart types**: column, bar, stacked, line, area, pie, polar, 3D column and 3D surface.
+3. **Styling**: palettes, titles and legend, fonts, axis scale and colours, combination charts and trends.
+4. **Shapes and text**: text objects, drawings, and notes on a chart.
+5. **Charts from ORDA**: entity selections, queries, several series, two axes, and changing data.
+6. **The interactive editor**: editor, read-only viewer, interface language, Options panel and full window.
+7. **Save, export, print**: `.4dct`, PNG, SVG, PDF, blobs and pictures, and printing.
+8. **Print merge**: field and expression references, one page per record.
+9. **CT commands and ChartKit**: the same chart both ways, mixing them, and errors.
+10. **More chart types**: bubble, waterfall, stock, histogram, box plot and heat map.
+
+The histogram, box plot and heat map steps need a plugin version newer than 0.1.1.
 
 ## Running it
 
-1. [Download the release](../download/) and copy `Chart.bundle` into the project's `Plugins` folder
-   and `ChartKit.4dbase` into its `Components` folder.
-2. Open the project in 4D.
-3. Follow the lessons in order; each one's code runs as you read it.
+You need 4D 21 LTS.
+
+1. Clone or download the whole [repository](https://github.com/miyako/4d-plugin-4D-Chart). The
+   project uses ChartKit from its source there, so you don't install the component.
+2. [Download the release](../download/) and copy its `Chart.bundle` to
+   `Samples/ChartTutorial/Plugins/`. Create the `Plugins` folder if it isn't there.
+3. Open `Samples/ChartTutorial/Project/ChartTutorial.4DProject` in 4D.
+4. Pick a lesson and click its steps. Each step is a project method that you can copy into your own
+   project.
