@@ -11,6 +11,7 @@ an image model; it shows no chart, data, text or interface.
 | `04-extensions-line.png` | Plugin (tool4d) | `migration_images`: smooth lines, circle markers, linear trend, colour-blind palette. |
 | `05-extensions-donut.png` | Plugin (tool4d) | `migration_images`: pie with a 50 % hole, pastel palette. |
 | `06-extensions-combination.png` | Plugin (tool4d) | `migration_images`: series 2 as a line over rounded columns. |
+| `07-extensions-waterfall.png` | Plugin (tool4d) | `migration_images`: chart type 10, without its total bar and legend. |
 | `editor.png` | Plugin (4D 21.3, macOS) | `migration_shots`: `FORM SCREENSHOT` of `migration_form`, English interface, rulers on, chart selected. |
 | `panel-options.png` | Plugin (4D 21.3, macOS) | `migration_shots`: the same form after `CT DO COMMAND(area; 4010)` (Chart > Options). |
 | `header.jpg` | AI image model | See below. |

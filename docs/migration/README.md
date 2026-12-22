@@ -1,6 +1,6 @@
 # Migrating from the legacy 4D Chart
 
-![](images/header.jpg)
+![Decorative illustration: a pixelated tile joined by a line to a smooth modern one](images/header.jpg)
 
 This guide is for developers who have 4D Chart code written for the plugin that came with 4D
 (4D 2004 to v18) and want to run it with this plugin, a reimplementation of the same `CT`
@@ -8,10 +8,11 @@ command language with Skia rendering and Dear ImGui editing. It covers what stay
 how to install, every command's status, what was dropped and why, the behaviour you will
 notice, and how to move code to the ChartKit classes (`cs.Chart`).
 
-Version: **v0.1.0** ([release](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0)).
-Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
-[user manual](../manual/README.md), and its [command reference](../manual/reference/README.md). Every "after" sample on this page runs in the project's tests
-(`test_migration` in `Chart/Chart-test`); see [How the samples are tested](#how-the-samples-are-tested).
+Version: **v0.1.1** ([release](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.1)).
+What needs a later version is marked "after v0.1.1". Tested with 4D 21 (21.2 and 21.3 LTS).
+For the full reference, see the [user manual](../manual/README.md) and its
+[command reference](../manual/reference/README.md). Every "after" sample on this page has been
+run: see [How the samples are tested](#how-the-samples-are-tested).
 
 **Contents**
 
@@ -37,10 +38,10 @@ Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
   and emoji, high-resolution displays, light and dark appearance. Export to PNG, JPEG, PDF and
   SVG instead of PICT.
 - **Server-side charts.** Most commands are thread-safe: offscreen charts can be built and
-  exported in preemptive processes.
-- **More chart features, no new commands.** Bubble, waterfall and stock charts, logarithmic
-  axes, smooth and step lines, trend lines, donuts, a second values axis, combination charts,
-  gradients, palettes, and lit, perspective 3D charts that turn all the way round, through code
+  rendered to PNG pictures in preemptive processes.
+- **More chart features, no new commands.** Bubble, waterfall and stock charts (after
+  v0.1.1 also histogram, box plot and heat map), logarithmic axes, smooth and step lines, trend
+  lines, donuts, a second values axis, combination charts, gradients, palettes, and lit, perspective 3D charts that turn all the way round, through code
   values the legacy commands left unused ([chart-extensions.md](../chart-extensions.md)).
 - **An object layer if you want it.** The ChartKit component (`cs.Chart`) builds charts from
   collections and ORDA entity selections, with chained calls and collected errors.
@@ -56,7 +57,7 @@ Tested with 4D 21 (21.2 and 21.3 LTS). For the full reference, see the
   parameters work as before. `CT Error`, `CT ON ERROR`, `CT ON EVENT` and `CT ON MENU` too.
 - **Charts.** The same 14 chart types (area, column, picture, line, scatter, pie, polar, XY and
   3D column, line, area, surface, triangle, spike) with the same type codes 1-8 and 100-105,
-  parts, part specifics and option elements 1 to 8. New types take new codes (9-11), so
+  parts, part specifics and option elements 1 to 8. New types take new codes (9-14), so
   nothing you use changes meaning.
 - **The editor.** An area on a form has the File, Edit, Chart, Object, Database and Arrange
   menus, the chart and object tools, and the dialogs, reached through the same command codes
@@ -77,9 +78,12 @@ The migration paths at a glance:
 
 ## Installing
 
-The [v0.1.0 release](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0) has
-`Chart-0.1.0.zip` and `Chart-0.1.0.dmg` (the same content), with `SHA256SUMS` to check them.
-Each holds the plugin, `Chart.bundle`, and the ChartKit component, `ChartKit.4dbase`.
+The [v0.1.1 release](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.1) has
+`Chart-0.1.1.zip` and `Chart-0.1.1.dmg` (the same content), with `SHA256SUMS` to check them.
+Each holds the plugin, `Chart.bundle`, and the ChartKit component, `ChartKit.4dbase`. The
+first release, [v0.1.0](https://github.com/miyako/4d-plugin-4D-Chart/releases/tag/v0.1.0), installs the same way, but its
+ChartKit draws `"#RRGGBB"` colours in black ([details](#2-legend-title-scale-colour-and-value-labels))
+and it lacks chart types 9-11 and the 3D options.
 
 1. Check the download against `SHA256SUMS`:
 
@@ -129,11 +133,11 @@ types, an axis 3, more option elements, more patterns, wider 3D rotation, an are
 | `CT SAVE DOCUMENT` | Writes JSON (`.4dct`) for type `""` or `"4DCT"`; `"PNG"`, `"JPEG"`, `"PDF"`, `"SVG"` export. | Replace PICT exports with one of these types. |
 | `CT Area to picture`, `CT Get chart picture`, `CT Clipboard to picture` | Return PNG, not PICT. | Nothing, unless code inspects the picture's format. |
 | `CT AREA TO FIELD` | Writes a Picture field (error 54 for another field type): a PNG with the document embedded. | Nothing for Picture fields; old field contents can't be read back as charts. |
-| `CT DO COMMAND` | Dialog codes open a panel inside the area and **return while it is open**; error 4 for an offscreen area. | Don't read a dialog's result on the next line; react in `CT ON EVENT` or after the user closes it. |
+| `CT DO COMMAND` | Dialog codes open a panel inside the area and **return while it is open**; error 4 for an offscreen area. | Don't read a dialog's result on the next line; read it later, for example when the user validates the form. |
 | `CT RGB to color`, `CT COLOR TO RGB` | The colour value is `0x00RRGGBB`; components stay 16-bit (0-65535) and are reduced to 8 bits. | Build colours with the command, never by hand from the old layout. |
 | `CT Font number`, `CT Font name` | Numbers come from the plugin's own table, not from the system's font IDs. | Replace stored font numbers with `CT Font number("name")`. |
 | `CT GET CHART OPTIONS` | Can return 40 elements when extension options are set. | Size arrays from the result. |
-| `CT Get chart type` | Can return 9-11 for the new chart types (set by code, or by `CT DO COMMAND` 12009-12011). | If code branches on the type, handle them or treat them as "other". |
+| `CT Get chart type` | Can return 9-14 for the new chart types; after v0.1.1 users can also pick them in Chart > 2D. | If code branches on the type, handle them or treat them as "other". |
 | `CT SET REFNUM` | An unknown object ID gives error 12 instead of doing nothing silently. | Check `CT Error` if you rely on it. |
 | `CT MENU STATUS` | Names are in the area's interface language. | Set the language (area property 100) before comparing names. |
 | `CT PRINT`, `CT PRINT MERGE` | Print to 4D's current printer and honour 4D's print destination options. | Use `SET CURRENT PRINTER` and `SET PRINT OPTION`. |
@@ -205,7 +209,7 @@ From the [UI parity plan](../PLAN-UI-PARITY.md):
 - **Text editing.** Not done: a typing style set at an empty caret, copying part of a text with
   its styles, and the Up and Down keys inside text.
 - **Save alert on closing.** 4D gives a plugin no way to stop a form from closing, so closing a
-  form shows no alert. Save in the form's code (On Unload or before `ACCEPT`).
+  form shows no alert. Save in the form's code before it closes, for example in the button that calls `ACCEPT`.
 
 ## Behaviour differences
 
@@ -281,7 +285,7 @@ legacy QuickDraw output: compare them with a reference picture, not pixel by pix
 - **Alerts.** With `CT SET PROPERTIES`, changeAlert asks Continue or Cancel before the user
   changes a chart's type in the area, and saveAlert asks Save, Don't Save or Cancel before New or
   Open replaces unsaved changes. Commands run by `CT DO COMMAND` show no alert.
-- **Button mode.** An area on a form smaller than 300 × 150 shows a button titled with its
+- **Button mode.** An area on a form narrower than 300 or shorter than 150 points shows a button titled with its
   variable name; clicking it opens the document in a full window. `CT SET ENTERABLE(area; mode; 1)`
   shows the document at any size instead.
 - **Full window.** Go to Full Window (1012) opens the area's document in a resizable modal
@@ -420,7 +424,7 @@ automatic minimum, maximum or step.
 
 > **ChartKit v0.1.0:** colours given as `"#RRGGBB"` or `{red; green; blue}` come out black,
 > because that version passes 8-bit components to `CT RGB to color`, which expects 16-bit
-> ones. The fix ships after v0.1.0. Until then, pass a colour value instead:
+> ones. Fixed in v0.1.1. With v0.1.0, pass a colour value instead:
 > `.color(1; CT RGB to color(0x1B1B; 0x4F4F; 0x7272))`, or `.fill(0x00EEF4FB)` for a shape.
 
 ### 3. Chart options and the extension block
@@ -593,9 +597,10 @@ run in 4D, since tool4d has no forms).
 All through the existing commands ([chart-extensions.md](../chart-extensions.md); the manual's
 [Charts chapter](../manual/04-chart-types.md) shows each type), and as named options in ChartKit:
 
-- **Chart types 9-11:** bubble, waterfall and stock charts, from the same category × series ×
-  values data, read through a convention (error 29 or 30 when the data doesn't fit). Use the
-  codes (`$area.chart(10; $data)`): `cs.Chart.Type` has names for the legacy types only.
+- **New chart types:** bubble (9), waterfall (10) and stock (11), and after v0.1.1 histogram
+  (12), box plot (13) and heat map (14). They read the same category × series × values data
+  through a convention (error 29 or 30 when the data doesn't fit). With ChartKit v0.1.1 use the
+  codes (`$area.chart(10; $data)`); later versions also take names (`"waterfall"`).
 - **3D:** rotation from 0 to 360 degrees (`CT SET 3D VIEW`, or Option/Alt-drag in the area), and
   options 33-39: lighting, perspective, cylinder, cone and pyramid columns, coloured and smoothed
   surfaces with contours, floor shadows. ChartKit names them `lighting`, `perspective`, `shape`,
@@ -607,10 +612,16 @@ All through the existing commands ([chart-extensions.md](../chart-extensions.md)
 - **Gradient fills:** patterns 100-103 in the chart fill commands.
 - **Export** to PNG, JPEG, PDF and SVG, from `CT SAVE DOCUMENT` or ChartKit's `save()` and
   `toBlob()`.
-- **Preemptive rendering:** offscreen areas in preemptive processes, for dashboards and servers.
+- **Preemptive rendering:** offscreen areas in preemptive processes, for dashboards and
+  servers. Get the image with `CT Area to picture`: `CT SAVE DOCUMENT` is not thread-safe
+  ([example](../manual/06-export-printing.md#charts-in-preemptive-processes)).
 - **Interface language:** area property 100.
 
 ```4d
+var $data : Object
+$data:={categories: ["Jan"; "Feb"; "Mar"; "Apr"; "May"; "Jun"]; \
+series: [{name: "North"; values: [12; 15; 14; 19; 23; 22]}; {name: "South"; values: [9; 11; 16; 14; 17; 21]}]}
+$kit:=cs.Chart.Area.new()
 $kit.size(560; 320)
 $kit.chart("line"; $data; 3).options({lineShape: "smooth"; markers: "circle"; trend: "linear"; palette: "colorblind"}) \
 .legend(True; "bottom").title("values"; "Orders")
@@ -619,6 +630,7 @@ $kit.chart("line"; $data; 3).options({lineShape: "smooth"; markers: "circle"; tr
 ![Smooth lines, markers and linear trend lines](images/04-extensions-line.png)
 
 ```4d
+$kit.clear()
 $kit.chart("pie"; {categories: ["North"; "East"; "South"; "West"]; series: [{name: "2026"; values: [40; 25; 20; 15]}]}; 3) \
 .options({donutHole: 50; palette: "pastel"}).legend(True; "right")
 ```
@@ -626,10 +638,24 @@ $kit.chart("pie"; {categories: ["North"; "East"; "South"; "West"]; series: [{nam
 ![A donut chart with the pastel palette](images/05-extensions-donut.png)
 
 ```4d
+$kit.clear()
 $kit.chart("column"; $data; 3).options({asLines: [2]; cornerRadius: 4; palette: "colorblind"}).legend(True; "bottom")
 ```
 
 ![A combination chart: series 2 drawn as a line over rounded columns](images/06-extensions-combination.png)
+
+```4d
+$kit.clear()
+$kit.chart(10; {categories: ["Opening"; "Sales"; "Returns"; "Costs"; "Grants"]; \
+series: [{name: "Cash"; values: [120; 90; -25; -60; 30]}]}; 3) \
+.options({element2: 0}).legend(False).title("values"; "Cash")
+```
+
+![A waterfall chart](images/07-extensions-waterfall.png)
+
+By default a waterfall also has a total bar (`element2: 1`) and a legend. Their labels (Total,
+Increase, Decrease), and a stock chart's Up and Down, are in 4D's own language: area property
+100 doesn't change them.
 
 ## Checklist
 
@@ -674,7 +700,7 @@ The field was written by the legacy plugin (or holds another picture). Only pict
 this plugin come back as charts: rebuild the chart and store it again with `CT AREA TO FIELD`.
 
 **An area on a form shows a button with the variable's name.**
-Button mode: the area is smaller than 300 × 150. Click it for the full window, make the area
+Button mode: the area is narrower than 300 or shorter than 150 points. Click it for the full window, make the area
 larger, or call `CT SET ENTERABLE(area; mode; 1)` to show the document at any size.
 
 **`CT DO COMMAND` returns error 4.**
@@ -683,12 +709,11 @@ chart selected for a chart dialog, or the item is unavailable. `CT MENU STATUS` 
 command is available.
 
 **My code reads a dialog's result right after `CT DO COMMAND`, and gets the old value.**
-Panels return at once. Read the result when the user has closed the panel, for example from
-your `CT ON EVENT` method.
+Panels return at once. Read the result later, for example when the user validates the form.
 
 **`CT SET CHART TYPE` or `CT Chart arrays` gives error 29 or 30 with a new chart type.**
-Types 9-11 read the data through a convention: bubbles need series in pairs (Y and size), a
-waterfall one series, a stock chart 2 to 4 series. The chart stays as it was.
+The new types read the data through a convention: bubbles need series in pairs (Y and size), a
+waterfall one series, a stock chart 2 to 4 series. An existing chart stays as it was.
 
 **Text shows in a different font.**
 Font numbers changed; use names (`CT Font number("Helvetica")`). If the font isn't installed,
@@ -696,7 +721,7 @@ the default face is used.
 
 **Colours are wrong or black.**
 Check how the colour value is made: `CT RGB to color` expects 16-bit components, so
-`CT RGB to color(255; 0; 0)` is almost black. Use 65535 for full intensity, or `0x00FF0000`.
+`CT RGB to color(255; 0; 0)` is black. Use 65535 for full intensity, or `0x00FF0000`.
 In ChartKit v0.1.0, `"#RRGGBB"` and `{red; green; blue}` have this bug; see the note under
 sample 2.
 

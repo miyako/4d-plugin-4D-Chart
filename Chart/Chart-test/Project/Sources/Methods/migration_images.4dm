@@ -23,6 +23,11 @@ $kit.save($out.file("05-extensions-donut.png"))
 $kit.clear()
 $kit.chart("column"; $data; 3).options({asLines: [2]; cornerRadius: 4; palette: "colorblind"}).legend(True; "bottom")
 $kit.save($out.file("06-extensions-combination.png"))
+$kit.clear()
+$kit.chart(10; {categories: ["Opening"; "Sales"; "Returns"; "Costs"; "Grants"]; \
+series: [{name: "Cash"; values: [120; 90; -25; -60; 30]}]}; 3) \
+.options({element2: 0}).legend(False).title("values"; "Cash")
+$kit.save($out.file("07-extensions-waterfall.png"))
 ASSERT($kit.ok)
 $kit.close()
 LOG EVENT(Into system standard outputs; "IMAGES "+String($out.files().length)+Char(Line feed); Information message)
