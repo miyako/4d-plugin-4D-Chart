@@ -1,0 +1,116 @@
+{
+	"lessons": [
+		{
+			"title": "1. A first chart",
+			"text": "A 4D Chart area holds a document: charts, text and drawings. ChartKit's cs.Chart.Area wraps an area (here the one on this form) and makes a chart from collections in one call. The plugin's own command, CT Chart arrays, does the same from 4D arrays. A chart can change type and keep its data.",
+			"steps": [
+				{"label": "Collections", "method": "lesson1_collections"},
+				{"label": "Arrays", "method": "lesson1_arrays"},
+				{"label": "Change type", "method": "lesson1_type"}
+			]
+		},
+		{
+			"title": "2. Chart types",
+			"text": "Name a type (\"column\", \"line\", \"pie\", \"3D column\"…) or use a code from cs.Chart.Type. Options change how a type is drawn: horizontal bars, stacked or proportional columns, smooth lines, donuts. 3D charts can be turned and tilted with view().",
+			"steps": [
+				{"label": "Column", "method": "lesson2_column"},
+				{"label": "Bar", "method": "lesson2_bar"},
+				{"label": "Stacked", "method": "lesson2_stacked"},
+				{"label": "Line", "method": "lesson2_line"},
+				{"label": "Area", "method": "lesson2_area"},
+				{"label": "Pie", "method": "lesson2_pie"},
+				{"label": "Polar", "method": "lesson2_polar"},
+				{"label": "3D column", "method": "lesson2_column3D"},
+				{"label": "3D surface", "method": "lesson2_surface3D"}
+			]
+		},
+		{
+			"title": "3. Styling",
+			"text": "Every setter of cs.Chart.Chart returns the chart, so calls chain. Palettes colour all series at once; color() sets one. Titles, legend, fonts, value labels and the values axis scale each have a function. asLines and trend turn a column chart into a combination chart.",
+			"steps": [
+				{"label": "Palette", "method": "lesson3_palette"},
+				{"label": "Titles, legend", "method": "lesson3_titles"},
+				{"label": "Fonts", "method": "lesson3_fonts"},
+				{"label": "Axis, colours", "method": "lesson3_axis"},
+				{"label": "Lines, trend", "method": "lesson3_trend"}
+			]
+		},
+		{
+			"title": "4. Shapes and text",
+			"text": "A document is more than charts: text objects, rectangles, ovals and lines, placed in points from the area's top left corner. Each returns a cs.Chart.Shape whose fill, line and font can be set in a chain.",
+			"steps": [
+				{"label": "Text", "method": "lesson4_text"},
+				{"label": "Shapes", "method": "lesson4_shapes"},
+				{"label": "Notes on a chart", "method": "lesson4_callout"}
+			]
+		},
+		{
+			"title": "5. Charts from ORDA",
+			"text": "chartFromEntities() charts an entity selection: one category per distinct value of an attribute, values summed. Name several value attributes for several series, or a series attribute to split them. Computed attributes work too. The data is in the Sales and Regions tables, made by tutorial_seed.",
+			"steps": [
+				{"label": "By region", "method": "lesson5_byRegion"},
+				{"label": "By month", "method": "lesson5_byMonth"},
+				{"label": "A query", "method": "lesson5_query"},
+				{"label": "Two measures", "method": "lesson5_measures"},
+				{"label": "Change data", "method": "lesson5_update"},
+				{"label": "Reset data", "method": "lesson5_reset"}
+			]
+		},
+		{
+			"title": "6. The interactive editor",
+			"text": "On a form, the area is a full editor: a menu bar, chart and object tool bars, panels, undo, and text editing in place. Code chooses what the user sees and can do, sets the interface language, and runs any menu command with CT DO COMMAND. Try the editor: select the chart, use the menus, double-click a part.",
+			"steps": [
+				{"label": "Editor", "method": "lesson6_editor"},
+				{"label": "Viewer", "method": "lesson6_viewer"},
+				{"label": "日本語", "method": "lesson6_japanese"},
+				{"label": "English", "method": "lesson6_english"},
+				{"label": "Options…", "method": "lesson6_panel", "interactive": true},
+				{"label": "Full window…", "method": "lesson6_fullWindow", "interactive": true, "modal": true}
+			]
+		},
+		{
+			"title": "7. Save, export, print",
+			"text": "Save the document in the plugin's format (.4dct) and open it again, export it as PNG, SVG or PDF, get it as a blob or a picture, and print it. Files go to the Output folder beside the Project folder: the button below the chart shows it.",
+			"steps": [
+				{"label": "Save .4dct", "method": "lesson7_save"},
+				{"label": "Open .4dct", "method": "lesson7_open"},
+				{"label": "PNG, SVG, PDF", "method": "lesson7_export"},
+				{"label": "Blob, picture", "method": "lesson7_blob"},
+				{"label": "Print to PDF", "method": "lesson7_printPDF", "prints": true},
+				{"label": "Print…", "method": "lesson7_print", "interactive": true, "modal": true}
+			]
+		},
+		{
+			"title": "8. Print merge",
+			"text": "Text can hold references to fields and expressions. They show «their names», or the values of the current record once Show Values is on. CT PRINT MERGE prints the document once per record of a table's current selection: a report or a letter for each region.",
+			"steps": [
+				{"label": "Document", "method": "lesson8_letter"},
+				{"label": "Next record", "method": "lesson8_next"},
+				{"label": "Merge to PDF", "method": "lesson8_merge", "prints": true},
+				{"label": "Merge…", "method": "lesson8_mergeDialog", "interactive": true, "modal": true}
+			]
+		},
+		{
+			"title": "9. CT commands and ChartKit",
+			"text": "Code written for the legacy 4D Chart plugin runs unchanged: the same CT commands, with the same parameters. ChartKit sits on top of them. The two mix freely: .ref and .id are the area number and object ID the commands take. ChartKit collects errors in .errors instead of leaving them in CT Error.",
+			"steps": [
+				{"label": "CT commands", "method": "lesson9_legacy"},
+				{"label": "ChartKit", "method": "lesson9_chartkit"},
+				{"label": "Both", "method": "lesson9_mixed"},
+				{"label": "Errors", "method": "lesson9_errors"}
+			]
+		},
+		{
+			"title": "10. More chart types",
+			"text": "Types that the legacy plugin did not have, made the same way. Each reads its series in its own way: pairs for bubbles, open, high, low and close for stocks, observations for histograms and box plots. They need a plugin newer than version 0.1.1 (see README.md).",
+			"steps": [
+				{"label": "Bubble", "method": "lesson10_bubble"},
+				{"label": "Waterfall", "method": "lesson10_waterfall"},
+				{"label": "Stock", "method": "lesson10_stock"},
+				{"label": "Histogram", "method": "lesson10_histogram"},
+				{"label": "Box plot", "method": "lesson10_boxPlot"},
+				{"label": "Heat map", "method": "lesson10_heatMap"}
+			]
+		}
+	]
+}
