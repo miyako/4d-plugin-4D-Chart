@@ -33,3 +33,6 @@ If ($param="alert_click_test")
 	alert_test(True)
 	QUIT 4D
 End if 
+If ($param="process_form_test")
+	process_form_test  // quits when done
+End if 
