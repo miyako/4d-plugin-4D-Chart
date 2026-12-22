@@ -55,6 +55,9 @@ struct Scene {
     double width = 0, height = 0;
     Color background = kWhite;
     bool transparentBackground = false;
+    // Language of the texts the layout supplies (waterfall and stock legends, the total bar), an
+    // i18n value; 0 follows 4D. buildDocumentScene sets the document's.
+    int32_t language = 0;
     std::vector<DrawOp> ops;
 
     DrawOp& add(DrawOp op) {
@@ -81,6 +84,7 @@ public:
 struct RenderOptions {
     bool drawSelection = false;
     bool transparent = false;
+    int32_t language = 0;  // the scene's language; 0 uses the document's
 };
 
 // Builds the scene for a whole document, or for the objects in the given list.
@@ -92,11 +96,12 @@ void appendObject(const Object& object, Scene& scene, TextMeasurer& measurer, bo
 // Chart layout
 void layoutChart(const Object& chart, Scene& scene, TextMeasurer& measurer);
 // Returns the plot rectangle (absolute) for a chart object.
-Rect chartPlotRect(const Object& chart, TextMeasurer& measurer);
+// language: as Scene::language; it changes the legend's width, so pass the document's.
+Rect chartPlotRect(const Object& chart, TextMeasurer& measurer, int32_t language = 0);
 // Finds the chart part under a point (absolute coordinates); returns false when none.
 // category (when given) is the 0-based category of the data point hit, or -1 when unknown.
 bool hitTestChart(const Object& chart, Point p, TextMeasurer& measurer, int32_t& partType, int32_t& partSpecifics,
-                  int32_t* category = nullptr);
+                  int32_t* category = nullptr, int32_t language = 0);
 // A tip for a data point: "Series, Category: value", the value as the chart's tips ask (contents
 // 0 value, 1 percentage of the category, 2 both; the tips' format).
 std::string chartTipText(const ChartSpec& chart, int32_t series, int32_t category);
@@ -123,7 +128,7 @@ std::vector<StyledLine> layoutStyledText(const std::string& text, const std::vec
 std::vector<Point> shapeLine(const std::vector<Point>& pts, int shape, bool alongY);
 // The legend items' default texts (CT Get legend text): series, pie slices, or for the extension
 // types the meaning of their colours (waterfall, stock) or the series pairs (bubble).
-std::vector<std::string> legendDefaults(const ChartSpec& c);
+std::vector<std::string> legendDefaults(const ChartSpec& c, int32_t language = 0);
 // Histograms (type 12): Sturges' bin count, ceil(log2 n) + 1; equal bins from the smallest value
 // to the largest (the largest in the last bin), their counts, and the bin of a value.
 int sturgesBins(size_t n);

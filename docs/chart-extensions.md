@@ -82,9 +82,9 @@ a value out of range is error 52.
   has one item per pair, named by its Y series.
 - **Waterfall** bars start where the previous one ended, from 0; the total bar goes from 0 to the
   sum. Its category label, and the legend items (Increase, Decrease, Total), are in the
-  interface language. Option 28 rounds the corners.
+  area's interface language (area property 100). Option 28 rounds the corners.
 - **Stock** charts have no values axis zero: the axis covers the lows and highs. The legend items
-  are Up and Down.
+  are Up and Down, in the area's interface language too.
 - **Histogram** bins are equal, the largest observation in the last one; the X axis shows the
   observations' scale, the values axis the counts (or percent). Value labels give each bar's
   count.

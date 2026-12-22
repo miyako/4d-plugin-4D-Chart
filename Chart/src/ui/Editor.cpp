@@ -290,14 +290,14 @@ bool Editor::handle(const InputEvent& e) {
                     if (status == 0 || (status == 2 && !(e.modifiers & kCommand))) continue;
                     if (!o.bounds.normalized().contains(p)) continue;
                     int32_t pt = 0, ps = 0, category = -1;
-                    if (hitTestChart(o, p, sharedMeasurer(), pt, ps, &category) && pt == kPartSeries) {
+                    if (hitTestChart(o, p, sharedMeasurer(), pt, ps, &category, i18n::languageFor(d)) && pt == kPartSeries) {
                         // Series parts are series x 100; a pie's slices are categories x 100.
                         int32_t n = ps / 100 - 1;
                         const ChartData& data = o.chart->data;
                         int32_t type = o.chart->type;
                         if (type == kWaterfall || type == kStock || type == kBubble) {
                             // Their colours mean increase/decrease/total, up/down, or a series pair.
-                            auto names = legendDefaults(*o.chart);
+                            auto names = legendDefaults(*o.chart, i18n::languageFor(d));
                             if (n >= 0 && n < int32_t(names.size())) tip_ = names[size_t(n)];
                         } else {
                             const auto& names = type == kPie ? data.categories : data.series;
@@ -395,7 +395,7 @@ void Editor::mouseDown(const InputEvent& e) {
                 drag_ = Drag::Text;
             } else if (o->type == ObjectType::Chart) {
                 int32_t pt = 0, ps = 0;
-                hitTestChart(*o, p, sharedMeasurer(), pt, ps);
+                hitTestChart(*o, p, sharedMeasurer(), pt, ps, nullptr, i18n::languageFor(d));
                 o->chart->selectedPartType = pt;
                 o->chart->selectedPartSpecifics = ps;
             }
@@ -444,7 +444,7 @@ void Editor::mouseDown(const InputEvent& e) {
             }
             if (o->type == ObjectType::Chart && o->chart) {
                 int32_t pt = 0, ps = 0;
-                hitTestChart(*o, p, sharedMeasurer(), pt, ps);
+                hitTestChart(*o, p, sharedMeasurer(), pt, ps, nullptr, i18n::languageFor(d));
                 o->chart->selectedPartType = pt;
                 o->chart->selectedPartSpecifics = ps;
             }
@@ -1219,6 +1219,7 @@ bool Editor::render(void* pixels, int width, int height, size_t rowBytes) {
                              handle);
         if (o.type == ObjectType::Chart && o.chart && o.chart->selectedPartType) {
             Scene parts;
+            parts.language = scene.language;
             layoutChart(o, parts, sharedMeasurer());
             SkPaint partPaint = outline;
             partPaint.setColor(SkColorSetARGB(0xCC, 0xFF, 0x7F, 0x00));

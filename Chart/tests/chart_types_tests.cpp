@@ -4,6 +4,7 @@
 
 #include "core/Api.h"
 #include "core/Scene.h"
+#include "core/Strings.h"
 #include "render/SkiaRenderer.h"
 
 #include <algorithm>
@@ -140,6 +141,52 @@ TEST(new_types_menu_commands) {
     CHECK(api::menuStatus(area, 12013).available);
     CHECK(api::menuStatus(area, 12014).available);
     CHECK(!api::menuStatus(area, 12015).available);
+}
+
+// The texts the layout supplies follow the document's language (area property 100), not 4D's.
+TEST(waterfall_and_stock_labels_follow_area_language) {
+    auto has = [](const Document& d, int32_t part, const std::string& text) {
+        for (const auto& op : ops(d, part))
+            if (op.kind == DrawOp::Kind::Text && op.text == text) return true;
+        return false;
+    };
+    auto drawn = [&](const Document& d, const std::string& text) {
+        EstimatingMeasurer m;
+        Scene s;
+        buildDocumentScene(d, s, m);
+        int n = 0;
+        for (const auto& op : s.ops) n += op.kind == DrawOp::Kind::Text && op.text == text;
+        return n;
+    };
+    int32_t saved = i18n::language4D();
+    i18n::set4DLanguage(i18n::kJapanese);
+    Document fall, stock;
+    typeChart(fall, kWaterfall, {10, -4, 6});
+    typeChart(stock, kStock, {5, 6, 2, 3, 4, 4}, 3);
+    CHECK_EQ(drawn(fall, i18n::tr("chart.total", i18n::kJapanese)), 2);  // property 0 follows 4D
+    for (int32_t lang = i18n::kEnglish; lang <= i18n::kSpanish; ++lang) {
+        fall.settings.areaProperties[i18n::kLanguageProperty] = lang;
+        stock.settings.areaProperties[i18n::kLanguageProperty] = lang;
+        CHECK(has(fall, kPartLabel, i18n::tr("chart.total", lang)));  // the total bar's category
+        CHECK_EQ(drawn(fall, i18n::tr("chart.total", lang)), 2);      // and the legend
+        CHECK_EQ(drawn(fall, i18n::tr("chart.increase", lang)), 1);
+        CHECK_EQ(drawn(fall, i18n::tr("chart.decrease", lang)), 1);
+        CHECK_EQ(drawn(stock, i18n::tr("chart.up", lang)), 1);
+        CHECK_EQ(drawn(stock, i18n::tr("chart.down", lang)), 1);
+        CHECK_EQ(legendDefaults(*fall.objects[0].chart, lang)[2], i18n::tr("chart.total", lang));
+    }
+    // The legend's width moves the plot: coordinates and hits use the language drawn.
+    EstimatingMeasurer m;
+    fall.settings.areaProperties[i18n::kLanguageProperty] = i18n::kEnglish;
+    const Object& o = fall.objects[0];
+    Rect plot = chartPlotRect(o, m, i18n::kEnglish);
+    CHECK(std::abs(plot.r - chartPlotRect(o, m, i18n::kJapanese).r) > 1);
+    Rect bar = plotShapes(fall)[0].rect.normalized();
+    CHECK(bar.l >= plot.l && bar.r <= plot.r);
+    int32_t pt = 0, ps = 0;
+    CHECK(hitTestChart(o, {(bar.l + bar.r) / 2, (bar.t + bar.b) / 2}, m, pt, ps, nullptr, i18n::kEnglish));
+    CHECK_EQ(pt, int32_t(kPartSeries));
+    i18n::set4DLanguage(saved);
 }
 
 TEST(waterfall_bars_continue) {
