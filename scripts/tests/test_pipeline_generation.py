@@ -124,7 +124,7 @@ def assert_contract(workflows, action, contract, config):
     matrix = test["jobs"]["test"]["strategy"]
     assert matrix["fail-fast"] == "false"
     assert matrix["matrix"]["include"] == [
-        {"os": "macos-latest"}, {"os": "windows-latest"},
+        {"os": "macos-15-intel"}, {"os": "windows-latest"},
     ]
     assert '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' in named(
         test, "test", "Configure (macOS)")["run"]
